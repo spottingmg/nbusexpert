@@ -3,7 +3,11 @@
 // POST /echtzeit  (Roblox, mit Token)  -> Echtzeit eines Spielservers übernehmen
 // GET  /fahrplan  (Website)            -> gespeicherter Fahrplan
 // GET  /echtzeit  (Website)            -> Echtzeit aller Spielserver zusammen
-// Das Token steht als Secret "TOKEN" in den Einstellungen des Workers.
+// POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
+// GET  /strassen  (Website)            -> Straßennetz für die Livekarte
+// GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
+// POST /meldungen (Website, Passwort)  -> { neu: {...} } eintragen oder { loeschen: id } entfernen
+// Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Passwort für Meldungen; fehlt es, gilt TOKEN)
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -46,6 +50,33 @@ export class Speicher extends DurableObject {
       const text = await this.ctx.storage.get("fahrplan");
       return text ? json(text) : json({ fehler: "noch kein Fahrplan gesendet" }, 404);
     }
+    if (pfad === "/strassen") {
+      if (req.method === "POST") {
+        const text = await req.text();
+        JSON.parse(text);
+        await this.ctx.storage.put("strassen", text);
+        return json({ ok: true, bytes: text.length });
+      }
+      const text = await this.ctx.storage.get("strassen");
+      return text ? json(text) : json({ fehler: "noch keine Straßen gesendet" }, 404);
+    }
+    if (pfad === "/meldungen") {
+      let liste = (await this.ctx.storage.get("meldungen")) || [];
+      if (req.method === "POST") {
+        const d = await req.json();
+        if (d.neu && typeof d.neu === "object") {
+          const art = ["Baustellen", "Stoerungen", "Steigaenderungen"].includes(d.neu.Art) ? d.neu.Art : null;
+          if (!art) return json({ fehler: "Art fehlt" }, 400);
+          const m = { ...d.neu, Art: art, id: crypto.randomUUID().slice(0, 8), erstellt: Date.now() };
+          liste.push(m);
+        } else if (d.loeschen) {
+          liste = liste.filter(m => m.id !== String(d.loeschen));
+        } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
+        await this.ctx.storage.put("meldungen", liste);
+        return json({ ok: true, meldungen: liste });
+      }
+      return json({ meldungen: liste });
+    }
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
       if (req.method === "POST") {
@@ -75,11 +106,12 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit"] });
-    if (pfad !== "/fahrplan" && pfad !== "/echtzeit") return json({ fehler: "unbekannt" }, 404);
+    if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen"] });
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     if (req.method === "POST") {
-      if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
-      if (req.headers.get("Authorization") !== "Bearer " + env.TOKEN) return json({ fehler: "falsches Token" }, 401);
+      const geheim = pfad === "/meldungen" ? (env.ADMIN || env.TOKEN) : env.TOKEN;
+      if (!geheim) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
+      if (req.headers.get("Authorization") !== "Bearer " + geheim) return json({ fehler: pfad === "/meldungen" ? "falsches Passwort" : "falsches Token" }, 401);
     } else if (req.method !== "GET") {
       return json({ fehler: "Methode nicht erlaubt" }, 405);
     }
