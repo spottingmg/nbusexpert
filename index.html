@@ -458,7 +458,22 @@ function demoEchtzeit() {
     RT[f.id] = { Station: Math.min(st, f.halte.length - 1), Verspaetung: v, Fahrzeug: "Wagen " + (4100 + +f.id.slice(-1)) };
   }
 }
-const prog = (f, i) => { const e = RT[f.id]; if (!e || i < e.Station) return null; return e.Verspaetung; };
+// Ist-Zeit eines gefahrenen Halts (k = Index ab 0); vom Spiel als Liste oder als { "1": … } (Halt-Index ab 1)
+const istVon = (liste, k) => liste == null ? null : Array.isArray(liste) ? liste[k] ?? null : liste[String(k + 1)] ?? null;
+const diff = (a, b) => { let d = a - b; if (d < -720) d += 1440; else if (d > 720) d -= 1440; return d; };
+// Abweichung in Minuten für Halt i: gefahrene Halte aus der Ist-Zeit; kommende als Prognose.
+// Abfahrten sind nie früher als geplant; steht der Bus nach der Planzeit noch, zählt die Verspätung jede Minute hoch.
+function prog(f, i) {
+  const e = RT[f.id]; if (!e) return null;
+  const S = e.Station;
+  if (i < S) { const ist = istVon(e.Ist, i); return ist == null ? null : Math.round(diff(ist, lzeit(f.halte[i]))); }
+  if (e.beendet) return null;
+  const steht = diff(jetzt(), lzeit(f.halte[Math.min(S, f.halte.length - 1)]));
+  const v = Math.max(0, e.Verspaetung, steht);
+  return Math.floor(v + 1e-9);
+}
+const aktuell = (f, e) => prog(f, Math.min(e.Station, f.halte.length - 1)) ?? 0;
+const vText = v => `<span class="${v >= 5 ? "rot" : "gruen"}">${v < 0 ? "−" : "+"}${Math.abs(v)} Min</span>`;
 // Planzeit, darunter Echtzeit: Verfrühung und +0 bis +4 grün, ab +5 rot
 const zt = (plan, v) => `<span class="zt"><span>${hm(plan)}</span>${v == null ? "" : `<span class="rz ${v >= 5 ? "rot" : "gruen"}">${hm(plan + v)}</span>`}</span>`;
 
@@ -537,7 +552,7 @@ const linieBadge = (L, txt) => `<span class="badge" style="background:${esc(L.Li
 let letzteSuche = null;
 function zeigeErgebnis() {
   const out = $("ergebnis");
-  if (!letzteSuche) { out.innerHTML = `<div class="empty"><h3>Start und Ziel wählen</h3>Zum Beispiel von Neustadt, ZOB nach Hohenbrück, ZOB.</div>`; return; }
+  if (!letzteSuche) { out.innerHTML = `<div class="empty"><h3>Start und Ziel wählen</h3>Haltestellen oben auswählen und auf „Verbindungen suchen“ tippen.</div>`; return; }
   const { a, b, t, an } = letzteSuche;
   if (a.id === b.id) { out.innerHTML = `<div class="empty"><h3>Start und Ziel sind gleich</h3>Bitte eine andere Haltestelle wählen.</div>`; return; }
   const liste = suchenListe(a.id, b.id, t, an);
@@ -568,11 +583,11 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1) {
   const e = RT[f.id];
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
-  $("dInfo").innerHTML = (e ? `Echtzeit: ${esc(e.Fahrzeug)} · <span class="${e.Verspaetung >= 5 ? "rot" : "gruen"}">${e.Verspaetung > 0 ? "+" : e.Verspaetung < 0 ? "−" : "+"}${Math.abs(e.Verspaetung)} Min</span>` : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}`;
+  $("dInfo").innerHTML = (e ? (e.beendet ? `Fahrt beendet · ${esc(e.Fahrzeug)} · Ist-Zeiten gespeichert` : `Echtzeit: ${esc(e.Fahrzeug)} · ${vText(aktuell(f, e))}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}`;
   $("dListe").style.setProperty("--lc", f.L.LineColor);
   $("dListe").innerHTML = f.halte.map((h, i) => {
     const t = lzeit(h), v = prog(f, i);
-    const cls = [e && i < e.Station ? "vorbei" : "", e && i === e.Station ? "hier" : ""].join(" ");
+    const cls = [e && (i < e.Station || e.beendet) ? "vorbei" : "", e && !e.beendet && i === e.Station ? "hier" : ""].join(" ");
     const teil = i >= von && i <= bis ? "" : ' style="opacity:.45"';
     return `<li class="${cls}"${teil}><span class="tt">${zt(t, v)}</span><span class="pt"></span><span>${esc(ST[h.st].lang)}</span><span class="stg">Steig ${esc(h.steig)}</span></li>`;
   }).join("");
@@ -596,7 +611,7 @@ function zeigeTafel() {
     if (h.st !== id || h.ab == null || (steig && h.steig !== steig)) return;
     const v = tag ? 0 : prog(f, i) ?? 0, ab = h.ab + tag;
     if (ab + v < t - 0.5) return;
-    rows.push({ f, i, h, ab, v, tag, rt: !tag && RT[f.id] && i >= RT[f.id].Station });
+    rows.push({ f, i, h, ab, v, tag, rt: !tag && RT[f.id] && !RT[f.id].beendet && i >= RT[f.id].Station });
   });
   rows.sort((a, b) => a.ab + a.v - (b.ab + b.v));
   const top = rows.slice(0, 10);
@@ -658,9 +673,9 @@ function zeigeKarte() {
   }
   // Fahrzeuge mit Echtzeit
   for (const [fid, e] of Object.entries(RT)) {
-    const f = fahrt(fid), h = f?.halte[e.Station]; if (!h) continue;
+    const f = fahrt(fid), h = f?.halte[e.Station]; if (!h || e.beendet) continue;
     const [x, y] = e.Position ? P({ x: e.Position.x, z: e.Position.z }) : P(ST[h.st]);
-    g += `<g><circle cx="${x}" cy="${y}" r="11" fill="${esc(f.L.LineColor)}" opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="${esc(f.L.LineColor)}"/><text x="${x - 10}" y="${y - 14}" style="font-weight:600">${esc(f.L.LineText)} <tspan class="${e.Verspaetung >= 5 ? "rot" : "gruen"}" style="fill:currentColor">${e.Verspaetung >= 0 ? "+" : "−"}${Math.abs(e.Verspaetung)}</tspan></text></g>`;
+    g += `<g><circle cx="${x}" cy="${y}" r="11" fill="${esc(f.L.LineColor)}" opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="${esc(f.L.LineColor)}"/><text x="${x - 10}" y="${y - 14}" style="font-weight:600">${esc(f.L.LineText)} <tspan class="${aktuell(f, e) >= 5 ? "rot" : "gruen"}" style="fill:currentColor">+${aktuell(f, e)}</tspan></text></g>`;
   }
   g += `<text x="${pad / 2}" y="${H - 14}" class="cl">Neustadt</text><text x="${W - pad / 2}" y="${pad / 1.2}" class="cl" text-anchor="end">Hohenbrück · Mühlenau</text>`;
   svg.innerHTML = g;
@@ -717,8 +732,8 @@ async function echtzeitLaden() {
     const d = await holen("/echtzeit");
     const alter = d.letzteMeldung ? d.stand - d.letzteMeldung : null;
     liveRT = {};
-    for (const [u, e] of Object.entries(d.fahrten || {})) if (!e.Fertig && fahrt(u)) liveRT[u] = { ...e, Station: +e.Station || 0, Verspaetung: Math.round(+e.Verspaetung || 0) };
-    const n = Object.keys(liveRT).length;
+    for (const [u, e] of Object.entries(d.fahrten || {})) if (fahrt(u)) liveRT[u] = { ...e, Station: +e.Station || 0, Verspaetung: Math.round(+e.Verspaetung || 0), beendet: !!(e.beendet || e.Fertig) };
+    const n = Object.values(liveRT).filter(e => !e.beendet).length;
     liveText = alter == null || alter > OFFLINE_NACH ? "Echtzeit: Spielserver offline" : `Echtzeit: live · ${n} Fahrzeug${n === 1 ? "" : "e"} im Kurs angemeldet`;
   } catch (e) { liveRT = {}; liveText = "Echtzeit: Worker nicht erreichbar"; }
   if (!demo) { RT = liveRT; aktualisieren(); }
@@ -727,11 +742,10 @@ addEventListener("hashchange", route);
 
 // Startzustand: Beispielsuche ZOB -> Hohenbrück
 aufbauen(); hstAuswahl();
-$("von").value = "Neustadt, ZOB"; $("von").dataset.id = "ZOB"; $("nach").value = "Hohenbrück, ZOB"; $("nach").dataset.id = "HZB";
 $("zeit").value = hm(jetzt());
 steigeFuellen();
-letzteSuche = { a: ST.ZOB, b: ST.HZB, t: Math.floor(jetzt()), an: false };
 route();
+zeigeErgebnis();
 if (quelleOk) {
   fahrplanLaden(); echtzeitLaden();
   setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
