@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N-Bus Auskunft</title>
+<meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche, Abfahrtstafel je Haltestelle, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07090d);--ink:light-dark(#0b0e14,#eef1f6);--mut:light-dark(#5b6472,#8c96a6);--line:light-dark(#e4e7ec,#1b2029);--panel:light-dark(#f5f6f8,#0e1218);--acc:#ff1950;--acc2:light-dark(#0057ff,#5b9bff);--gruen:light-dark(#0a8a3a,#3ddc84);--rot:light-dark(#d90f2a,#ff4d61);--ok:light-dark(#0b0e14,#eef1f6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.scroll{overflow-x:auto}
+.zt{display:inline-flex;flex-direction:column;line-height:1.1;vertical-align:top}.zt .rz{font-size:.78em;font-weight:600;margin-top:2px}.gruen{color:var(--gruen)}.rot{color:var(--rot)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:16px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);z-index:5}
+.mark{display:flex;align-items:center;gap:10px;font-family:Sora,sans-serif;font-weight:600;font-size:18px;white-space:nowrap}
+.mark i{width:26px;height:26px;border-radius:7px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav a{padding:10px 14px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:500;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
+.clock{font-family:Sora,sans-serif;font-weight:300;font-size:20px;color:var(--mut);white-space:nowrap}
+.clock b{color:var(--acc);font-weight:600;font-size:12px;margin-left:6px;vertical-align:middle}
+@media(max-width:720px){header{flex-wrap:wrap}nav{order:3;width:100%;margin:0}.clock{margin-left:auto}}
+</style>
+<header>
+  <div class="mark"><i>N</i>N-Bus Auskunft</div>
+  <nav id="nav">
+    <a href="#suche">Verbindung</a>
+    <a href="#abfahrten">Abfahrten</a>
+    <a href="#linien">Linien</a>
+    <a href="#karte">Netz</a>
+  </nav>
+  <div class="clock" id="uhr">--:--</div>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+section[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.title{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em;margin-bottom:8px}
+.sub{color:var(--mut);margin:0 0 24px}
+.form{display:grid;gap:10px;position:relative}
+.fld{display:grid;gap:4px}
+.fld label{font-size:13px;color:var(--mut)}
+.fld input,.fld select{height:52px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 14px;font-size:16px;width:100%}
+.fld input:focus,.fld select:focus{border-color:var(--acc2);outline:none}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.swap{position:absolute;right:12px;top:52px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:18px;z-index:2}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--panel)}
+.seg button{flex:1;height:44px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0002}
+.go{height:52px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;font-size:16px}
+.go:hover{background:var(--acc);color:#fff}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+.cb{position:relative}
+.cb input{padding-right:44px;cursor:pointer}
+.cb .pfeil{position:absolute;right:16px;bottom:15px;color:var(--mut);pointer-events:none;font-size:14px}
+.lb{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;list-style:none;margin:0;padding:6px;max-height:min(360px,55vh);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0003}
+.lb .gr{font-size:13px;color:var(--mut);padding:10px 10px 4px;font-weight:600}
+.lb .op{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:9px;cursor:pointer}
+.lb .op[aria-selected=true],.lb .op:hover{background:var(--panel)}
+.lb .op .k{font-size:13px;color:var(--mut);margin-left:auto;white-space:nowrap}
+.lb .op.ohne{color:var(--mut)}
+.lb .leer{padding:12px 10px;color:var(--mut)}
+.form .cb{z-index:3}.form .swap{z-index:5}.form .cb:focus-within{z-index:10}
+</style>
+<main>
+<section id="v-suche">
+  <div class="grid">
+    <div>
+      <h1 class="title">Wohin geht's?</h1>
+      <p class="sub">Verbindungen im Netz der Neustädter Busgesellschaft.</p>
+      <form class="form" id="suchform" autocomplete="off">
+        <div class="fld cb"><label for="von">Von</label><input id="von" role="combobox" aria-expanded="false" aria-controls="von-liste" aria-autocomplete="list" placeholder="Haltestelle wählen oder tippen"><span class="pfeil" aria-hidden="true">▾</span><ul class="lb" id="von-liste" role="listbox" hidden></ul></div>
+        <button type="button" class="swap" id="tausch" aria-label="Start und Ziel tauschen">⇅</button>
+        <div class="fld cb"><label for="nach">Nach</label><input id="nach" role="combobox" aria-expanded="false" aria-controls="nach-liste" aria-autocomplete="list" placeholder="Haltestelle wählen oder tippen"><span class="pfeil" aria-hidden="true">▾</span><ul class="lb" id="nach-liste" role="listbox" hidden></ul></div>
+        <div class="row2">
+          <div class="fld"><label for="zeit">Uhrzeit</label><input id="zeit" type="time"></div>
+          <div class="fld"><label>&nbsp;</label><div class="seg" role="group" aria-label="Abfahrt oder Ankunft"><button type="button" id="modAb" aria-pressed="true">Ab</button><button type="button" id="modAn" aria-pressed="false">An</button></div></div>
+        </div>
+        <button class="go" type="submit">Verbindungen suchen</button>
+      </form>
+      <p class="hint" id="hinweis"></p>
+    </div>
+    <div id="ergebnis" aria-live="polite"></div>
+  </div>
+</section>
+
+<style>
+.trip{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px;background:var(--bg);cursor:pointer;transition:border-color .15s}
+.trip:hover{border-color:var(--mut)}
+.trip .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.trip .t{font-family:Sora,sans-serif;font-size:26px;font-weight:600;letter-spacing:-.01em;display:flex;gap:10px;align-items:flex-start}
+.trip .d{color:var(--mut);margin-left:auto;font-size:14px}
+.rt{font-size:14px;font-weight:600;color:var(--acc)}
+.rt.ok{color:var(--mut);font-weight:500}
+.bar{display:flex;gap:4px;margin:14px 0 10px;height:28px;align-items:center}
+.bar span{height:28px;border-radius:7px;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.bar .walk{background:var(--panel);color:var(--mut);font-weight:500}
+.legs{font-size:14px;color:var(--mut);display:grid;gap:2px}
+.legs b{color:var(--ink);font-weight:500}
+.lg{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;padding:2px 0}
+.empty{border:1px dashed var(--line);border-radius:16px;padding:28px;color:var(--mut)}
+.empty h3{color:var(--ink);font-size:20px;margin-bottom:6px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;font-size:13px;font-weight:600;color:#fff}
+</style>
+
+<section id="v-abfahrten" hidden>
+  <h1 class="title" id="abTitel">Abfahrten</h1>
+  <p class="sub">Die nächsten Abfahrten mit Steig und Echtzeit, sobald das Fahrzeug im Kurs angemeldet ist.</p>
+  <div class="row2" style="max-width:640px;margin-bottom:24px">
+    <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
+    <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle Steige</option></select></div>
+  </div>
+  <div id="tafel"></div>
+</section>
+
+<style>
+.board{border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.brow{display:grid;grid-template-columns:72px 64px minmax(0,1fr) 64px 92px;gap:12px;align-items:center;padding:14px 18px;border-top:1px solid var(--line);cursor:pointer}
+.brow:first-child{border-top:0}
+.brow:hover{background:var(--panel)}
+.brow.head{cursor:default;font-size:13px;color:var(--mut);background:var(--panel)}
+.brow .z{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .tm{font-family:Sora,sans-serif;font-weight:600;font-size:18px}
+.brow .st{text-align:center}
+.brow .in{text-align:right;font-size:14px}
+@media(max-width:600px){.brow{grid-template-columns:58px 52px minmax(0,1fr) 70px}.brow .st{display:none}}
+</style>
+
+<section id="v-linien" hidden>
+  <h1 class="title">Linien</h1>
+  <p class="sub">Alle Linien mit Fahrweg und Fahrten.</p>
+  <div id="linienliste"></div>
+</section>
+
+<style>
+.lcard{border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);margin-bottom:20px}
+.lhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.lnum{font-family:Sora,sans-serif;font-weight:600;font-size:28px;padding:4px 14px;border-radius:10px;color:#fff}
+.lmeta{color:var(--mut);font-size:14px}
+.dirs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:800px){.dirs{grid-template-columns:minmax(0,1fr)}}
+.dir h3{font-size:17px;margin-bottom:12px}
+.stops{list-style:none;margin:0;padding:0;position:relative}
+.stops li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:30px;font-size:15px}
+.stops .dot{width:12px;height:12px;border-radius:50%;border:3px solid var(--lc);background:var(--bg);margin-left:5px;position:relative}
+.stops li:not(:last-child) .dot::after{content:"";position:absolute;left:50%;top:9px;width:3px;height:24px;margin-left:-1.5px;background:var(--lc)}
+.stops .o{color:var(--mut);font-size:13px}
+.ttab{margin-top:22px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:13px}
+tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
+</style>
+
+<section id="v-karte" hidden>
+  <h1 class="title">Netz</h1>
+  <p class="sub">Haltestellen nach ihrer Lage im Spiel. Fahrzeuge mit Echtzeit erscheinen auf der Linie.</p>
+  <div class="mapwrap"><svg id="karte" role="img" aria-label="Netzkarte"></svg></div>
+</section>
+
+<style>
+.mapwrap{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;position:relative}
+#karte{display:block;width:100%;height:min(72vh,640px)}
+#karte text{font:12px Inter,sans-serif;fill:var(--ink)}
+#karte .mut{fill:var(--mut)}
+#karte .cl{font:600 13px Sora,sans-serif;fill:var(--mut)}
+</style>
+
+<style>
+.foot{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;align-items:center;color:var(--mut);font-size:14px}
+.tog{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+</style>
+<div class="foot">
+  <label class="tog"><input type="checkbox" id="demo"> Demo (simulierte Fahrzeuge, Uhr ab 19:00)</label>
+  <span id="rtstatus">Echtzeit: keine Verbindung zum Spielserver</span>
+  <span style="margin-left:auto" id="datenstand">Datenstand: eingebauter Fahrplan</span>
+</div>
+</main>
+
+<style>
+dialog{border:0;padding:0;border-radius:20px;max-width:560px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008;backdrop-filter:blur(3px)}
+.dh{padding:22px 22px 14px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.dh h2{font-size:22px}
+.dh .x{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;cursor:pointer;font-size:18px}
+.db{padding:8px 22px 22px;max-height:70vh;overflow:auto}
+.vl{list-style:none;margin:0;padding:0}
+.vl li{display:grid;grid-template-columns:52px 22px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:46px}
+.vl .tt{font-weight:600;font-size:15px}
+.vl .tt s{color:var(--mut);font-weight:400;display:block;font-size:12px;text-decoration:line-through}
+.vl .pt{width:14px;height:14px;border-radius:50%;border:3px solid var(--lc);background:var(--bg);position:relative;margin-left:4px}
+.vl li:not(:last-child) .pt::after{content:"";position:absolute;left:50%;top:11px;width:3px;height:30px;margin-left:-1.5px;background:var(--lc)}
+.vl li.vorbei{color:var(--mut)}
+.vl li.vorbei .pt{background:var(--lc)}
+.vl li.hier .pt{box-shadow:0 0 0 5px color-mix(in srgb,var(--lc) 30%,transparent)}
+.vl .stg{font-size:13px;color:var(--mut)}
+.dinfo{font-size:14px;color:var(--mut);margin:14px 0 6px}
+</style>
+<dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x" id="dZu" aria-label="Schließen">✕</button></div><div class="db"><p class="dinfo" id="dInfo"></p><ul class="vl" id="dListe"></ul></div></dialog>
+
+<script>
+{
+// ===================== Einstellungen =====================
+// Adresse deines Cloudflare Workers (ohne / am Ende). Leer = nur eingebauter Fahrplan, keine Echtzeit.
+const QUELLE = "https://ibis-echtzeit.DEINNAME.workers.dev";
+const ECHTZEIT_TAKT = 10;   // Sekunden zwischen zwei Abfragen
+const OFFLINE_NACH = 60;    // Sekunden ohne Meldung vom Spiel -> "Spielserver offline"
+
+// ===================== Daten (Felder wie ServerStorage.IBIS; Ersatz, falls der Worker nicht erreichbar ist) =====================
+const V = (x, y, z) => ({ x, z });
+let DB = {
+  Betreiber: { "101": { OperatorName: "Neustädter Busgesellschaft", ShortOperatorName: "N-Bus", MainColor: "#d71920" } },
+  Stationen: {
+    CAM: { ShortName: "Campingplatz", LongName: "Campingplatz", Plat: { "1": V(-85, 0, 250), "2": V(-29, 0, 236) } },
+    B97: { ShortName: "Lindenfeld/B97", LongName: "Lindenfeld, Bundesstraße 97", Plat: { "1": V(165, 0, -379), "2": V(151, 0, -341) } },
+    LHS: { ShortName: "Hauptstraße", LongName: "Lindenfeld, Hauptstraße", Plat: { "1": V(641, 0, -1780), "2": V(602, 0, -1740) } },
+    LSZ: { ShortName: "Schulzentrum", LongName: "Lindenfeld, Schulzentrum", Plat: { "1": V(712, 0, -2635), "2": V(727, 0, -2525) } },
+    BAU: { ShortName: "Am Bauernhof", LongName: "Bauerndorf, Am Bauernhof", Plat: { "1": V(2369, 0, -5874), "2": V(2330, 0, -5915) } },
+    ANG: { ShortName: "Am Anger", LongName: "Am Anger", Plat: { "1": V(6874, 0, -14752), "2": V(6537, 0, -14890) } },
+    MUE: { ShortName: "Mühlenau", LongName: "Mühlenau, Dorfplatz", Plat: { "1": V(8752, 0, -7730), "2": V(8665, 0, -7493) } },
+    HZB: { ShortName: "Hohenbrück ZOB", LongName: "Hohenbrück, ZOB", Plat: { "1": V(6556, 0, -2389), "2": V(6462, 0, -2437), "3": V(6467, 0, -2449), "4": V(6561, 0, -2400) } },
+    HLB: { ShortName: "Lindenbogen", LongName: "Hohenbrück, Lindenbogen", Plat: { "1": V(7030, 0, -2077), "2": V(6595, 0, -1653) } },
+    WES: { ShortName: "Westerhagen", LongName: "Westerhagen, Dorfplatz", Plat: { "1": V(-5281, 0, 1561), "2": V(-4616, 0, 1677) } },
+    HOF: { ShortName: "Betriebshof", LongName: "Neustadt, Betriebshof", Plat: { "1": V(-10599, 0, 2374), "2": V(-10599, 0, 2422) } },
+    GEW: { ShortName: "Gewerbehöfe", LongName: "Neustadt, Gewerbehöfe", Plat: { "1": V(-11557, 0, 2592), "2": V(-11557, 0, 2641) } },
+    BIR: { ShortName: "Birkenplatz", LongName: "Neustadt, Birkenplatz", Plat: { "1": V(-12153, 0, 2217), "2": V(-12053, 0, 2266) } },
+    PAP: { ShortName: "Pappelring", LongName: "Neustadt, Pappelring", Plat: { "1": V(-12657, 0, 1503), "2": V(-12657, 0, 1552) } },
+    HHR: { ShortName: "Hochhausring", LongName: "Neustadt, Hochhausring", Plat: { "1": V(-12889, 0, 2431), "2": V(-12938, 0, 2431) } },
+    ASP: { ShortName: "Am Stadtpark", LongName: "Neustadt, Am Stadtpark", Plat: { "1": V(-11701, 0, 1631), "2": V(-11947, 0, 1627) } },
+    KOP: { ShortName: "Koppelweg", LongName: "Neustadt, Koppelweg", Plat: { "1": V(-14067, 0, 1832), "2": V(-14067, 0, 1879) } },
+    EIR: { ShortName: "Eichenried", LongName: "Eichenried", Plat: { "1": V(2113, 0, -12338), "2": V(1934, 0, -12289) } },
+    EIP: { ShortName: "Eichenplatz", LongName: "Neustadt, Eichenplatz", Plat: { "1": V(-15278, 0, 2168), "2": V(-15278, 0, 2215) } },
+    AHB: { ShortName: "Am Haselbusch", LongName: "Neustadt, Am Haselbusch", Plat: { "1": V(-13996, 0, 2529), "2": V(-13996, 0, 2575) } },
+    KAT: { ShortName: "Katenweg", LongName: "Neustadt, Katenweg", Plat: { "1": V(-15257, 0, 2768), "2": V(-15257, 0, 2815) } },
+    NSZ: { ShortName: "Schulzentrum", LongName: "Neustadt, Schulzentrum", Plat: { "1": V(-16923, 0, 3156), "2": V(-16876, 0, 3156) } },
+    KLI: { ShortName: "Klinikum", LongName: "Neustadt, Klinikum", Plat: { "1": V(-17599, 0, 3697), "2": V(-17599, 0, 3743) } },
+    SPO: { ShortName: "Sportpark", LongName: "Neustadt, Sportpark", Plat: { "1": V(-18592, 0, 3940), "2": V(-18592, 0, 3986) } },
+    GER: { ShortName: "Am Gericht", LongName: "Neustadt, Am Gericht", Plat: { "1": V(-18926, 0, 3599), "2": V(-18973, 0, 3599) } },
+    THE: { ShortName: "Stadttheater", LongName: "Neustadt, Stadttheater", Plat: { "1": V(-18389, 0, 3133), "2": V(-18389, 0, 3086) } },
+    RAT: { ShortName: "Rathaus", LongName: "Neustadt, Rathaus", Plat: { "1": V(-17280, 0, 2720), "2": V(-17326, 0, 2720) } },
+    MAR: { ShortName: "Markt", LongName: "Neustadt, Markt", Plat: { "1": V(-17771, 0, 2129), "2": V(-17771, 0, 2176) } },
+    STG: { ShortName: "Stadtgarten", LongName: "Neustadt, Stadtgarten", Plat: { "1": V(-17449, 0, 1543), "2": V(-17449, 0, 1590) } },
+    BHO: { ShortName: "Bahnhof Ost", LongName: "Neustadt, Bahnhof Ost", Plat: { "1": V(-19576, 0, 2481), "2": V(-19623, 0, 2481) } },
+    ZOB: { ShortName: "Neustadt ZOB", LongName: "Neustadt, ZOB", Plat: { "1": V(-18872, 0, 2309), "2": V(-18804, 0, 2309), "3": V(-18737, 0, 2309), "4": V(-18669, 0, 2309) } },
+  },
+  Ziele: {
+    "3491": { Name: "349 Hohenbrück", Line: "349", Interior: "Hohenbrück ZOB" },
+    "3492": { Name: "349 Neustadt", Line: "349", Interior: "Neustadt ZOB" },
+    "9999": { Name: "Dienstfahrt", Line: "", Interior: "Dienstfahrt" },
+  },
+  Linien: {
+    "349": {
+      LineText: "349", LineColor: "#ff1950", TextColor: "#ffffff", LineType: "Überlandverkehr", LineOperator: "101",
+      Routes: {
+        "01": { Stations: [
+          ["ZOB",-1,0,"3491","1"],["STG",0,0,"3491","2"],["EIP",1,1,"3491","2"],["KOP",2,3,"3491","2"],["PAP",3,3,"3491","2"],
+          ["BIR",4,5,"3491","2"],["GEW",6,6,"3491","2"],["HOF",6,6,"3491","2"],["WES",8,9,"3491","2"],["CAM",11,11,"3491","2"],
+          ["B97",12,12,"3491","2"],["LHS",13,13,"3491","1"],["LSZ",14,14,"3491","1"],["BAU",16,16,"3491","1"],["EIR",19,19,"3491","1"],
+          ["ANG",21,21,"3491","1"],["MUE",23,23,"3491","2"],["HZB",26,-1,"9999","2"]] },
+        "02": { Stations: [
+          ["HZB",-1,0,"3492","4"],["MUE",1,1,"3492","1"],["ANG",3,3,"3492","2"],["EIR",4,4,"3492","2"],["BAU",6,6,"3492","2"],
+          ["LSZ",8,8,"3492","2"],["LHS",8,8,"3492","2"],["B97",9,9,"3492","1"],["CAM",9,9,"3492","2"],["WES",11,11,"3492","1"],
+          ["HOF",12,12,"3492","1"],["GEW",13,13,"3492","1"],["BIR",14,14,"3492","1"],["PAP",15,15,"3492","1"],["KOP",15,15,"3492","1"],
+          ["EIP",16,16,"3492","1"],["STG",17,17,"3492","1"],["ZOB",18,-1,"9999","2"]] },
+      },
+      Trips: {
+        "349001": { Route: "01", Start: "05:15", Kurs: "08", NextTrip: "349002" },
+        "349002": { Route: "02", Start: "05:15", Kurs: "08", NextTrip: "349003" },
+        "349003": { Route: "01", Start: "05:35", Kurs: "08", NextTrip: "349004" },
+        "349004": { Route: "02", Start: "05:35", Kurs: "08", NextTrip: "349005" },
+        "349005": { Route: "01", Start: "05:55", Kurs: "08", NextTrip: "349006" },
+        "349006": { Route: "02", Start: "05:55", Kurs: "08", NextTrip: "349007" },
+        "349007": { Route: "01", Start: "06:15", Kurs: "08", NextTrip: "349008" },
+        "349008": { Route: "02", Start: "06:15", Kurs: "08", NextTrip: "349009" },
+        "349009": { Route: "01", Start: "06:35", Kurs: "08", NextTrip: "349010" },
+        "349010": { Route: "02", Start: "06:35", Kurs: "08", NextTrip: "349011" },
+        "349011": { Route: "01", Start: "06:55", Kurs: "08", NextTrip: "349012" },
+        "349012": { Route: "02", Start: "06:55", Kurs: "08", NextTrip: "349013" },
+        "349013": { Route: "01", Start: "07:15", Kurs: "08", NextTrip: "349014" },
+        "349014": { Route: "02", Start: "07:15", Kurs: "08", NextTrip: "349015" },
+        "349015": { Route: "01", Start: "07:35", Kurs: "08", NextTrip: "349016" },
+        "349016": { Route: "02", Start: "07:35", Kurs: "08", NextTrip: "349017" },
+        "349017": { Route: "01", Start: "07:55", Kurs: "08", NextTrip: "349018" },
+        "349018": { Route: "02", Start: "07:55", Kurs: "08", NextTrip: "349019" },
+        "349019": { Route: "01", Start: "08:15", Kurs: "08", NextTrip: "349020" },
+        "349020": { Route: "02", Start: "08:15", Kurs: "08", NextTrip: "349021" },
+        "349021": { Route: "01", Start: "08:35", Kurs: "08", NextTrip: "349022" },
+        "349022": { Route: "02", Start: "08:35", Kurs: "08", NextTrip: "349023" },
+        "349023": { Route: "01", Start: "08:55", Kurs: "08", NextTrip: "349024" },
+        "349024": { Route: "02", Start: "08:55", Kurs: "08", NextTrip: "349025" },
+        "349025": { Route: "01", Start: "09:15", Kurs: "08", NextTrip: "349026" },
+        "349026": { Route: "02", Start: "09:15", Kurs: "08", NextTrip: "349027" },
+        "349027": { Route: "01", Start: "09:35", Kurs: "08", NextTrip: "349028" },
+        "349028": { Route: "02", Start: "09:35", Kurs: "08", NextTrip: "349029" },
+        "349029": { Route: "01", Start: "09:55", Kurs: "08", NextTrip: "349030" },
+        "349030": { Route: "02", Start: "09:55", Kurs: "08", NextTrip: "349031" },
+        "349031": { Route: "01", Start: "10:15", Kurs: "08", NextTrip: "349032" },
+        "349032": { Route: "02", Start: "10:15", Kurs: "08", NextTrip: "349033" },
+        "349033": { Route: "01", Start: "10:35", Kurs: "08", NextTrip: "349034" },
+        "349034": { Route: "02", Start: "10:35", Kurs: "08", NextTrip: "349035" },
+        "349035": { Route: "01", Start: "10:55", Kurs: "08", NextTrip: "349036" },
+        "349036": { Route: "02", Start: "10:55", Kurs: "08", NextTrip: "349037" },
+        "349037": { Route: "01", Start: "11:15", Kurs: "08", NextTrip: "349038" },
+        "349038": { Route: "02", Start: "11:15", Kurs: "08", NextTrip: "349039" },
+        "349039": { Route: "01", Start: "11:35", Kurs: "08", NextTrip: "349040" },
+        "349040": { Route: "02", Start: "11:35", Kurs: "08", NextTrip: "349041" },
+        "349041": { Route: "01", Start: "11:55", Kurs: "08", NextTrip: "349042" },
+        "349042": { Route: "02", Start: "11:55", Kurs: "08", NextTrip: "349043" },
+        "349043": { Route: "01", Start: "12:15", Kurs: "08", NextTrip: "349044" },
+        "349044": { Route: "02", Start: "12:15", Kurs: "08", NextTrip: "349045" },
+        "349045": { Route: "01", Start: "12:35", Kurs: "08", NextTrip: "349046" },
+        "349046": { Route: "02", Start: "12:35", Kurs: "08", NextTrip: "349047" },
+        "349047": { Route: "01", Start: "12:55", Kurs: "08", NextTrip: "349048" },
+        "349048": { Route: "02", Start: "12:55", Kurs: "08", NextTrip: "349049" },
+        "349049": { Route: "01", Start: "13:15", Kurs: "08", NextTrip: "349050" },
+        "349050": { Route: "02", Start: "13:15", Kurs: "08", NextTrip: "349051" },
+        "349051": { Route: "01", Start: "13:35", Kurs: "08", NextTrip: "349052" },
+        "349052": { Route: "02", Start: "13:35", Kurs: "08", NextTrip: "349053" },
+        "349053": { Route: "01", Start: "13:55", Kurs: "08", NextTrip: "349054" },
+        "349054": { Route: "02", Start: "13:55", Kurs: "08", NextTrip: "349055" },
+        "349055": { Route: "01", Start: "14:15", Kurs: "08", NextTrip: "349056" },
+        "349056": { Route: "02", Start: "14:15", Kurs: "08", NextTrip: "349057" },
+        "349057": { Route: "01", Start: "14:35", Kurs: "08", NextTrip: "349058" },
+        "349058": { Route: "02", Start: "14:35", Kurs: "08", NextTrip: "349059" },
+        "349059": { Route: "01", Start: "14:55", Kurs: "08", NextTrip: "349060" },
+        "349060": { Route: "02", Start: "14:55", Kurs: "08", NextTrip: "349061" },
+        "349061": { Route: "01", Start: "15:15", Kurs: "08", NextTrip: "349062" },
+        "349062": { Route: "02", Start: "15:15", Kurs: "08", NextTrip: "349063" },
+        "349063": { Route: "01", Start: "15:35", Kurs: "08", NextTrip: "349064" },
+        "349064": { Route: "02", Start: "15:35", Kurs: "08", NextTrip: "349065" },
+        "349065": { Route: "01", Start: "15:55", Kurs: "08", NextTrip: "349066" },
+        "349066": { Route: "02", Start: "15:55", Kurs: "08", NextTrip: "349067" },
+        "349067": { Route: "01", Start: "16:15", Kurs: "08", NextTrip: "349068" },
+        "349068": { Route: "02", Start: "16:15", Kurs: "08", NextTrip: "349069" },
+        "349069": { Route: "01", Start: "16:35", Kurs: "08", NextTrip: "349070" },
+        "349070": { Route: "02", Start: "16:35", Kurs: "08", NextTrip: "349071" },
+        "349071": { Route: "01", Start: "16:55", Kurs: "08", NextTrip: "349072" },
+        "349072": { Route: "02", Start: "16:55", Kurs: "08", NextTrip: "349073" },
+        "349073": { Route: "01", Start: "17:15", Kurs: "08", NextTrip: "349074" },
+        "349074": { Route: "02", Start: "17:15", Kurs: "08", NextTrip: "349075" },
+        "349075": { Route: "01", Start: "17:35", Kurs: "08", NextTrip: "349076" },
+        "349076": { Route: "02", Start: "17:35", Kurs: "08", NextTrip: "349077" },
+        "349077": { Route: "01", Start: "17:55", Kurs: "08", NextTrip: "349078" },
+        "349078": { Route: "02", Start: "17:55", Kurs: "08", NextTrip: "349079" },
+        "349079": { Route: "01", Start: "18:15", Kurs: "08", NextTrip: "349080" },
+        "349080": { Route: "02", Start: "18:15", Kurs: "08", NextTrip: "349081" },
+        "349081": { Route: "01", Start: "18:35", Kurs: "08", NextTrip: "349082" },
+        "349082": { Route: "02", Start: "18:35", Kurs: "08", NextTrip: "349083" },
+        "349083": { Route: "01", Start: "18:55", Kurs: "08", NextTrip: "349084" },
+        "349084": { Route: "02", Start: "18:55", Kurs: "08", NextTrip: "349085" },
+        "349085": { Route: "01", Start: "19:15", Kurs: "08", NextTrip: "349086" },
+        "349086": { Route: "02", Start: "19:15", Kurs: "08", NextTrip: "349087" },
+        "349087": { Route: "01", Start: "19:35", Kurs: "08", NextTrip: "349088" },
+        "349088": { Route: "02", Start: "19:35", Kurs: "08", NextTrip: "349089" },
+        "349089": { Route: "01", Start: "19:55", Kurs: "08", NextTrip: "349090" },
+        "349090": { Route: "02", Start: "19:55", Kurs: "08", NextTrip: "349091" },
+        "349091": { Route: "01", Start: "20:25", Kurs: "08", NextTrip: "349092" },
+        "349092": { Route: "02", Start: "20:25", Kurs: "08", NextTrip: "349093" },
+        "349093": { Route: "01", Start: "20:55", Kurs: "08", NextTrip: "349094" },
+        "349094": { Route: "02", Start: "20:55", Kurs: "08", NextTrip: "349095" },
+        "349095": { Route: "01", Start: "21:25", Kurs: "08", NextTrip: "349096" },
+        "349096": { Route: "02", Start: "21:25", Kurs: "08", NextTrip: "349097" },
+        "349097": { Route: "01", Start: "21:55", Kurs: "08", NextTrip: "349098" },
+        "349098": { Route: "02", Start: "21:55", Kurs: "08", NextTrip: "349099" },
+        "349099": { Route: "01", Start: "22:25", Kurs: "08", NextTrip: "349100" },
+        "349100": { Route: "02", Start: "22:25", Kurs: "08", NextTrip: "349101" },
+        "349101": { Route: "01", Start: "22:55", Kurs: "08", NextTrip: "349102" },
+        "349102": { Route: "02", Start: "22:55", Kurs: "08", NextTrip: "349103" },
+        "349103": { Route: "01", Start: "23:25", Kurs: "08", NextTrip: "349104" },
+        "349104": { Route: "02", Start: "23:25", Kurs: "08", NextTrip: "349105" },
+        "349105": { Route: "01", Start: "23:55", Kurs: "08", NextTrip: "349106" },
+        "349106": { Route: "02", Start: "23:55", Kurs: "08", NextTrip: "349107" },
+        "349107": { Route: "01", Start: "00:25", Kurs: "08", NextTrip: "349108" },
+        "349108": { Route: "02", Start: "00:25", Kurs: "08", NextTrip: "349109" },
+        "349109": { Route: "01", Start: "00:55", Kurs: "08", NextTrip: "349110" },
+        "349110": { Route: "02", Start: "00:55", Kurs: "08", NextTrip: "" },
+      },
+    },
+  },
+};
+
+// ===================== Aufbereitung =====================
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const toMin = s => { const r = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return r ? +r[1] * 60 + +r[2] : null; };
+
+let ST = {}, FAHRTEN = [], VERB = [], namen = [], bedient = new Set();
+const ziel = c => DB.Ziele[c]?.Interior || DB.Ziele[c]?.Front?.replace(/<[^>]*>/g, "") || "";
+const pos = p => p && typeof p === "object" ? { x: +p.x || 0, z: +p.z || 0 } : null;
+const farbe = c => typeof c === "string" ? c : "#888888";
+// Daten in das Format der Seite bringen (eingebaut: Halt als Liste; vom Spiel: Halt als { Id, Arr, Dep, Dest, Plat })
+function aufbauen() {
+  ST = {};
+  for (const [id, s] of Object.entries(DB.Stationen || {})) {
+    const plat = {}; for (const [k, v] of Object.entries(s.Plat || {})) { const q = pos(v); if (q) plat[k] = q; }
+    const p = Object.values(plat);
+    ST[id] = { id, kurz: s.ShortName || s.LongName || id, lang: s.LongName || s.ShortName || id, plat,
+      x: p.length ? p.reduce((a, b) => a + b.x, 0) / p.length : 0, z: p.length ? p.reduce((a, b) => a + b.z, 0) / p.length : 0 };
+  }
+  FAHRTEN = [];
+  for (const [lid, L] of Object.entries(DB.Linien || {})) {
+    L.LineText = L.LineText ?? lid; L.LineColor = farbe(L.LineColor); L.TextColor = farbe(L.TextColor || "#ffffff");
+    for (const [fid, F] of Object.entries(L.Trips || {})) {
+      const R = (L.Routes || {})[F.Route]; const s0 = toMin(F.Start);
+      if (!R || s0 == null) continue;
+      const halte = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat])
+        .filter(([st]) => ST[st])
+        .map(([st, arr, dep, dest, plat]) => ({ st, an: arr >= 0 ? s0 + arr : null, ab: dep >= 0 ? s0 + dep : null, ziel: String(dest ?? ""), steig: String(plat ?? "") }));
+      if (halte.length < 2) continue;
+      halte.at(-1).an ??= halte.at(-1).ab;
+      FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ziel: ziel(halte[0].ziel) });
+    }
+  }
+  VERB = [];
+  for (const tag of [0, 1440]) for (const f of FAHRTEN) for (let i = 0; i < f.halte.length - 1; i++) {
+    const a = f.halte[i], b = f.halte[i + 1];
+    VERB.push({ f, i, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag });
+  }
+  VERB.sort((a, b) => a.ab - b.ab || a.an - b.an);
+  namen = Object.values(ST).sort((a, b) => a.lang.localeCompare(b.lang, "de"));
+  bedient = new Set(FAHRTEN.flatMap(f => f.halte.map(h => h.st)));
+}
+const fahrt = id => FAHRTEN.find(f => f.id === id);
+const lzeit = h => h.ab ?? h.an;
+
+// ===================== Uhr & Echtzeit =====================
+const berlin = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const realMin = () => { const p = Object.fromEntries(berlin.formatToParts(new Date()).map(x => [x.type, x.value])); return +p.hour * 60 + +p.minute + +p.second / 60; };
+let demo = false, demoStart = 0, demoAb = 0;
+const jetzt = () => demo ? demoAb + (Date.now() - demoStart) / 1000 / 60 * 6 : realMin(); // Demo: 6-fache Geschwindigkeit
+// Echtzeit wie IBIS.Echtzeit: [Umlauf] = { Station (0 = Starthaltestelle, wie Values.Station), Verspaetung (Min.), Fahrzeug }
+let RT = {};
+function demoEchtzeit() {
+  RT = {};
+  const t = jetzt(), versp = { "349081": 2, "349082": 6, "349083": -1, "349084": 7, "349085": 3, "349086": 0 };
+  for (const f of FAHRTEN) {
+    const v = versp[f.id] ?? 0;
+    if (t < f.start + Math.max(v, 0) - 1 || t > f.ende + v + 1) continue;
+    let st = 0;
+    f.halte.forEach((h, i) => { if (h.ab != null && t >= h.ab + Math.max(v, 0)) st = i + 1; });
+    RT[f.id] = { Station: Math.min(st, f.halte.length - 1), Verspaetung: v, Fahrzeug: "Wagen " + (4100 + +f.id.slice(-1)) };
+  }
+}
+const prog = (f, i) => { const e = RT[f.id]; if (!e || i < e.Station) return null; return e.Verspaetung; };
+// Planzeit, darunter Echtzeit: Verfrühung und +0 bis +4 grün, ab +5 rot
+const zt = (plan, v) => `<span class="zt"><span>${hm(plan)}</span>${v == null ? "" : `<span class="rz ${v >= 5 ? "rot" : "gruen"}">${hm(plan + v)}</span>`}</span>`;
+
+// ===================== Verbindungssuche (Connection Scan, 2 Tage) =====================
+const UMSTIEG = 2;
+function suche(von, nach, t0) {
+  const E = {}, J = {}, ein = {};
+  E[von] = t0;
+  for (const c of VERB) {
+    if (c.ab < t0) continue;
+    if (E[nach] != null && c.ab >= E[nach]) break;
+    const key = c.f.id + "@" + c.tag;
+    const erreicht = E[c.von] != null && E[c.von] + (c.von === von ? 0 : UMSTIEG) <= c.ab;
+    if (ein[key] == null && erreicht) ein[key] = c;
+    if (ein[key] != null && (E[c.nach] == null || c.an < E[c.nach])) { E[c.nach] = c.an; J[c.nach] = { ein: ein[key], aus: c }; }
+  }
+  if (E[nach] == null) return null;
+  const legs = []; let s = nach, n = 0;
+  while (s !== von && n++ < 20) { const j = J[s]; legs.unshift(j); s = j.ein.von; }
+  return legs.map(({ ein, aus }) => ({ f: ein.f, tag: ein.tag, i: ein.i, j: aus.i + 1, ab: ein.ab, an: aus.an }));
+}
+function suchenListe(von, nach, t0, an) {
+  const out = []; let t = t0;
+  if (an) { // Ankunft: späteste Verbindungen bis t0
+    for (let s = t0 - 240; s <= t0; s += 1) { const r = suche(von, nach, s); if (r && r.at(-1).an <= t0 && !out.some(o => o[0].ab === r[0].ab && o[0].f === r[0].f)) out.push(r); }
+    return out.slice(-4);
+  }
+  for (let k = 0; k < 4; k++) { const r = suche(von, nach, t); if (!r) break; out.push(r); t = r[0].ab + 1; }
+  return out;
+}
+
+// ===================== Ansicht: Verbindung =====================
+const findeHst = (txt, el) => {
+  if (el?.dataset.id && ST[el.dataset.id] && ST[el.dataset.id].lang === el.value) return ST[el.dataset.id];
+  return findeHstText(txt);
+};
+const findeHstText = txt => { const t = (txt || "").trim().toLowerCase(); return namen.find(s => s.lang.toLowerCase() === t || s.kurz.toLowerCase() === t || s.id.toLowerCase() === t) || namen.find(s => s.lang.toLowerCase().includes(t) && t.length > 1); };
+let modusAn = false;
+$("modAb").onclick = () => { modusAn = false; $("modAb").setAttribute("aria-pressed", "true"); $("modAn").setAttribute("aria-pressed", "false"); };
+$("modAn").onclick = () => { modusAn = true; $("modAn").setAttribute("aria-pressed", "true"); $("modAb").setAttribute("aria-pressed", "false"); };
+$("tausch").onclick = () => { const a = $("von").value, ai = $("von").dataset.id; $("von").value = $("nach").value; $("von").dataset.id = $("nach").dataset.id || ""; $("nach").value = a; $("nach").dataset.id = ai || ""; };
+// Dropdown mit allen Haltestellen, nach Ort gruppiert, durchsuchbar
+const ort = s => s.lang.includes(",") ? s.lang.split(",")[0].trim() : "Weitere Orte";
+function combobox(inp) {
+  const lb = $(inp.id + "-liste"); let treffer = [], aktiv = -1;
+  const zu = () => { lb.hidden = true; inp.setAttribute("aria-expanded", "false"); aktiv = -1; };
+  const waehlen = s => { inp.value = s.lang; inp.dataset.id = s.id; zu(); };
+  function zeichnen(filter) {
+    const q = (filter || "").trim().toLowerCase();
+    treffer = namen.filter(s => !q || s.lang.toLowerCase().includes(q) || s.kurz.toLowerCase().includes(q) || s.id.toLowerCase() === q);
+    treffer.sort((a, b) => ort(a).localeCompare(ort(b), "de") || a.lang.localeCompare(b.lang, "de"));
+    if (aktiv >= treffer.length) aktiv = treffer.length - 1;
+    let gr = null, html = "";
+    treffer.forEach((s, i) => {
+      if (ort(s) !== gr) { gr = ort(s); html += `<li class="gr" role="presentation">${esc(gr)}</li>`; }
+      const b = bedient.has(s.id);
+      html += `<li class="op${b ? "" : " ohne"}" role="option" id="${inp.id}-o${i}" data-i="${i}" aria-selected="${i === aktiv}"><span>${esc(s.lang)}</span><span class="k">${b ? esc(s.id) : "noch keine Linie"}</span></li>`;
+    });
+    lb.innerHTML = html || `<li class="leer">Keine Haltestelle gefunden</li>`;
+    lb.hidden = false; inp.setAttribute("aria-expanded", "true");
+    if (aktiv >= 0) { inp.setAttribute("aria-activedescendant", inp.id + "-o" + aktiv); lb.querySelector(`[data-i="${aktiv}"]`)?.scrollIntoView({ block: "nearest" }); }
+  }
+  inp.addEventListener("focus", () => { inp.select(); zeichnen(""); });
+  inp.addEventListener("click", () => { if (lb.hidden) zeichnen(""); });
+  inp.addEventListener("input", () => { inp.dataset.id = ""; aktiv = 0; zeichnen(inp.value); });
+  inp.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (lb.hidden) { zeichnen(""); return; } aktiv = Math.max(0, Math.min(treffer.length - 1, aktiv + (e.key === "ArrowDown" ? 1 : -1))); zeichnen(inp.dataset.id ? "" : inp.value); }
+    else if (e.key === "Enter" && !lb.hidden && treffer[aktiv]) { e.preventDefault(); waehlen(treffer[aktiv]); }
+    else if (e.key === "Escape" || e.key === "Tab") zu();
+  });
+  lb.addEventListener("pointerdown", e => { const o = e.target.closest(".op"); if (o) { e.preventDefault(); waehlen(treffer[+o.dataset.i]); } });
+  document.addEventListener("pointerdown", e => { if (!inp.parentElement.contains(e.target)) zu(); });
+}
+combobox($("von")); combobox($("nach"));
+const linieBadge = (L, txt) => `<span class="badge" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(txt ?? L.LineText)}</span>`;
+let letzteSuche = null;
+function zeigeErgebnis() {
+  const out = $("ergebnis");
+  if (!letzteSuche) { out.innerHTML = `<div class="empty"><h3>Start und Ziel wählen</h3>Zum Beispiel von Neustadt, ZOB nach Hohenbrück, ZOB.</div>`; return; }
+  const { a, b, t, an } = letzteSuche;
+  if (a.id === b.id) { out.innerHTML = `<div class="empty"><h3>Start und Ziel sind gleich</h3>Bitte eine andere Haltestelle wählen.</div>`; return; }
+  const liste = suchenListe(a.id, b.id, t, an);
+  if (!liste.length) { out.innerHTML = `<div class="empty"><h3>Keine Verbindung</h3>${esc(a.lang)} und ${esc(b.lang)} werden heute und morgen nicht verbunden. Nicht jede Haltestelle hat schon eine Linie.</div>`; return; }
+  out.innerHTML = liste.map((legs, k) => {
+    const ab = legs[0].ab, ank = legs.at(-1).an, dauer = ank - ab, um = legs.length - 1;
+    const v0 = prog(legs[0].f, legs[0].i), v1 = prog(legs.at(-1).f, legs.at(-1).j);
+    const tag = legs[0].tag ? " · morgen" : "";
+    return `<article class="trip" data-k="${k}" tabindex="0">
+      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1)}</span><span class="d">${dauer} Min · ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
+      <div class="bar">${legs.map(l => `<span style="flex:${l.an - l.ab};background:${esc(l.f.L.LineColor)};color:${esc(l.f.L.TextColor)}">${esc(l.f.L.LineText)}</span>`).join("")}</div>
+      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; return `<div class="lg"><b>${zt(l.ab, prog(l.f, l.i))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${esc(h.steig)} · Linie ${esc(l.f.L.LineText)} Richtung ${esc(l.f.ziel)}</span></div><div class="lg"><b>${zt(l.an, prog(l.f, l.j))}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
+    </article>`;
+  }).join("");
+  out.querySelectorAll(".trip").forEach(el => { const legs = liste[+el.dataset.k]; const open = () => zeigeFahrt(legs[0].f, legs[0].i, legs.at(-1).j); el.onclick = open; el.onkeydown = e => e.key === "Enter" && open(); });
+}
+$("suchform").onsubmit = e => {
+  e.preventDefault();
+  const a = findeHst($("von").value, $("von")), b = findeHst($("nach").value, $("nach"));
+  if (!a || !b) { $("hinweis").textContent = "Haltestelle nicht gefunden. Bitte aus der Liste wählen."; return; }
+  $("von").value = a.lang; $("von").dataset.id = a.id; $("nach").value = b.lang; $("nach").dataset.id = b.id; $("hinweis").textContent = "";
+  letzteSuche = { a, b, t: toMin($("zeit").value) ?? Math.floor(jetzt()), an: modusAn };
+  zeigeErgebnis();
+};
+
+// ===================== Fahrtverlauf =====================
+function zeigeFahrt(f, von = 0, bis = f.halte.length - 1) {
+  const e = RT[f.id];
+  $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
+  $("dTitel").textContent = "Richtung " + f.ziel;
+  $("dInfo").innerHTML = (e ? `Echtzeit: ${esc(e.Fahrzeug)} · <span class="${e.Verspaetung >= 5 ? "rot" : "gruen"}">${e.Verspaetung > 0 ? "+" : e.Verspaetung < 0 ? "−" : "+"}${Math.abs(e.Verspaetung)} Min</span>` : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}`;
+  $("dListe").style.setProperty("--lc", f.L.LineColor);
+  $("dListe").innerHTML = f.halte.map((h, i) => {
+    const t = lzeit(h), v = prog(f, i);
+    const cls = [e && i < e.Station ? "vorbei" : "", e && i === e.Station ? "hier" : ""].join(" ");
+    const teil = i >= von && i <= bis ? "" : ' style="opacity:.45"';
+    return `<li class="${cls}"${teil}><span class="tt">${zt(t, v)}</span><span class="pt"></span><span>${esc(ST[h.st].lang)}</span><span class="stg">Steig ${esc(h.steig)}</span></li>`;
+  }).join("");
+  if (!$("dlg").open) $("dlg").showModal();
+}
+$("dZu").onclick = () => $("dlg").close();
+$("dlg").onclick = e => { if (e.target === $("dlg")) $("dlg").close(); };
+
+// ===================== Abfahrten =====================
+function hstAuswahl() {
+  const alt = $("abHst").value || "ZOB";
+  $("abHst").innerHTML = namen.map(s => `<option value="${esc(s.id)}">${esc(s.lang)}${bedient.has(s.id) ? "" : " (keine Linie)"}</option>`).join("");
+  $("abHst").value = ST[alt] ? alt : namen[0]?.id || "";
+}
+function steigeFuellen() { const s = ST[$("abHst").value]; if (!s) return; $("abSteig").innerHTML = `<option value="">Alle Steige</option>` + Object.keys(s.plat).map(p => `<option value="${esc(p)}">Steig ${esc(p)}</option>`).join(""); }
+function zeigeTafel() {
+  const id = $("abHst").value, steig = $("abSteig").value, t = jetzt();
+  $("abTitel").textContent = ST[id].lang;
+  const rows = [];
+  for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
+    if (h.st !== id || h.ab == null || (steig && h.steig !== steig)) return;
+    const v = tag ? 0 : prog(f, i) ?? 0, ab = h.ab + tag;
+    if (ab + v < t - 0.5) return;
+    rows.push({ f, i, h, ab, v, tag, rt: !tag && RT[f.id] && i >= RT[f.id].Station });
+  });
+  rows.sort((a, b) => a.ab + a.v - (b.ab + b.v));
+  const top = rows.slice(0, 10);
+  if (!top.length) { $("tafel").innerHTML = `<div class="empty"><h3>Keine Abfahrten</h3>An dieser Haltestelle fährt heute und morgen keine Linie ab.</div>`; return; }
+  $("tafel").innerHTML = `<div class="board"><div class="brow head"><span>Zeit</span><span>Linie</span><span>Ziel</span><span class="st">Steig</span><span class="in">Echtzeit</span></div>` +
+    top.map((r, k) => { const min = Math.round(r.ab + r.v - t); return `<div class="brow" data-k="${k}" tabindex="0"><span class="tm">${zt(r.ab, r.rt ? r.v : null)}</span><span>${linieBadge(r.f.L)}</span><span class="z">${esc(r.f.ziel)}${r.tag ? ' <span class="lmeta">morgen</span>' : ""}</span><span class="st">${esc(r.h.steig)}</span><span class="in">${r.rt ? (min <= 0 ? '<span class="rt">sofort</span>' : min <= 20 ? `<span class="lmeta">in ${min} Min</span>` : '<span class="lmeta">Echtzeit</span>') : '<span class="lmeta">–</span>'}</span></div>`; }).join("") + `</div>`;
+  $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = () => zeigeFahrt(r.f, r.i); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
+}
+$("abHst").onchange = () => { steigeFuellen(); zeigeTafel(); };
+$("abSteig").onchange = zeigeTafel;
+
+// ===================== Linien =====================
+function ersterHalt(R) { const h = (R?.Stations || [])[0]; return h ? (Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]) : null; }
+function kopfText(L) { const h = ersterHalt(Object.values(L.Routes || {})[0]); return h ? `${ST[h[0]]?.lang || h[0]} ⇄ ${ziel(h[3])}` : ""; }
+function zeigeLinien() {
+  $("linienliste").innerHTML = Object.entries(DB.Linien).map(([lid, L]) => {
+    const op = DB.Betreiber[L.LineOperator];
+    const dirs = Object.entries(L.Routes).map(([rn, R]) => {
+      const hs = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]);
+      const zl = ziel(hs[0]?.[3]);
+      return `<div class="dir"><h3>Route ${esc(rn)} · Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
+    }).join("");
+    const fs = FAHRTEN.filter(f => f.linie === lid).sort((a, b) => a.start - b.start);
+    return `<article class="lcard"><div class="lhead"><span class="lnum" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(L.LineText)}</span><div><h2 style="font-size:22px">${esc(kopfText(L))}</h2><div class="lmeta">${esc(L.LineType)} · ${esc(op?.OperatorName || "")}</div></div></div>
+      <div class="dirs">${dirs}</div>
+      <div class="ttab scroll"><table><thead><tr><th>Fahrt</th><th>Route</th><th>Kurs</th><th>Ab</th><th>An</th><th>Richtung</th></tr></thead><tbody>${fs.map(f => `<tr class="klick" data-f="${esc(f.id)}"><td>${esc(f.id)}</td><td>${esc(f.route)}</td><td>${esc(f.kurs)}</td><td>${hm(f.start)}</td><td>${hm(f.ende)}</td><td>${esc(f.ziel)}</td></tr>`).join("")}</tbody></table></div></article>`;
+  }).join("");
+  $("linienliste").querySelectorAll("tr[data-f]").forEach(tr => tr.onclick = () => zeigeFahrt(fahrt(tr.dataset.f)));
+}
+
+// ===================== Netzkarte =====================
+function zeigeKarte() {
+  const svg = $("karte"), W = svg.clientWidth || 800, H = svg.clientHeight || 500, pad = 40;
+  if (!namen.length) { svg.innerHTML = ""; return; }
+  const xs = Object.values(ST).map(s => s.x), zs = Object.values(ST).map(s => s.z);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (z1 - z0));
+  const ox = (W - (x1 - x0) * k) / 2, oz = (H - (z1 - z0) * k) / 2;
+  const P = s => [ox + (s.x - x0) * k, oz + (s.z - z0) * k];
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let g = "";
+  for (const L of Object.values(DB.Linien)) {
+    const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
+    const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+  }
+  // Beschriftung ohne Überlappung: bediente Haltestellen zuerst, jede Beschriftung braucht freien Platz
+  const belegt = [];
+  const frei = (x, y, w) => !belegt.some(r => x < r[0] + r[2] && x + w > r[0] && Math.abs(y - r[1]) < 15);
+  const sortiert = Object.values(ST).sort((a, b) => bedient.has(b.id) - bedient.has(a.id));
+  for (const s of sortiert) {
+    const [x, y] = P(s), b = bedient.has(s.id);
+    g += `<circle cx="${x}" cy="${y}" r="${b ? 5 : 3.5}" fill="var(--bg)" stroke="${b ? "var(--ink)" : "var(--mut)"}" stroke-width="2"><title>${esc(s.lang)}</title></circle>`;
+    const w = s.kurz.length * 6.6 + 4;
+    for (const [dx, dy, anc] of [[9, 4, "start"], [-9, 4, "end"], [0, -10, "middle"], [0, 18, "middle"]]) {
+      const lx = anc === "start" ? x + dx : anc === "end" ? x + dx - w : x - w / 2;
+      if (frei(lx, y + dy, w)) { belegt.push([lx, y + dy, w]); g += `<text x="${x + dx}" y="${y + dy}" text-anchor="${anc}" class="${b ? "" : "mut"}">${esc(s.kurz)}</text>`; break; }
+    }
+  }
+  // Fahrzeuge mit Echtzeit
+  for (const [fid, e] of Object.entries(RT)) {
+    const f = fahrt(fid), h = f?.halte[e.Station]; if (!h) continue;
+    const [x, y] = e.Position ? P({ x: e.Position.x, z: e.Position.z }) : P(ST[h.st]);
+    g += `<g><circle cx="${x}" cy="${y}" r="11" fill="${esc(f.L.LineColor)}" opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="${esc(f.L.LineColor)}"/><text x="${x - 10}" y="${y - 14}" style="font-weight:600">${esc(f.L.LineText)} <tspan class="${e.Verspaetung >= 5 ? "rot" : "gruen"}" style="fill:currentColor">${e.Verspaetung >= 0 ? "+" : "−"}${Math.abs(e.Verspaetung)}</tspan></text></g>`;
+  }
+  g += `<text x="${pad / 2}" y="${H - 14}" class="cl">Neustadt</text><text x="${W - pad / 2}" y="${pad / 1.2}" class="cl" text-anchor="end">Hohenbrück · Mühlenau</text>`;
+  svg.innerHTML = g;
+}
+const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden) zeigeKarte(); });
+roKarte.observe($("karte"));
+
+// ===================== Navigation, Takt =====================
+const VIEWS = ["suche", "abfahrten", "linien", "karte"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
+  for (const n of VIEWS) $("v-" + n).hidden = n !== v;
+  document.querySelectorAll("#nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v) || a.removeAttribute("aria-current"));
+  document.querySelectorAll("#nav a").forEach(a => { if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); });
+  aktualisieren();
+}
+function aktualisieren() {
+  if (demo) demoEchtzeit();
+  $("uhr").innerHTML = hm(jetzt()) + (demo ? "<b>Demo</b>" : "");
+  $("rtstatus").textContent = demo ? `Echtzeit: Demo · ${Object.keys(RT).length} Fahrzeug(e) unterwegs` : liveText;
+  const v = location.hash.slice(1) || "suche";
+  if (v === "abfahrten") zeigeTafel();
+  if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
+  if (v === "karte") zeigeKarte();
+  if (v === "suche" && letzteSuche) zeigeErgebnis();
+}
+$("demo").onchange = () => {
+  demo = $("demo").checked; demoStart = Date.now(); demoAb = 19 * 60; RT = demo ? RT : liveRT;
+  aktualisieren();
+};
+// ===================== Live-Daten vom Worker =====================
+let liveRT = {}, liveText = QUELLE && !QUELLE.includes("DEINNAME") ? "Echtzeit: verbinde …" : "Echtzeit: keine Datenquelle eingestellt";
+const quelleOk = QUELLE && !QUELLE.includes("DEINNAME");
+async function holen(pfad) {
+  const r = await fetch(QUELLE + pfad, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function fahrplanLaden() {
+  try {
+    const d = await holen("/fahrplan");
+    if (d && d.Linien && d.Stationen) {
+      DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien };
+      aufbauen(); hstAuswahl(); steigeFuellen();
+      $("linienliste").innerHTML = "";
+      $("datenstand").textContent = `Datenstand: Spielserver · ${Object.keys(DB.Linien).length} Linie(n), ${namen.length} Haltestellen`;
+      if (letzteSuche) letzteSuche = { ...letzteSuche, a: ST[letzteSuche.a.id] || letzteSuche.a, b: ST[letzteSuche.b.id] || letzteSuche.b };
+      aktualisieren();
+    }
+  } catch (e) { /* eingebauter Fahrplan bleibt */ }
+}
+async function echtzeitLaden() {
+  try {
+    const d = await holen("/echtzeit");
+    const alter = d.letzteMeldung ? d.stand - d.letzteMeldung : null;
+    liveRT = {};
+    for (const [u, e] of Object.entries(d.fahrten || {})) if (!e.Fertig && fahrt(u)) liveRT[u] = { ...e, Station: +e.Station || 0, Verspaetung: Math.round(+e.Verspaetung || 0) };
+    const n = Object.keys(liveRT).length;
+    liveText = alter == null || alter > OFFLINE_NACH ? "Echtzeit: Spielserver offline" : `Echtzeit: live · ${n} Fahrzeug${n === 1 ? "" : "e"} im Kurs angemeldet`;
+  } catch (e) { liveRT = {}; liveText = "Echtzeit: Worker nicht erreichbar"; }
+  if (!demo) { RT = liveRT; aktualisieren(); }
+}
+addEventListener("hashchange", route);
+
+// Startzustand: Beispielsuche ZOB -> Hohenbrück
+aufbauen(); hstAuswahl();
+$("von").value = "Neustadt, ZOB"; $("von").dataset.id = "ZOB"; $("nach").value = "Hohenbrück, ZOB"; $("nach").dataset.id = "HZB";
+$("zeit").value = hm(jetzt());
+steigeFuellen();
+letzteSuche = { a: ST.ZOB, b: ST.HZB, t: Math.floor(jetzt()), an: false };
+route();
+if (quelleOk) {
+  fahrplanLaden(); echtzeitLaden();
+  setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
+  setInterval(fahrplanLaden, 10 * 60 * 1000);
+}
+setInterval(aktualisieren, 10000);
+}
+</script>
+</body>
+</html>

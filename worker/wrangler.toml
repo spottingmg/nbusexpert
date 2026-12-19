@@ -1,0 +1,12 @@
+# Cloudflare Worker für die N-Bus Auskunft: nimmt Fahrplan und Echtzeit vom Roblox-Server an
+name = "ibis-echtzeit"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "SPEICHER"
+class_name = "Speicher"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Speicher"]
