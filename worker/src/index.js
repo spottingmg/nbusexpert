@@ -23,6 +23,13 @@ export class Speicher extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.echtzeit = {}; // [Umlauf] = { ...Daten, server, empfangen }
+    this.letzteMeldung = null;
+    // Cloudflare legt den Speicher nach kurzer Ruhe schlafen: Stand aus dem Speicher zurückholen
+    ctx.blockConcurrencyWhile(async () => {
+      const d = await ctx.storage.get(["echtzeit", "letzteMeldung"]);
+      this.echtzeit = d.get("echtzeit") || {};
+      this.letzteMeldung = d.get("letzteMeldung") || null;
+    });
   }
 
   async fetch(req) {
@@ -47,6 +54,7 @@ export class Speicher extends DurableObject {
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) delete this.echtzeit[u];
         for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt };
         this.letzteMeldung = jetzt;
+        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
       }
       const fahrten = {};
