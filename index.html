@@ -17,6 +17,14 @@ h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.05;marg
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .scroll{overflow-x:auto}
+.ib{width:22px;height:22px;border-radius:50%;border:0;background:var(--acc2);color:#fff;font:700 13px Sora,sans-serif;cursor:pointer;margin-left:8px;vertical-align:middle;flex:none}
+.ib.rotb{background:var(--rot)}
+.pop{position:fixed;z-index:50;max-width:min(360px,calc(100vw - 24px));background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0004;padding:12px 14px}
+.mz{display:grid;gap:2px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.mz:first-child{border-top:0}
+.mz span{color:var(--mut)}.mz.ausfall b,.mz.wechsel b{color:var(--rot)}
+.weg{color:var(--rot);font-weight:600;font-size:14px}
+.zt s{color:var(--mut)}
+.stneu{color:var(--rot);font-weight:600}.stalt{color:var(--mut);text-decoration:line-through;font-size:.85em;margin-left:4px}
 .zt{display:inline-flex;flex-direction:column;line-height:1.1;vertical-align:top}.zt .rz{font-size:.78em;font-weight:600;margin-top:2px}.gruen{color:var(--gruen)}.rot{color:var(--rot)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -142,7 +150,7 @@ section[hidden]{display:none}
 .brow:first-child{border-top:0}
 .brow:hover{background:var(--panel)}
 .brow.head{cursor:default;font-size:13px;color:var(--mut);background:var(--panel)}
-.brow .z{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .z{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
 .brow .tm{font-family:Sora,sans-serif;font-weight:600;font-size:18px}
 .brow .st{text-align:center}
 .brow .in{text-align:right;font-size:14px}
@@ -243,8 +251,11 @@ dialog::backdrop{background:#0008;backdrop-filter:blur(3px)}
 .vl li.hier .pt{box-shadow:0 0 0 5px color-mix(in srgb,var(--lc) 30%,transparent)}
 .vl .stg{font-size:13px;color:var(--mut)}
 .dinfo{font-size:14px;color:var(--mut);margin:14px 0 6px}
+#dMeld:not(:empty){border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:6px 0 10px}
+#dLauf:empty{display:none}#dLauf button{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
 </style>
-<dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x neu" id="dNeu" aria-label="Fahrtverlauf neu laden" title="Neu laden">⟳</button><button class="x" id="dZu" aria-label="Schließen">✕</button></div><div class="db"><p class="dinfo" id="dInfo"></p><ul class="vl" id="dListe"></ul></div></dialog>
+<div class="pop" id="pop" hidden></div>
+<dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x neu" id="dNeu" aria-label="Fahrtverlauf neu laden" title="Neu laden">⟳</button><button class="x" id="dZu" aria-label="Schließen">✕</button></div><div class="db"><p class="dinfo" id="dInfo"></p><div id="dMeld"></div><p id="dLauf"></p><ul class="vl" id="dListe"></ul></div></dialog>
 
 <script>
 {
@@ -437,6 +448,64 @@ let ST = {}, FAHRTEN = [], VERB = [], namen = [], bedient = new Set();
 const ziel = c => DB.Ziele[c]?.Interior || DB.Ziele[c]?.Front?.replace(/<[^>]*>/g, "") || "";
 const pos = p => p && typeof p === "object" ? { x: +p.x || 0, z: +p.z || 0 } : null;
 const farbe = c => typeof c === "string" ? c : "#888888";
+// ===================== Meldungen: Baustellen, Störungen, Steigänderungen (aus ServerStorage.IBIS) =====================
+const berlinDatum = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+const heute = () => { const p = Object.fromEntries(berlinDatum.formatToParts(new Date()).map(x => [x.type, x.value])); return Math.floor(Date.UTC(+p.year, +p.month - 1, +p.day) / 864e5); };
+const tagVon = d => { const r = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(d || ""); return r ? Math.floor(Date.UTC(+r[3], +r[2] - 1, +r[1]) / 864e5) : null; };
+const liste = x => Array.isArray(x) ? x.map(String) : x && typeof x === "object" ? Object.values(x).map(String) : [];
+const enthaelt = (x, w) => liste(x).includes(String(w));
+const imZeitraum = (x, t = heute()) => (tagVon(x.Von) ?? -Infinity) <= t && t <= (tagVon(x.Bis) ?? Infinity);
+const betrifftLinie = (x, lid) => x.Linien == null || enthaelt(x.Linien, lid);
+const baustellenAktiv = lid => (DB.Baustellen || []).filter(b => imZeitraum(b) && betrifftLinie(b, lid));
+function haltStatus(f, i) {
+  const h = f.halte[i]; if (!h) return null;
+  let entfall = h.entfall, zusatz = h.zusatz;
+  for (const b of baustellenAktiv(f.linie)) { entfall ||= enthaelt(b.Entfall, h.st); zusatz ||= h.durch && enthaelt(b.Zusatzhalt, h.st); }
+  return entfall ? "Entfall" : zusatz ? "Zusatzhalt" : h.durch ? "Durchfahrt" : "Halt";
+}
+function steigHeute(f, i) {
+  const h = f.halte[i];
+  for (const s of DB.Steigaenderungen || []) {
+    if (String(s.Station) !== h.st || !imZeitraum(s) || !betrifftLinie(s, f.linie)) continue;
+    if (s.Umlaeufe && !enthaelt(s.Umlaeufe, f.id)) continue;
+    if (String(s.Steig) !== h.steig) return { steig: String(s.Steig), alt: h.steig };
+  }
+  return { steig: h.steig, alt: null };
+}
+function stoerung(f) {
+  let ausfall = false; const gruende = [];
+  for (const s of DB.Stoerungen || []) {
+    if (!imZeitraum(s) || enthaelt(s.Ausser, f.id) || (s.Linien && !enthaelt(s.Linien, f.linie))) continue;
+    const trifft = enthaelt(s.Fahrten, f.id) || (f.kurs != null && enthaelt(s.Kurse, f.kurs)) || (s.Fahrten == null && s.Kurse == null && s.Linien != null);
+    if (!trifft) continue;
+    ausfall ||= s.Ausfall === true;
+    if (s.Grund) gruende.push(String(s.Grund));
+  }
+  return { ausfall, gruende };
+}
+// alle Meldungen einer Fahrt: { art: "ausfall" | "grund" | "baustelle" | "ankuendigung" | "steig" | "wechsel", titel, text }
+function meldungen(f) {
+  const m = [], st = stoerung(f), e = RT[f.id], t = heute();
+  if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" · ") });
+  else st.gruende.forEach(g => m.push({ art: "grund", titel: g }));
+  if (e && e.Grund && !st.gruende.includes(e.Grund)) m.push({ art: "grund", titel: String(e.Grund) });
+  for (const b of DB.Baustellen || []) {
+    if (!betrifftLinie(b, f.linie)) continue;
+    const von = tagVon(b.Von) ?? -Infinity, bis = tagVon(b.Bis) ?? Infinity, ab = tagVon(b.AnkuendigenAb) ?? von - 14;
+    if (t > bis || t < ab) continue;
+    const halte = liste(b.Entfall).filter(id => f.halte.some(h => h.st === id)).map(id => ST[id]?.lang || id);
+    if (!halte.length && !b.Titel && !b.Text) continue;
+    const aktiv = t >= von;
+    m.push({ art: aktiv ? "baustelle" : "ankuendigung", titel: (aktiv ? "" : `Ab ${b.Von}: `) + (b.Titel || "Baustelle"),
+      text: [b.Text, halte.length ? `Halt entfällt: ${halte.join(", ")}` : "", b.Bis ? `bis ${b.Bis}` : ""].filter(Boolean).join(" · ") });
+  }
+  f.halte.forEach((h, i) => { const s = steigHeute(f, i); if (s.alt != null) m.push({ art: "steig", titel: `${ST[h.st]?.lang}: heute Steig ${s.steig} statt ${s.alt}` }); });
+  if (e && e.Ersetzt) m.push({ art: "wechsel", titel: `Wagenwechsel in ${ST[f.halte[Math.min(+e.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang}`, text: `Wagen ${e.Ersetzt.Fahrzeug || "?"} → Wagen ${e.Fahrzeug || "?"}. Beim bisherigen Fahrzeug entfallen die Halte ab dort.` });
+  return m;
+}
+const iKnopf = f => meldungen(f).length ? `<button type="button" class="ib${meldungen(f).some(x => x.art === "ausfall") ? " rotb" : ""}" data-mf="${esc(f.id)}" aria-label="Meldungen zu dieser Fahrt">i</button>` : "";
+const meldHtml = m => m.map(x => `<div class="mz ${x.art}"><b>${x.art === "ausfall" ? "! " : ""}${esc(x.titel)}</b>${x.text ? `<span>${esc(x.text)}</span>` : ""}</div>`).join("");
+
 // Daten in das Format der Seite bringen (eingebaut: Halt als Liste; vom Spiel: Halt als { Id, Arr, Dep, Dest, Plat })
 function aufbauen() {
   ST = {};
@@ -452,18 +521,23 @@ function aufbauen() {
     for (const [fid, F] of Object.entries(L.Trips || {})) {
       const R = (L.Routes || {})[F.Route]; const s0 = toMin(F.Start);
       if (!R || s0 == null) continue;
-      const halte = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat])
+      const halte = (R.Stations || []).map(h => Array.isArray(h) ? [...h, {}] : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat, h])
         .filter(([st]) => ST[st])
-        .map(([st, arr, dep, dest, plat]) => ({ st, an: arr >= 0 ? s0 + arr : null, ab: dep >= 0 ? s0 + dep : null, ziel: String(dest ?? ""), steig: String(plat ?? "") }));
+        .map(([st, arr, dep, dest, plat, o]) => ({ st, an: arr >= 0 ? s0 + arr : null, ab: dep >= 0 ? s0 + dep : null, ziel: String(dest ?? ""), steig: String(plat ?? ""),
+          entfall: !!o.Entfall, zusatz: !!o.Zusatzhalt, durch: !!o.Durchfahrt }));
       if (halte.length < 2) continue;
       halte.at(-1).an ??= halte.at(-1).ab;
       FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ziel: ziel(halte[0].ziel) });
     }
   }
   VERB = [];
-  for (const tag of [0, 1440]) for (const f of FAHRTEN) for (let i = 0; i < f.halte.length - 1; i++) {
-    const a = f.halte[i], b = f.halte[i + 1];
-    VERB.push({ f, i, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag });
+  for (const tag of [0, 1440]) for (const f of FAHRTEN) {
+    if (!tag && stoerung(f).ausfall) continue; // ausgefallene Fahrten nicht anbieten
+    for (let i = 0; i < f.halte.length - 1; i++) {
+      const a = f.halte[i], b = f.halte[i + 1];
+      VERB.push({ f, i, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag,
+        vonZu: haltStatus(f, i) === "Entfall" || haltStatus(f, i) === "Durchfahrt", nachZu: haltStatus(f, i + 1) === "Entfall" || haltStatus(f, i + 1) === "Durchfahrt" });
+    }
   }
   VERB.sort((a, b) => a.ab - b.ab || a.an - b.an);
   namen = Object.values(ST).sort((a, b) => a.lang.localeCompare(b.lang, "de"));
@@ -495,8 +569,8 @@ const istVon = (liste, k) => liste == null ? null : Array.isArray(liste) ? liste
 const diff = (a, b) => { let d = a - b; if (d < -720) d += 1440; else if (d > 720) d -= 1440; return d; };
 // Abweichung in Minuten für Halt i: gefahrene Halte aus der Ist-Zeit; kommende als Prognose.
 // Abfahrten sind nie früher als geplant; steht der Bus nach der Planzeit noch, zählt die Verspätung jede Minute hoch.
-function prog(f, i) {
-  const e = RT[f.id]; if (!e) return null;
+function prog(f, i, e = RT[f.id]) {
+  if (!e) return null;
   const S = e.Station;
   if (i < S) { const ist = istVon(e.Ist, i); return ist == null ? null : Math.round(diff(ist, lzeit(f.halte[i]))); }
   if (e.beendet) return null;
@@ -518,9 +592,9 @@ function suche(von, nach, t0) {
     if (c.ab < t0) continue;
     if (E[nach] != null && c.ab >= E[nach]) break;
     const key = c.f.id + "@" + c.tag;
-    const erreicht = E[c.von] != null && E[c.von] + (c.von === von ? 0 : UMSTIEG) <= c.ab;
+    const erreicht = !c.vonZu && E[c.von] != null && E[c.von] + (c.von === von ? 0 : UMSTIEG) <= c.ab;
     if (ein[key] == null && erreicht) ein[key] = c;
-    if (ein[key] != null && (E[c.nach] == null || c.an < E[c.nach])) { E[c.nach] = c.an; J[c.nach] = { ein: ein[key], aus: c }; }
+    if (ein[key] != null && !c.nachZu && (E[c.nach] == null || c.an < E[c.nach])) { E[c.nach] = c.an; J[c.nach] = { ein: ein[key], aus: c }; }
   }
   if (E[nach] == null) return null;
   const legs = []; let s = nach, n = 0;
@@ -594,12 +668,12 @@ function zeigeErgebnis() {
     const v0 = prog(legs[0].f, legs[0].i), v1 = prog(legs.at(-1).f, legs.at(-1).j);
     const tag = legs[0].tag ? " · morgen" : "";
     return `<article class="trip" data-k="${k}" tabindex="0">
-      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1)}</span><span class="d">${dauer} Min · ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
+      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1)}</span>${[...new Set(legs.filter(l => !l.tag).map(l => l.f))].map(iKnopf).join("")}<span class="d">${dauer} Min · ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
       <div class="bar">${legs.map(l => `<span style="flex:${l.an - l.ab};background:${esc(l.f.L.LineColor)};color:${esc(l.f.L.TextColor)}">${esc(l.f.L.LineText)}</span>`).join("")}</div>
-      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; return `<div class="lg"><b>${zt(l.ab, prog(l.f, l.i))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${esc(h.steig)} · Linie ${esc(l.f.L.LineText)} Richtung ${esc(l.f.ziel)}</span></div><div class="lg"><b>${zt(l.an, prog(l.f, l.j))}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
+      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; const sg = steigHeute(l.f, l.i); return `<div class="lg"><b>${zt(l.ab, prog(l.f, l.i))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(h.steig)} · Linie ${esc(l.f.L.LineText)} Richtung ${esc(l.f.ziel)}</span></div><div class="lg"><b>${zt(l.an, prog(l.f, l.j))}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
     </article>`;
   }).join("");
-  out.querySelectorAll(".trip").forEach(el => { const legs = liste[+el.dataset.k]; const open = () => zeigeFahrt(legs[0].f, legs[0].i, legs.at(-1).j); el.onclick = open; el.onkeydown = e => e.key === "Enter" && open(); });
+  out.querySelectorAll(".trip").forEach(el => { const legs = liste[+el.dataset.k]; const open = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(legs[0].f, legs[0].i, legs.at(-1).j); }; el.onclick = open; el.onkeydown = e => e.key === "Enter" && open(e); });
 }
 $("suchform").onsubmit = e => {
   e.preventDefault();
@@ -612,22 +686,44 @@ $("suchform").onsubmit = e => {
 
 // ===================== Fahrtverlauf =====================
 let offen = null, standZeit = null;
-function zeigeFahrt(f, von = 0, bis = f.halte.length - 1) {
-  offen = { id: f.id, von, bis };
-  const e = RT[f.id];
+function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu") {
+  offen = { id: f.id, von, bis, lauf };
+  const haupt = RT[f.id], alt = lauf === "alt" && haupt?.Ersetzt ? { ...haupt.Ersetzt, Station: +haupt.Ersetzt.Station || 0, Verspaetung: Math.round(+haupt.Ersetzt.Verspaetung || 0) } : null;
+  const e = alt || haupt, entfallAb = alt ? +alt.EntfallAb || 0 : Infinity;
+  const ausfall = stoerung(f).ausfall;
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
   $("dInfo").innerHTML = (e ? (e.beendet ? `Fahrt beendet · ${esc(e.Fahrzeug)} · Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)} · ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` · ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` · Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}` + (standZeit ? ` · Stand ${standZeit}` : "");
+  if (alt) $("dInfo").innerHTML = `Abgelöstes Fahrzeug: Wagen ${esc(alt.Fahrzeug || "?")} · Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen · Fahrt ${esc(f.id)}`;
+  $("dMeld").innerHTML = meldHtml(meldungen(f));
+  $("dLauf").innerHTML = haupt?.Ersetzt ? `<button type="button" id="dLaufBtn">${alt ? `Wagen ${esc(haupt.Fahrzeug || "")} anzeigen (übernimmt die Fahrt)` : `Wagen ${esc(haupt.Ersetzt.Fahrzeug || "")} anzeigen (abgelöst)`}</button>` : "";
+  if ($("dLaufBtn")) $("dLaufBtn").onclick = () => zeigeFahrt(f, von, bis, alt ? "neu" : "alt");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
   $("dListe").innerHTML = f.halte.map((h, i) => {
-    const t = lzeit(h), v = prog(f, i);
-    const cls = [e && (i < e.Station || e.beendet) ? "vorbei" : "", e && !e.beendet && i === e.Station ? "hier" : ""].join(" ");
+    const t = lzeit(h), status = haltStatus(f, i), weg = ausfall || status === "Entfall" || i >= entfallAb;
+    const v = weg ? null : alt ? (i < alt.Station ? prog(f, i, alt) : null) : prog(f, i);
+    const cls = [e && (i < e.Station || e.beendet) && !weg ? "vorbei" : "", e && !e.beendet && i === e.Station && !weg ? "hier" : ""].join(" ");
     const teil = i >= von && i <= bis ? "" : ' style="opacity:.45"';
-    return `<li class="${cls}"${teil}><span class="tt">${zt(t, v)}</span><span class="pt"></span><span>${esc(ST[h.st].lang)}</span><span class="stg">Steig ${esc(h.steig)}</span></li>`;
+    const sg = steigHeute(f, i);
+    const rechts = weg ? `<span class="weg">${ausfall ? "fällt aus" : "! Halt entfällt"}</span>` : status === "Durchfahrt" ? `<span class="stg">Durchfahrt</span>` : `<span class="stg">${status === "Zusatzhalt" ? '<span class="weg">Zusatzhalt</span> · ' : ""}Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(sg.steig)}</span>`;
+    return `<li class="${cls}"${teil}><span class="tt">${weg ? `<span class="zt"><s>${hm(t)}</s></span>` : zt(t, v)}</span><span class="pt"></span><span>${weg ? `<s>${esc(ST[h.st].lang)}</s>` : esc(ST[h.st].lang)}</span>${rechts}</li>`;
   }).join("");
   if (!$("dlg").open) $("dlg").showModal();
 }
 $("dZu").onclick = () => $("dlg").close();
+// i-Knopf: Meldungen der Fahrt als kleines Fenster daneben
+document.addEventListener("click", ev => {
+  const b = ev.target.closest(".ib"), pop = $("pop");
+  if (!b) { if (!ev.target.closest("#pop")) pop.hidden = true; return; }
+  ev.stopPropagation();
+  const f = fahrt(b.dataset.mf); if (!f) return;
+  if (!pop.hidden && pop.dataset.f === f.id) { pop.hidden = true; return; }
+  pop.innerHTML = meldHtml(meldungen(f)); pop.dataset.f = f.id; pop.hidden = false;
+  const r = b.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left - w / 2 + r.width / 2)) + "px";
+  pop.style.top = (r.bottom + h + 12 > innerHeight ? r.top - h - 8 : r.bottom + 8) + "px";
+}, true);
+addEventListener("scroll", () => { $("pop").hidden = true; }, true);
 $("dlg").addEventListener("close", () => { offen = null; });
 // Neu laden: Echtzeit sofort vom Worker holen und den Fahrtverlauf neu zeichnen
 $("dNeu").onclick = async () => {
@@ -653,16 +749,20 @@ function zeigeTafel() {
   const rows = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
     if (h.st !== id || h.ab == null || (steig && h.steig !== steig)) return;
-    const v = tag ? 0 : prog(f, i) ?? 0, ab = h.ab + tag;
+    const e = tag ? null : RT[f.id], pv = e ? prog(f, i) : null, v = pv ?? 0, ab = h.ab + tag;
     if (ab + v < t - 0.5) return;
-    rows.push({ f, i, h, ab, v, tag, rt: !tag && RT[f.id] && !RT[f.id].beendet && i >= RT[f.id].Station });
+    // Echtzeit auch für schon abgefahrene Fahrten (Ist-Zeit), wenn eine frühere Uhrzeit gewählt ist
+    const entfaellt = (!tag && stoerung(f).ausfall) ? "fällt aus" : haltStatus(f, i) === "Entfall" ? "! Halt entfällt" : null;
+    rows.push({ f, i, h, ab, v: entfaellt ? 0 : v, pv: entfaellt ? null : pv, tag, rt: !!e && !entfaellt, weg: !!e && !entfaellt && (e.beendet || i < e.Station), entfaellt });
+    // Wagenwechsel: das abgelöste Fahrzeug fährt diesen Halt nicht mehr an
+    if (e && e.Ersetzt && i >= (+e.Ersetzt.EntfallAb || 0)) rows.push({ f, i, h, ab, v: 0, pv: null, tag, rt: false, weg: false, entfaellt: "! Halt entfällt", wagen: e.Ersetzt.Fahrzeug });
   });
   rows.sort((a, b) => a.ab + a.v - (b.ab + b.v));
-  const top = rows.slice(0, 10);
+  const top = rows.slice(0, 12);
   if (!top.length) { $("tafel").innerHTML = `<div class="empty"><h3>Keine Abfahrten</h3>An dieser Haltestelle fährt heute und morgen keine Linie ab.</div>`; return; }
   $("tafel").innerHTML = `<div class="board"><div class="brow head"><span>Zeit</span><span>Linie</span><span>Ziel</span><span class="st">Steig</span><span class="in">Echtzeit</span></div>` +
-    top.map((r, k) => { const min = Math.round(r.ab + r.v - t); return `<div class="brow" data-k="${k}" tabindex="0"><span class="tm">${zt(r.ab, r.rt ? r.v : null)}</span><span>${linieBadge(r.f.L)}</span><span class="z">${esc(r.f.ziel)}${r.tag ? ' <span class="lmeta">morgen</span>' : ""}</span><span class="st">${esc(r.h.steig)}</span><span class="in">${r.rt ? lastIcon(RT[r.f.id]) : ""}${r.rt ? (min <= 0 ? '<span class="rt">sofort</span>' : min <= 20 ? `<span class="lmeta">in ${min} Min</span>` : '<span class="lmeta">Echtzeit</span>') : '<span class="lmeta">–</span>'}</span></div>`; }).join("") + `</div>`;
-  $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = () => zeigeFahrt(r.f, r.i); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
+    top.map((r, k) => { const min = Math.round(r.ab + r.v - t), sg = steigHeute(r.f, r.i); return `<div class="brow" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? r.pv : null)}</span><span>${linieBadge(r.f.L)}</span><span class="z">${esc(r.f.ziel)}${r.wagen ? ` <span class="lmeta">Wagen ${esc(r.wagen)}</span>` : ""}${r.tag ? ' <span class="lmeta">morgen</span>' : ""}${r.tag ? "" : iKnopf(r.f)}</span><span class="st">${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(r.h.steig)}</span><span class="in">${r.entfaellt ? `<span class="weg">${r.entfaellt}</span>` : r.weg ? '<span class="lmeta">abgefahren</span>' : (r.rt ? lastIcon(RT[r.f.id]) : "") + (r.rt ? (min <= 0 ? '<span class="rt">sofort</span>' : min <= 20 ? `<span class="lmeta">in ${min} Min</span>` : '<span class="lmeta">Echtzeit</span>') : '<span class="lmeta">–</span>')}</span></div>`; }).join("") + `</div>`;
+  $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, r.i, r.f.halte.length - 1, r.wagen ? "alt" : "neu"); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
 }
 $("abHst").onchange = () => { steigeFuellen(); zeigeTafel(); };
 $("abSteig").onchange = zeigeTafel;
@@ -819,7 +919,7 @@ function aktualisieren() {
   if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
   if (v === "karte") zeigeKarte();
   if (v === "suche" && letzteSuche) zeigeErgebnis();
-  if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1)); }
+  if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1), offen.lauf); }
 }
 $("demo").onchange = () => {
   demo = $("demo").checked; demoStart = Date.now(); demoAb = 19 * 60; RT = demo ? RT : liveRT;
@@ -833,11 +933,13 @@ async function holen(pfad) {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
+const liste2 = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
 async function fahrplanLaden() {
   try {
     const d = await holen("/fahrplan");
     if (d && d.Linien && d.Stationen) {
-      DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien };
+      DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien,
+        Baustellen: liste2(d.Baustellen), Stoerungen: liste2(d.Stoerungen), Steigaenderungen: liste2(d.Steigaenderungen) };
       aufbauen(); hstAuswahl(); steigeFuellen();
       $("linienliste").innerHTML = "";
       $("datenstand").textContent = `Datenstand: Spielserver · ${Object.keys(DB.Linien).length} Linie(n), ${namen.length} Haltestellen`;
