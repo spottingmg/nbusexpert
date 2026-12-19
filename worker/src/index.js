@@ -17,7 +17,8 @@ const json = (daten, status = 200) =>
     status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
 
-const GUELTIG_MS = 90 * 1000; // Fahrt ohne neue Meldung so lange behalten
+const GUELTIG_MS = 90 * 1000;          // laufende Fahrt ohne neue Meldung gilt danach als beendet
+const AUFHEBEN_MS = 6 * 60 * 60 * 1000; // beendete Fahrten (mit ihren Ist-Zeiten) so lange aufheben
 
 export class Speicher extends DurableObject {
   constructor(ctx, env) {
@@ -50,16 +51,17 @@ export class Speicher extends DurableObject {
       if (req.method === "POST") {
         const d = await req.json();
         const server = String(d.server || "unbekannt");
-        // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind vorbei
-        for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) delete this.echtzeit[u];
-        for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt };
+        // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind beendet: Ist-Zeiten bleiben gespeichert
+        for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) e.beendet = true;
+        for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
         this.letzteMeldung = jetzt;
         await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
       }
       const fahrten = {};
       for (const [u, e] of Object.entries(this.echtzeit)) {
-        if (jetzt - e.empfangen > GUELTIG_MS) { delete this.echtzeit[u]; continue; }
+        if (jetzt - e.empfangen > AUFHEBEN_MS) { delete this.echtzeit[u]; continue; }
+        if (!e.beendet && jetzt - e.empfangen > GUELTIG_MS) e.beendet = true;
         const { server, empfangen, ...rest } = e;
         fahrten[u] = { ...rest, Alter: Math.round((jetzt - empfangen) / 1000) };
       }
