@@ -49,6 +49,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
     <a href="#abfahrten">Abfahrten</a>
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
+    <a href="#meldungen">Meldungen</a>
   </nav>
   <div class="clock" id="uhr">--:--</div>
 </header>
@@ -188,6 +189,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   <p class="sub">Alle Busse, die im Kurs angemeldet sind, mit Position, Geschwindigkeit und Auslastung aus dem Fahrzeug. Aktualisiert alle 10 Sekunden.</p>
   <div class="live">
     <div class="mapwrap">
+      <canvas id="strassen" aria-hidden="true"></canvas>
       <svg id="karte" role="img" aria-label="Livekarte mit Haltestellen und Fahrzeugen"></svg>
       <div class="mapbtn"><button type="button" id="zPlus" aria-label="Hineinzoomen">+</button><button type="button" id="zMinus" aria-label="Herauszoomen">−</button><button type="button" id="zAlle" aria-label="Ganzes Netz">⤢</button></div>
       <div class="mapinfo" id="mapinfo"></div>
@@ -200,7 +202,9 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .live{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
 @media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
 .mapwrap{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;position:relative;touch-action:none}
-#karte{display:block;width:100%;height:min(72vh,640px);cursor:grab}
+#karte{display:block;width:100%;height:min(72vh,640px);cursor:grab;position:relative}
+#strassen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mapwrap{--strasse:light-dark(#d9dde4,#262c37)}
 #karte.zieht{cursor:grabbing}
 .mapbtn{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .mapbtn button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:20px}
@@ -217,6 +221,51 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 #karte text{font:12px Inter,sans-serif;fill:var(--ink)}
 #karte .mut{fill:var(--mut)}
 #karte .cl{font:600 13px Sora,sans-serif;fill:var(--mut)}
+</style>
+
+<section id="v-meldungen" hidden>
+  <h1 class="title">Meldungen</h1>
+  <p class="sub">Störungen, Baustellen und Steigänderungen. Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel.</p>
+  <div class="mgrid">
+    <div id="mliste"></div>
+    <form class="mform" id="mform" autocomplete="off">
+      <h2>Neue Meldung</h2>
+      <div class="fld"><label for="mArt">Art</label><select id="mArt"><option value="Stoerungen">Störung / Verspätung / Ausfall</option><option value="Baustellen">Baustelle / Haltausfall</option><option value="Steigaenderungen">Steigänderung</option></select></div>
+      <div class="fld nur-s nur-b"><label for="mLinien">Linien (leer = alle)</label><input id="mLinien" placeholder="z. B. 349"></div>
+      <div class="fld nur-s"><label for="mGrund">Grund / Text</label><input id="mGrund" placeholder="z. B. Verspätung wegen Unfall"></div>
+      <label class="tog nur-s"><input type="checkbox" id="mAusfall"> Fahrten fallen aus</label>
+      <div class="fld nur-s"><label for="mFahrten">Nur diese Fahrten (Umlaufnummern, leer = ganze Linie)</label><input id="mFahrten" placeholder="z. B. 349041, 349042"></div>
+      <div class="fld nur-s"><label for="mKurse">Nur diese Kurse</label><input id="mKurse" placeholder="z. B. 08"></div>
+      <div class="fld nur-b"><label for="mTitel">Überschrift</label><input id="mTitel" placeholder="z. B. Bauarbeiten Koppelweg"></div>
+      <div class="fld nur-b"><label for="mText">Beschreibung</label><input id="mText" placeholder="z. B. Bitte Eichenplatz nutzen"></div>
+      <div class="fld nur-b"><label>Halt entfällt an</label><div class="chips" id="mEntfall"></div></div>
+      <div class="fld nur-t"><label for="mStation">Haltestelle</label><select id="mStation"></select></div>
+      <div class="row2 nur-t"><div class="fld"><label for="mSteig">Neuer Steig</label><input id="mSteig" placeholder="z. B. 3"></div><div class="fld"><label for="mLinienT">Linien (leer = alle)</label><input id="mLinienT" placeholder="z. B. 349"></div></div>
+      <div class="row2"><div class="fld"><label for="mVon">Von</label><input id="mVon" type="date"></div><div class="fld"><label for="mBis">Bis</label><input id="mBis" type="date"></div></div>
+      <div class="fld"><label for="mPw">Passwort</label><input id="mPw" type="password" placeholder="Passwort für Meldungen"></div>
+      <button class="go" type="submit">Meldung eintragen</button>
+      <p class="hint" id="mStatus"></p>
+    </form>
+  </div>
+</section>
+
+<style>
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:start}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.mform{display:grid;gap:10px;border:1px solid var(--line);border-radius:18px;padding:20px}
+.mform h2{font-size:20px;margin-bottom:4px}
+.mform[data-art=Stoerungen] .nur-b:not(.nur-s),.mform[data-art=Stoerungen] .nur-t{display:none}
+.mform[data-art=Baustellen] .nur-s:not(.nur-b),.mform[data-art=Baustellen] .nur-t{display:none}
+.mform[data-art=Steigaenderungen] .nur-s,.mform[data-art=Steigaenderungen] .nur-b{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.chips input{accent-color:var(--rot)}
+.mk{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;gap:4px}
+.mk .k1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}
+.mk .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--panel);color:var(--mut)}
+.mk .tag.web{background:var(--acc2);color:#fff}.mk .tag.aus{background:var(--rot);color:#fff}
+.mk .k2{color:var(--mut);font-size:14px}
+.mk button{justify-self:start;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;margin-top:4px}
 </style>
 
 <style>
@@ -456,7 +505,10 @@ const liste = x => Array.isArray(x) ? x.map(String) : x && typeof x === "object"
 const enthaelt = (x, w) => liste(x).includes(String(w));
 const imZeitraum = (x, t = heute()) => (tagVon(x.Von) ?? -Infinity) <= t && t <= (tagVon(x.Bis) ?? Infinity);
 const betrifftLinie = (x, lid) => x.Linien == null || enthaelt(x.Linien, lid);
-const baustellenAktiv = lid => (DB.Baustellen || []).filter(b => imZeitraum(b) && betrifftLinie(b, lid));
+// Meldungen aus ServerStorage.IBIS (mit dem Fahrplan) und live von der Website (Worker /meldungen)
+let LIVE = { Baustellen: [], Stoerungen: [], Steigaenderungen: [] };
+const alle = art => [...(DB[art] || []), ...(LIVE[art] || [])];
+const baustellenAktiv = lid => alle("Baustellen").filter(b => imZeitraum(b) && betrifftLinie(b, lid));
 function haltStatus(f, i) {
   const h = f.halte[i]; if (!h) return null;
   let entfall = h.entfall, zusatz = h.zusatz;
@@ -465,7 +517,7 @@ function haltStatus(f, i) {
 }
 function steigHeute(f, i) {
   const h = f.halte[i];
-  for (const s of DB.Steigaenderungen || []) {
+  for (const s of alle("Steigaenderungen")) {
     if (String(s.Station) !== h.st || !imZeitraum(s) || !betrifftLinie(s, f.linie)) continue;
     if (s.Umlaeufe && !enthaelt(s.Umlaeufe, f.id)) continue;
     if (String(s.Steig) !== h.steig) return { steig: String(s.Steig), alt: h.steig };
@@ -474,7 +526,7 @@ function steigHeute(f, i) {
 }
 function stoerung(f) {
   let ausfall = false; const gruende = [];
-  for (const s of DB.Stoerungen || []) {
+  for (const s of alle("Stoerungen")) {
     if (!imZeitraum(s) || enthaelt(s.Ausser, f.id) || (s.Linien && !enthaelt(s.Linien, f.linie))) continue;
     const trifft = enthaelt(s.Fahrten, f.id) || (f.kurs != null && enthaelt(s.Kurse, f.kurs)) || (s.Fahrten == null && s.Kurse == null && s.Linien != null);
     if (!trifft) continue;
@@ -489,7 +541,7 @@ function meldungen(f) {
   if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" · ") });
   else st.gruende.forEach(g => m.push({ art: "grund", titel: g }));
   if (e && e.Grund && !st.gruende.includes(e.Grund)) m.push({ art: "grund", titel: String(e.Grund) });
-  for (const b of DB.Baustellen || []) {
+  for (const b of alle("Baustellen")) {
     if (!betrifftLinie(b, f.linie)) continue;
     const von = tagVon(b.Von) ?? -Infinity, bis = tagVon(b.Bis) ?? Infinity, ab = tagVon(b.AnkuendigenAb) ?? von - 14;
     if (t > bis || t < ab) continue;
@@ -816,6 +868,7 @@ function zeigeKarte() {
   const { cx, cz, k } = ansicht;
   const P = s => [W / 2 + (s.x - cx) * k, H / 2 + (s.z - cz) * k];
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  strassenZeichnen(W, H, P);
   let g = "";
   for (const L of Object.values(DB.Linien)) {
     const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
@@ -849,6 +902,109 @@ function zeigeKarte() {
   svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
   $("mapinfo").textContent = fz.length ? `${fz.length} Fahrzeug${fz.length === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
   fahrzeugListe(fz);
+}
+// Straßennetz aus dem Spiel (einmal laden), als Fläche unter Haltestellen und Fahrzeugen
+let STRASSEN = null;
+function strassenZeichnen(W, H, P) {
+  const cv = $("strassen"), dpr = devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  if (!STRASSEN || !STRASSEN.length) return;
+  c.fillStyle = getComputedStyle(cv.parentElement).getPropertyValue("--strasse").trim() || "#ccc";
+  c.strokeStyle = c.fillStyle; c.lineWidth = 1; c.lineJoin = "round";
+  c.beginPath();
+  for (const q of STRASSEN) {
+    const [x0, y0] = P({ x: q[0], z: q[1] });
+    if ((x0 < -400 || x0 > W + 400 || y0 < -400 || y0 > H + 400) && ansicht && ansicht.k > 0.05) continue;
+    c.moveTo(x0, y0);
+    for (let i = 2; i < 8; i += 2) { const [x, y] = P({ x: q[i], z: q[i + 1] }); c.lineTo(x, y); }
+    c.closePath();
+  }
+  c.fill(); c.stroke();
+}
+// ===================== Meldungen-Ansicht =====================
+const anzeigeDatum = iso => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return r ? `${r[3]}.${r[2]}.${r[1]}` : undefined; };
+const kommaListe = t => (t || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+const ART = { Stoerungen: "Störung", Baustellen: "Baustelle", Steigaenderungen: "Steigänderung" };
+let pw = ""; try { pw = localStorage.getItem("nbus-meldungen-pw") || ""; } catch (e) {}
+$("mPw").value = pw;
+function mFormArt() { $("mform").dataset.art = $("mArt").value; }
+$("mArt").onchange = mFormArt; mFormArt();
+function mFormFuellen() {
+  $("mStation").innerHTML = namen.map(s => `<option value="${esc(s.id)}">${esc(s.lang)}</option>`).join("");
+  const alt = new Set([...$("mEntfall").querySelectorAll("input:checked")].map(i => i.value));
+  $("mEntfall").innerHTML = namen.filter(s => bedient.has(s.id)).map(s => `<label><input type="checkbox" value="${esc(s.id)}"${alt.has(s.id) ? " checked" : ""}>${esc(s.lang)}</label>`).join("");
+}
+function zeigeMeldungen() {
+  const t = heute();
+  const eintraege = [];
+  for (const art of ["Stoerungen", "Baustellen", "Steigaenderungen"]) {
+    for (const m of DB[art] || []) eintraege.push({ art, m, web: false });
+    for (const m of LIVE[art] || []) eintraege.push({ art, m, web: true });
+  }
+  const sichtbar = eintraege.filter(({ m }) => (tagVon(m.Bis) ?? Infinity) >= t);
+  if (!sichtbar.length) { $("mliste").innerHTML = `<div class="empty"><h3>Keine Meldungen</h3>Gerade läuft alles nach Plan.</div>`; return; }
+  $("mliste").innerHTML = sichtbar.map(({ art, m, web }) => {
+    const aktiv = imZeitraum(m), linien = liste(m.Linien);
+    const titel = art === "Stoerungen" ? (m.Ausfall ? "Ausfall" + (m.Grund ? ": " + m.Grund : "") : m.Grund || "Störung")
+      : art === "Baustellen" ? (m.Titel || "Baustelle") : `${ST[m.Station]?.lang || m.Station}: Steig ${m.Steig}`;
+    const details = [
+      art === "Baustellen" && m.Text, art === "Baustellen" && liste(m.Entfall).length ? "Halt entfällt: " + liste(m.Entfall).map(id => ST[id]?.lang || id).join(", ") : "",
+      art === "Stoerungen" && liste(m.Fahrten).length ? "Fahrten " + liste(m.Fahrten).join(", ") : "", art === "Stoerungen" && liste(m.Kurse).length ? "Kurse " + liste(m.Kurse).join(", ") : "",
+      linien.length ? "Linie " + linien.join(", ") : "alle Linien",
+      m.Von || m.Bis ? `${m.Von || "ab sofort"} – ${m.Bis || "unbegrenzt"}` : "ohne Enddatum",
+    ].filter(Boolean).join(" · ");
+    return `<article class="mk"><div class="k1">${esc(titel)} <span class="tag">${ART[art]}</span>${m.Ausfall ? '<span class="tag aus">fällt aus</span>' : ""}${aktiv ? "" : '<span class="tag">angekündigt</span>'}<span class="tag${web ? " web" : ""}">${web ? "von der Website" : "aus dem Spiel"}</span></div>
+      <div class="k2">${esc(details)}</div>${web ? `<button type="button" data-weg="${esc(m.id)}">Löschen</button>` : ""}</article>`;
+  }).join("");
+  $("mliste").querySelectorAll("button[data-weg]").forEach(b => b.onclick = () => meldungSenden({ loeschen: b.dataset.weg }));
+}
+async function meldungSenden(body) {
+  pw = $("mPw").value.trim();
+  if (!quelleOk) { $("mStatus").textContent = "Keine Datenquelle eingestellt."; return false; }
+  if (!pw) { $("mStatus").textContent = "Bitte das Passwort eingeben."; $("mPw").focus(); return false; }
+  $("mStatus").textContent = "Wird gespeichert …";
+  try {
+    const r = await fetch(QUELLE + "/meldungen", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + pw }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $("mStatus").textContent = d.fehler === "falsches Passwort" ? "Falsches Passwort." : "Fehler: " + (d.fehler || r.status); return false; }
+    try { localStorage.setItem("nbus-meldungen-pw", pw); } catch (e) {}
+    liveUebernehmen(d.meldungen || []);
+    $("mStatus").textContent = body.loeschen ? "Meldung gelöscht." : "Meldung eingetragen – alle sehen sie jetzt.";
+    return true;
+  } catch (e) { $("mStatus").textContent = "Worker nicht erreichbar."; return false; }
+}
+$("mform").onsubmit = async ev => {
+  ev.preventDefault();
+  const art = $("mArt").value, m = { Art: art, Von: anzeigeDatum($("mVon").value), Bis: anzeigeDatum($("mBis").value) };
+  if (art === "Stoerungen") {
+    Object.assign(m, { Grund: $("mGrund").value.trim() || undefined, Ausfall: $("mAusfall").checked || undefined });
+    const l = kommaListe($("mLinien").value), f = kommaListe($("mFahrten").value), k = kommaListe($("mKurse").value);
+    if (l.length) m.Linien = l; if (f.length) m.Fahrten = f; if (k.length) m.Kurse = k;
+    if (!m.Linien && !m.Fahrten && !m.Kurse) { $("mStatus").textContent = "Bitte eine Linie, Fahrt oder einen Kurs angeben."; return; }
+    if (!m.Grund && !m.Ausfall) { $("mStatus").textContent = "Bitte einen Grund eintragen oder „fallen aus“ ankreuzen."; return; }
+  } else if (art === "Baustellen") {
+    Object.assign(m, { Titel: $("mTitel").value.trim() || "Baustelle", Text: $("mText").value.trim() || undefined });
+    const l = kommaListe($("mLinien").value), e = [...$("mEntfall").querySelectorAll("input:checked")].map(i => i.value);
+    if (l.length) m.Linien = l; if (e.length) m.Entfall = e;
+  } else {
+    Object.assign(m, { Station: $("mStation").value, Steig: $("mSteig").value.trim() });
+    const l = kommaListe($("mLinienT").value); if (l.length) m.Linien = l;
+    if (!m.Steig) { $("mStatus").textContent = "Bitte den neuen Steig eintragen."; return; }
+  }
+  if (await meldungSenden({ neu: m })) { for (const id of ["mGrund", "mFahrten", "mKurse", "mTitel", "mText", "mSteig"]) $(id).value = ""; $("mAusfall").checked = false; $("mEntfall").querySelectorAll("input").forEach(i => i.checked = false); }
+};
+function liveUebernehmen(liste) {
+  const neu = { Baustellen: [], Stoerungen: [], Steigaenderungen: [] };
+  for (const m of liste) if (neu[m.Art]) neu[m.Art].push(m);
+  if (JSON.stringify(neu) === JSON.stringify(LIVE)) return;
+  LIVE = neu; aufbauen(); aktualisieren();
+}
+async function meldungenLaden() {
+  try { const d = await holen("/meldungen"); liveUebernehmen(d.meldungen || []); } catch (e) { /* bleibt */ }
+}
+async function strassenLaden() {
+  try { const d = await holen("/strassen"); if (Array.isArray(d.teile)) { STRASSEN = d.teile; if (location.hash === "#karte") zeigeKarte(); } } catch (e) { /* ohne Straßen */ }
 }
 function fahrzeugListe(fz) {
   $("fzliste").innerHTML = fz.length ? fz.map(({ id, e, f }) => {
@@ -902,7 +1058,7 @@ const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden) zeigeKarte(
 roKarte.observe($("karte"));
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "abfahrten", "linien", "karte"];
+const VIEWS = ["suche", "abfahrten", "linien", "karte", "meldungen"];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
   for (const n of VIEWS) $("v-" + n).hidden = n !== v;
@@ -918,6 +1074,7 @@ function aktualisieren() {
   if (v === "abfahrten") zeigeTafel();
   if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
   if (v === "karte") zeigeKarte();
+  if (v === "meldungen") { if (!$("mEntfall").children.length) mFormFuellen(); zeigeMeldungen(); }
   if (v === "suche" && letzteSuche) zeigeErgebnis();
   if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1), offen.lauf); }
 }
@@ -940,7 +1097,7 @@ async function fahrplanLaden() {
     if (d && d.Linien && d.Stationen) {
       DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien,
         Baustellen: liste2(d.Baustellen), Stoerungen: liste2(d.Stoerungen), Steigaenderungen: liste2(d.Steigaenderungen) };
-      aufbauen(); hstAuswahl(); steigeFuellen();
+      aufbauen(); hstAuswahl(); steigeFuellen(); mFormFuellen();
       $("linienliste").innerHTML = "";
       $("datenstand").textContent = `Datenstand: Spielserver · ${Object.keys(DB.Linien).length} Linie(n), ${namen.length} Haltestellen`;
       if (letzteSuche) letzteSuche = { ...letzteSuche, a: ST[letzteSuche.a.id] || letzteSuche.a, b: ST[letzteSuche.b.id] || letzteSuche.b };
@@ -969,8 +1126,9 @@ steigeFuellen();
 route();
 zeigeErgebnis();
 if (quelleOk) {
-  fahrplanLaden(); echtzeitLaden();
+  fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden();
   setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
+  setInterval(meldungenLaden, 30 * 1000);
   setInterval(fahrplanLaden, 10 * 60 * 1000);
 }
 setInterval(aktualisieren, 10000);
