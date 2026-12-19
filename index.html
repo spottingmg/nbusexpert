@@ -40,7 +40,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
     <a href="#suche">Verbindung</a>
     <a href="#abfahrten">Abfahrten</a>
     <a href="#linien">Linien</a>
-    <a href="#karte">Netz</a>
+    <a href="#karte">Livekarte</a>
   </nav>
   <div class="clock" id="uhr">--:--</div>
 </header>
@@ -121,15 +121,23 @@ section[hidden]{display:none}
 <section id="v-abfahrten" hidden>
   <h1 class="title" id="abTitel">Abfahrten</h1>
   <p class="sub">Die nächsten Abfahrten mit Steig und Echtzeit, sobald das Fahrzeug im Kurs angemeldet ist.</p>
-  <div class="row2" style="max-width:640px;margin-bottom:24px">
+  <div class="abform">
     <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
     <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle Steige</option></select></div>
+    <div class="fld"><label for="abZeit">Ab Uhrzeit</label><div class="zeitzeile"><input id="abZeit" type="time"><button type="button" class="jetzt" id="abJetzt" aria-pressed="true">Jetzt</button></div></div>
   </div>
   <div id="tafel"></div>
 </section>
 
 <style>
 .board{border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.abform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;max-width:900px;margin-bottom:24px}
+@media(max-width:700px){.abform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.abform .fld:first-child{grid-column:1/-1}}
+.zeitzeile{display:flex;gap:6px}.zeitzeile input{flex:1}
+.jetzt{height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;color:var(--mut)}
+.jetzt[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.last{display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px}.last i{width:5px;height:12px;border-radius:2px;background:var(--line)}
+.last.l1 i:nth-child(1),.last.l2 i:nth-child(-n+2),.last.l3 i{background:var(--ink)}.last.l3 i{background:var(--rot)}
 .brow{display:grid;grid-template-columns:72px 64px minmax(0,1fr) 64px 92px;gap:12px;align-items:center;padding:14px 18px;border-top:1px solid var(--line);cursor:pointer}
 .brow:first-child{border-top:0}
 .brow:hover{background:var(--panel)}
@@ -168,14 +176,36 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 </style>
 
 <section id="v-karte" hidden>
-  <h1 class="title">Netz</h1>
-  <p class="sub">Haltestellen nach ihrer Lage im Spiel. Fahrzeuge mit Echtzeit erscheinen auf der Linie.</p>
-  <div class="mapwrap"><svg id="karte" role="img" aria-label="Netzkarte"></svg></div>
+  <h1 class="title">Livekarte</h1>
+  <p class="sub">Alle Busse, die im Kurs angemeldet sind, mit Position, Geschwindigkeit und Auslastung aus dem Fahrzeug. Aktualisiert alle 10 Sekunden.</p>
+  <div class="live">
+    <div class="mapwrap">
+      <svg id="karte" role="img" aria-label="Livekarte mit Haltestellen und Fahrzeugen"></svg>
+      <div class="mapbtn"><button type="button" id="zPlus" aria-label="Hineinzoomen">+</button><button type="button" id="zMinus" aria-label="Herauszoomen">−</button><button type="button" id="zAlle" aria-label="Ganzes Netz">⤢</button></div>
+      <div class="mapinfo" id="mapinfo"></div>
+    </div>
+    <aside class="fzliste" id="fzliste"></aside>
+  </div>
 </section>
 
 <style>
-.mapwrap{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;position:relative}
-#karte{display:block;width:100%;height:min(72vh,640px)}
+.live{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
+.mapwrap{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;position:relative;touch-action:none}
+#karte{display:block;width:100%;height:min(72vh,640px);cursor:grab}
+#karte.zieht{cursor:grabbing}
+.mapbtn{position:absolute;right:12px;top:12px;display:grid;gap:6px}
+.mapbtn button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:20px}
+.mapinfo{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:9px}
+.fzliste{display:grid;gap:10px}
+.fz{border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:var(--bg)}
+.fz.folgt{border-color:var(--acc)}
+.fz .k1{display:flex;align-items:center;gap:8px;font-weight:600}
+.fz .k2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;font-size:13px;color:var(--mut)}
+.fz .k2 b{display:block;color:var(--ink);font-size:16px;font-family:Sora,sans-serif}
+.fz .k3{font-size:13px;color:var(--mut);margin-top:8px}
+.lbar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--ink)}
+.fz button{margin-top:10px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
 #karte text{font:12px Inter,sans-serif;fill:var(--ink)}
 #karte .mut{fill:var(--mut)}
 #karte .cl{font:600 13px Sora,sans-serif;fill:var(--mut)}
@@ -198,6 +228,8 @@ dialog{border:0;padding:0;border-radius:20px;max-width:560px;width:calc(100% - 3
 dialog::backdrop{background:#0008;backdrop-filter:blur(3px)}
 .dh{padding:22px 22px 14px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
 .dh h2{font-size:22px}
+.dh .neu{margin-left:auto}.dh .neu+.x{margin-left:0}
+.dh .neu.dreht{animation:dreh .8s linear infinite}@keyframes dreh{to{transform:rotate(360deg)}}
 .dh .x{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;cursor:pointer;font-size:18px}
 .db{padding:8px 22px 22px;max-height:70vh;overflow:auto}
 .vl{list-style:none;margin:0;padding:0}
@@ -212,7 +244,7 @@ dialog::backdrop{background:#0008;backdrop-filter:blur(3px)}
 .vl .stg{font-size:13px;color:var(--mut)}
 .dinfo{font-size:14px;color:var(--mut);margin:14px 0 6px}
 </style>
-<dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x" id="dZu" aria-label="Schließen">✕</button></div><div class="db"><p class="dinfo" id="dInfo"></p><ul class="vl" id="dListe"></ul></div></dialog>
+<dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x neu" id="dNeu" aria-label="Fahrtverlauf neu laden" title="Neu laden">⟳</button><button class="x" id="dZu" aria-label="Schließen">✕</button></div><div class="db"><p class="dinfo" id="dInfo"></p><ul class="vl" id="dListe"></ul></div></dialog>
 
 <script>
 {
@@ -455,7 +487,7 @@ function demoEchtzeit() {
     if (t < f.start + Math.max(v, 0) - 1 || t > f.ende + v + 1) continue;
     let st = 0;
     f.halte.forEach((h, i) => { if (h.ab != null && t >= h.ab + Math.max(v, 0)) st = i + 1; });
-    RT[f.id] = { Station: Math.min(st, f.halte.length - 1), Verspaetung: v, Fahrzeug: "Wagen " + (4100 + +f.id.slice(-1)) };
+    RT[f.id] = { Station: Math.min(st, f.halte.length - 1), Verspaetung: v, Fahrzeug: String(4100 + +f.id.slice(-1)), Geschwindigkeit: 20 + (+f.id.slice(-1) * 7) % 30, Auslastung: ((+f.id.slice(-2)) % 10) / 10 };
   }
 }
 // Ist-Zeit eines gefahrenen Halts (k = Index ab 0); vom Spiel als Liste oder als { "1": … } (Halt-Index ab 1)
@@ -579,11 +611,13 @@ $("suchform").onsubmit = e => {
 };
 
 // ===================== Fahrtverlauf =====================
+let offen = null, standZeit = null;
 function zeigeFahrt(f, von = 0, bis = f.halte.length - 1) {
+  offen = { id: f.id, von, bis };
   const e = RT[f.id];
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
-  $("dInfo").innerHTML = (e ? (e.beendet ? `Fahrt beendet · ${esc(e.Fahrzeug)} · Ist-Zeiten gespeichert` : `Echtzeit: ${esc(e.Fahrzeug)} · ${vText(aktuell(f, e))}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}`;
+  $("dInfo").innerHTML = (e ? (e.beendet ? `Fahrt beendet · ${esc(e.Fahrzeug)} · Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)} · ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` · ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` · Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}` + (standZeit ? ` · Stand ${standZeit}` : "");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
   $("dListe").innerHTML = f.halte.map((h, i) => {
     const t = lzeit(h), v = prog(f, i);
@@ -594,6 +628,13 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1) {
   if (!$("dlg").open) $("dlg").showModal();
 }
 $("dZu").onclick = () => $("dlg").close();
+$("dlg").addEventListener("close", () => { offen = null; });
+// Neu laden: Echtzeit sofort vom Worker holen und den Fahrtverlauf neu zeichnen
+$("dNeu").onclick = async () => {
+  $("dNeu").classList.add("dreht");
+  if (quelleOk && !demo) await echtzeitLaden(); else aktualisieren();
+  $("dNeu").classList.remove("dreht");
+};
 $("dlg").onclick = e => { if (e.target === $("dlg")) $("dlg").close(); };
 
 // ===================== Abfahrten =====================
@@ -604,7 +645,10 @@ function hstAuswahl() {
 }
 function steigeFuellen() { const s = ST[$("abHst").value]; if (!s) return; $("abSteig").innerHTML = `<option value="">Alle Steige</option>` + Object.keys(s.plat).map(p => `<option value="${esc(p)}">Steig ${esc(p)}</option>`).join(""); }
 function zeigeTafel() {
-  const id = $("abHst").value, steig = $("abSteig").value, t = jetzt();
+  const id = $("abHst").value, steig = $("abSteig").value;
+  const gewaehlt = toMin($("abZeit").value), live = $("abJetzt").getAttribute("aria-pressed") === "true";
+  const t = live || gewaehlt == null ? jetzt() : gewaehlt;
+  if (live) $("abZeit").value = hm(jetzt());
   $("abTitel").textContent = ST[id].lang;
   const rows = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
@@ -617,11 +661,13 @@ function zeigeTafel() {
   const top = rows.slice(0, 10);
   if (!top.length) { $("tafel").innerHTML = `<div class="empty"><h3>Keine Abfahrten</h3>An dieser Haltestelle fährt heute und morgen keine Linie ab.</div>`; return; }
   $("tafel").innerHTML = `<div class="board"><div class="brow head"><span>Zeit</span><span>Linie</span><span>Ziel</span><span class="st">Steig</span><span class="in">Echtzeit</span></div>` +
-    top.map((r, k) => { const min = Math.round(r.ab + r.v - t); return `<div class="brow" data-k="${k}" tabindex="0"><span class="tm">${zt(r.ab, r.rt ? r.v : null)}</span><span>${linieBadge(r.f.L)}</span><span class="z">${esc(r.f.ziel)}${r.tag ? ' <span class="lmeta">morgen</span>' : ""}</span><span class="st">${esc(r.h.steig)}</span><span class="in">${r.rt ? (min <= 0 ? '<span class="rt">sofort</span>' : min <= 20 ? `<span class="lmeta">in ${min} Min</span>` : '<span class="lmeta">Echtzeit</span>') : '<span class="lmeta">–</span>'}</span></div>`; }).join("") + `</div>`;
+    top.map((r, k) => { const min = Math.round(r.ab + r.v - t); return `<div class="brow" data-k="${k}" tabindex="0"><span class="tm">${zt(r.ab, r.rt ? r.v : null)}</span><span>${linieBadge(r.f.L)}</span><span class="z">${esc(r.f.ziel)}${r.tag ? ' <span class="lmeta">morgen</span>' : ""}</span><span class="st">${esc(r.h.steig)}</span><span class="in">${r.rt ? lastIcon(RT[r.f.id]) : ""}${r.rt ? (min <= 0 ? '<span class="rt">sofort</span>' : min <= 20 ? `<span class="lmeta">in ${min} Min</span>` : '<span class="lmeta">Echtzeit</span>') : '<span class="lmeta">–</span>'}</span></div>`; }).join("") + `</div>`;
   $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = () => zeigeFahrt(r.f, r.i); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
 }
 $("abHst").onchange = () => { steigeFuellen(); zeigeTafel(); };
 $("abSteig").onchange = zeigeTafel;
+$("abZeit").oninput = () => { $("abJetzt").setAttribute("aria-pressed", "false"); zeigeTafel(); };
+$("abJetzt").onclick = () => { $("abJetzt").setAttribute("aria-pressed", "true"); zeigeTafel(); };
 
 // ===================== Linien =====================
 function ersterHalt(R) { const h = (R?.Stations || [])[0]; return h ? (Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]) : null; }
@@ -642,43 +688,115 @@ function zeigeLinien() {
   $("linienliste").querySelectorAll("tr[data-f]").forEach(tr => tr.onclick = () => zeigeFahrt(fahrt(tr.dataset.f)));
 }
 
-// ===================== Netzkarte =====================
-function zeigeKarte() {
-  const svg = $("karte"), W = svg.clientWidth || 800, H = svg.clientHeight || 500, pad = 40;
-  if (!namen.length) { svg.innerHTML = ""; return; }
+// ===================== Livekarte =====================
+// Ansicht in Spielkoordinaten: Mitte (cx, cz) und Maßstab k (Pixel pro Stud); null = ganzes Netz
+let ansicht = null, folgen = null;
+const letztePos = {}, richtung = {};
+const lastText = a => a == null ? "–" : a < 0.34 ? "wenig" : a < 0.67 ? "mittel" : "voll";
+const lastStufe = a => a == null ? 0 : a < 0.34 ? 1 : a < 0.67 ? 2 : 3;
+const lastIcon = e => e && e.Auslastung != null ? `<span class="last l${lastStufe(e.Auslastung)}" title="Auslastung: ${lastText(e.Auslastung)}"><i></i><i></i><i></i></span> ` : "";
+function grenzen() {
   const xs = Object.values(ST).map(s => s.x), zs = Object.values(ST).map(s => s.z);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (z1 - z0));
-  const ox = (W - (x1 - x0) * k) / 2, oz = (H - (z1 - z0) * k) / 2;
-  const P = s => [ox + (s.x - x0) * k, oz + (s.z - z0) * k];
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+}
+function ganzesNetz(W, H) {
+  const g = grenzen(), pad = 40;
+  return { cx: (g.x0 + g.x1) / 2, cz: (g.z0 + g.z1) / 2, k: Math.min((W - 2 * pad) / Math.max(1, g.x1 - g.x0), (H - 2 * pad) / Math.max(1, g.z1 - g.z0)) };
+}
+function fahrzeugPos(f, e) {
+  if (e.Position && (e.Position.x || e.Position.z)) return { x: e.Position.x, z: e.Position.z };
+  const h = f.halte[Math.min(e.Station, f.halte.length - 1)]; return ST[h.st];
+}
+function zeigeKarte() {
+  const svg = $("karte"), W = svg.clientWidth || 800, H = svg.clientHeight || 500;
+  if (!namen.length) { svg.innerHTML = ""; return; }
+  const fz = Object.entries(RT).map(([id, e]) => ({ id, e, f: fahrt(id) })).filter(x => x.f && !x.e.beendet);
+  if (!ansicht) ansicht = ganzesNetz(W, H);
+  if (folgen) { const x = fz.find(v => v.id === folgen); if (x) { const p = fahrzeugPos(x.f, x.e); ansicht.cx = p.x; ansicht.cz = p.z; } }
+  const { cx, cz, k } = ansicht;
+  const P = s => [W / 2 + (s.x - cx) * k, H / 2 + (s.z - cz) * k];
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   let g = "";
   for (const L of Object.values(DB.Linien)) {
     const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
     const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
-    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
   }
-  // Beschriftung ohne Überlappung: bediente Haltestellen zuerst, jede Beschriftung braucht freien Platz
   const belegt = [];
   const frei = (x, y, w) => !belegt.some(r => x < r[0] + r[2] && x + w > r[0] && Math.abs(y - r[1]) < 15);
   const sortiert = Object.values(ST).sort((a, b) => bedient.has(b.id) - bedient.has(a.id));
   for (const s of sortiert) {
     const [x, y] = P(s), b = bedient.has(s.id);
+    if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
     g += `<circle cx="${x}" cy="${y}" r="${b ? 5 : 3.5}" fill="var(--bg)" stroke="${b ? "var(--ink)" : "var(--mut)"}" stroke-width="2"><title>${esc(s.lang)}</title></circle>`;
-    const w = s.kurz.length * 6.6 + 4;
+    const w = (k > 0.15 ? s.lang : s.kurz).length * 6.6 + 4, txt = k > 0.15 ? s.lang : s.kurz;
     for (const [dx, dy, anc] of [[9, 4, "start"], [-9, 4, "end"], [0, -10, "middle"], [0, 18, "middle"]]) {
       const lx = anc === "start" ? x + dx : anc === "end" ? x + dx - w : x - w / 2;
-      if (frei(lx, y + dy, w)) { belegt.push([lx, y + dy, w]); g += `<text x="${x + dx}" y="${y + dy}" text-anchor="${anc}" class="${b ? "" : "mut"}">${esc(s.kurz)}</text>`; break; }
+      if (frei(lx, y + dy, w)) { belegt.push([lx, y + dy, w]); g += `<text x="${x + dx}" y="${y + dy}" text-anchor="${anc}" class="${b ? "" : "mut"}">${esc(txt)}</text>`; break; }
     }
   }
-  // Fahrzeuge mit Echtzeit
-  for (const [fid, e] of Object.entries(RT)) {
-    const f = fahrt(fid), h = f?.halte[e.Station]; if (!h || e.beendet) continue;
-    const [x, y] = e.Position ? P({ x: e.Position.x, z: e.Position.z }) : P(ST[h.st]);
-    g += `<g><circle cx="${x}" cy="${y}" r="11" fill="${esc(f.L.LineColor)}" opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="${esc(f.L.LineColor)}"/><text x="${x - 10}" y="${y - 14}" style="font-weight:600">${esc(f.L.LineText)} <tspan class="${aktuell(f, e) >= 5 ? "rot" : "gruen"}" style="fill:currentColor">+${aktuell(f, e)}</tspan></text></g>`;
+  for (const { id, e, f } of fz) {
+    const p = fahrzeugPos(f, e), [x, y] = P(p);
+    const alt = letztePos[id];
+    if (alt && Math.hypot(p.x - alt.x, p.z - alt.z) > 3) richtung[id] = Math.atan2(p.z - alt.z, p.x - alt.x) * 180 / Math.PI;
+    letztePos[id] = p;
+    const v = aktuell(f, e), pfeil = richtung[id] != null ? `<path d="M14 0 L4 -6 L4 6 Z" fill="${esc(f.L.LineColor)}" transform="translate(${x},${y}) rotate(${richtung[id].toFixed(0)})"/>` : "";
+    g += `<g class="fzk" data-id="${esc(id)}" style="cursor:pointer">${pfeil}<circle cx="${x}" cy="${y}" r="${folgen === id ? 13 : 10}" fill="${esc(f.L.LineColor)}" stroke="var(--bg)" stroke-width="2.5"/>
+      <text x="${x}" y="${y + 4}" text-anchor="middle" style="font:700 10px Inter,sans-serif;fill:${esc(f.L.TextColor)}">${esc(f.L.LineText)}</text>
+      <text x="${x + 15}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${v >= 5 ? "rot" : "gruen"}" style="fill:currentColor">+${v}</tspan></text></g>`;
   }
-  g += `<text x="${pad / 2}" y="${H - 14}" class="cl">Neustadt</text><text x="${W - pad / 2}" y="${pad / 1.2}" class="cl" text-anchor="end">Hohenbrück · Mühlenau</text>`;
   svg.innerHTML = g;
+  svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
+  $("mapinfo").textContent = fz.length ? `${fz.length} Fahrzeug${fz.length === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
+  fahrzeugListe(fz);
+}
+function fahrzeugListe(fz) {
+  $("fzliste").innerHTML = fz.length ? fz.map(({ id, e, f }) => {
+    const v = aktuell(f, e), naechste = f.halte[Math.min(e.Station, f.halte.length - 1)];
+    const kmh = e.Geschwindigkeit != null ? Math.round(+e.Geschwindigkeit) : null, a = e.Auslastung != null ? +e.Auslastung : null;
+    return `<article class="fz${folgen === id ? " folgt" : ""}" data-id="${esc(id)}" tabindex="0">
+      <div class="k1">${linieBadge(f.L)} <span>${esc(f.ziel)}</span></div>
+      <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${v >= 5 ? "rot" : "gruen"}">+${v}</b>Minuten</span><span><b>${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
+      <div class="k3">Wagen ${esc(e.Fahrzeug || "–")} · nächster Halt ${esc(ST[naechste.st]?.lang || "")}</div>
+      <button type="button" data-fahrt="${esc(id)}">Fahrtverlauf</button>
+    </article>`;
+  }).join("") : `<div class="empty"><h3>Keine Busse unterwegs</h3>Sobald sich im Spiel ein Bus im Kurs anmeldet, erscheint er hier.</div>`;
+  $("fzliste").querySelectorAll(".fz").forEach(el => {
+    el.onclick = ev => {
+      const id = el.dataset.id;
+      if (ev.target.dataset.fahrt) { zeigeFahrt(fahrt(id)); return; }
+      folgen = folgen === id ? null : id;
+      if (folgen && ansicht) ansicht.k = Math.max(ansicht.k, 0.35);
+      zeigeKarte();
+    };
+  });
+}
+// Zoomen und Verschieben
+{
+  const svg = $("karte"); let zug = null;
+  const zoom = (f, px, py) => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!ansicht) ansicht = ganzesNetz(W, H);
+    const mx = px ?? W / 2, my = py ?? H / 2;
+    const wx = ansicht.cx + (mx - W / 2) / ansicht.k, wz = ansicht.cz + (my - H / 2) / ansicht.k;
+    ansicht.k = Math.min(4, Math.max(0.005, ansicht.k * f));
+    ansicht.cx = wx - (mx - W / 2) / ansicht.k; ansicht.cz = wz - (my - H / 2) / ansicht.k;
+    zeigeKarte();
+  };
+  svg.addEventListener("wheel", e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  const zeiger = new Map();
+  svg.addEventListener("pointerdown", e => { if (e.target.closest(".fzk")) return; svg.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, [e.clientX, e.clientY]); zug = { x: e.clientX, y: e.clientY, d: null }; svg.classList.add("zieht"); });
+  svg.addEventListener("pointermove", e => {
+    if (!zeiger.has(e.pointerId) || !ansicht) return;
+    zeiger.set(e.pointerId, [e.clientX, e.clientY]);
+    if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (zug.d) zoom(d / zug.d); zug.d = d; return; }
+    folgen = null;
+    ansicht.cx -= (e.clientX - zug.x) / ansicht.k; ansicht.cz -= (e.clientY - zug.y) / ansicht.k;
+    zug.x = e.clientX; zug.y = e.clientY; zeigeKarte();
+  });
+  const los = e => { zeiger.delete(e.pointerId); if (!zeiger.size) svg.classList.remove("zieht"); if (zug) zug.d = null; };
+  svg.addEventListener("pointerup", los); svg.addEventListener("pointercancel", los);
+  $("zPlus").onclick = () => zoom(1.4); $("zMinus").onclick = () => zoom(1 / 1.4);
+  $("zAlle").onclick = () => { folgen = null; ansicht = null; zeigeKarte(); };
 }
 const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden) zeigeKarte(); });
 roKarte.observe($("karte"));
@@ -701,6 +819,7 @@ function aktualisieren() {
   if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
   if (v === "karte") zeigeKarte();
   if (v === "suche" && letzteSuche) zeigeErgebnis();
+  if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1)); }
 }
 $("demo").onchange = () => {
   demo = $("demo").checked; demoStart = Date.now(); demoAb = 19 * 60; RT = demo ? RT : liveRT;
@@ -734,6 +853,7 @@ async function echtzeitLaden() {
     liveRT = {};
     for (const [u, e] of Object.entries(d.fahrten || {})) if (fahrt(u)) liveRT[u] = { ...e, Station: +e.Station || 0, Verspaetung: Math.round(+e.Verspaetung || 0), beendet: !!(e.beendet || e.Fertig) };
     const n = Object.values(liveRT).filter(e => !e.beendet).length;
+    standZeit = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
     liveText = alter == null || alter > OFFLINE_NACH ? "Echtzeit: Spielserver offline" : `Echtzeit: live · ${n} Fahrzeug${n === 1 ? "" : "e"} im Kurs angemeldet`;
   } catch (e) { liveRT = {}; liveText = "Echtzeit: Worker nicht erreichbar"; }
   if (!demo) { RT = liveRT; aktualisieren(); }
