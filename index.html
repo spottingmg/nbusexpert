@@ -68,6 +68,7 @@ nav a.job:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
     <a href="#meldungen">Meldungen</a>
     <a class="job" href="web/bewerbung.html">Fahrer werden</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
+    <a href="web/bewerbung-admin.html" id="navBew" target="_blank" rel="noopener" hidden>Bewerbungen</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
@@ -1512,7 +1513,7 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = !(an && admin.rolle === "admin");
-  $("navLeit").hidden = !an; $("navDienst").hidden = !an;
+  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navBew").hidden = !an;
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
   if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle" || location.hash === "#dienstplan") location.hash = "#karte"; }
