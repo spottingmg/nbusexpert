@@ -234,8 +234,10 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <div class="fld nur-s nur-b"><label for="mLinien">Linien (leer = alle)</label><input id="mLinien" placeholder="z. B. 349"></div>
       <div class="fld nur-s"><label for="mGrund">Grund / Text</label><input id="mGrund" placeholder="z. B. Verspätung wegen Unfall"></div>
       <label class="tog nur-s"><input type="checkbox" id="mAusfall"> Fahrten fallen aus</label>
-      <div class="fld nur-s"><label for="mFahrten">Nur diese Fahrten (Umlaufnummern, leer = ganze Linie)</label><input id="mFahrten" placeholder="z. B. 349041, 349042"></div>
-      <div class="fld nur-s"><label for="mKurse">Nur diese Kurse</label><input id="mKurse" placeholder="z. B. 08"></div>
+      <div class="fld nur-s"><label for="mFahrten">Nur diese Fahrten (Umlaufnummern)</label><input id="mFahrten" placeholder="z. B. 349041, 349042"></div>
+      <div class="fld nur-s"><label for="mKurse">oder nur diese Kurse (gilt nur ohne Fahrten)</label><input id="mKurse" placeholder="z. B. 08"></div>
+      <div class="fld nur-s"><label>Teilausfall: Halt entfällt an (nur bei den gewählten Fahrten)</label><div class="chips" id="mEntfallS"></div></div>
+      <p class="hint nur-s">Fahrten eingetragen → nur diese Fahrten. Sonst Kurse → alle Fahrten dieser Kurse. Sonst die ganze Linie.</p>
       <div class="fld nur-b"><label for="mTitel">Überschrift</label><input id="mTitel" placeholder="z. B. Bauarbeiten Koppelweg"></div>
       <div class="fld nur-b"><label for="mText">Beschreibung</label><input id="mText" placeholder="z. B. Bitte Eichenplatz nutzen"></div>
       <div class="fld nur-b"><label>Halt entfällt an</label><div class="chips" id="mEntfall"></div></div>
@@ -243,7 +245,8 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <div class="row2 nur-t"><div class="fld"><label for="mSteig">Neuer Steig</label><input id="mSteig" placeholder="z. B. 3"></div><div class="fld"><label for="mLinienT">Linien (leer = alle)</label><input id="mLinienT" placeholder="z. B. 349"></div></div>
       <div class="row2"><div class="fld"><label for="mVon">Von</label><input id="mVon" type="date"></div><div class="fld"><label for="mBis">Bis</label><input id="mBis" type="date"></div></div>
       <div class="fld"><label for="mPw">Passwort</label><input id="mPw" type="password" placeholder="Passwort für Meldungen"></div>
-      <button class="go" type="submit">Meldung eintragen</button>
+      <button class="go" type="submit" id="mSenden">Meldung eintragen</button>
+      <button type="button" class="jetzt" id="mAbbruch" hidden>Bearbeiten abbrechen</button>
       <p class="hint" id="mStatus"></p>
     </form>
   </div>
@@ -513,6 +516,7 @@ function haltStatus(f, i) {
   const h = f.halte[i]; if (!h) return null;
   let entfall = h.entfall, zusatz = h.zusatz;
   for (const b of baustellenAktiv(f.linie)) { entfall ||= enthaelt(b.Entfall, h.st); zusatz ||= h.durch && enthaelt(b.Zusatzhalt, h.st); }
+  if (!entfall) for (const s of alle("Stoerungen")) if (s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && enthaelt(s.Entfall, h.st)) entfall = true;
   return entfall ? "Entfall" : zusatz ? "Zusatzhalt" : h.durch ? "Durchfahrt" : "Halt";
 }
 function steigHeute(f, i) {
@@ -524,12 +528,17 @@ function steigHeute(f, i) {
   }
   return { steig: h.steig, alt: null };
 }
+// Fahrten angegeben -> nur diese Fahrten; sonst Kurse -> nur diese Kurse; sonst Linien -> alle Fahrten der Linien
+function stoerungTrifft(s, f) {
+  if (enthaelt(s.Ausser, f.id) || (s.Linien && !enthaelt(s.Linien, f.linie))) return false;
+  if (liste(s.Fahrten).length) return enthaelt(s.Fahrten, f.id);
+  if (liste(s.Kurse).length) return f.kurs != null && enthaelt(s.Kurse, f.kurs);
+  return s.Linien != null;
+}
 function stoerung(f) {
   let ausfall = false; const gruende = [];
   for (const s of alle("Stoerungen")) {
-    if (!imZeitraum(s) || enthaelt(s.Ausser, f.id) || (s.Linien && !enthaelt(s.Linien, f.linie))) continue;
-    const trifft = enthaelt(s.Fahrten, f.id) || (f.kurs != null && enthaelt(s.Kurse, f.kurs)) || (s.Fahrten == null && s.Kurse == null && s.Linien != null);
-    if (!trifft) continue;
+    if (!imZeitraum(s) || !stoerungTrifft(s, f)) continue;
     ausfall ||= s.Ausfall === true;
     if (s.Grund) gruende.push(String(s.Grund));
   }
@@ -540,6 +549,8 @@ function meldungen(f) {
   const m = [], st = stoerung(f), e = RT[f.id], t = heute();
   if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" · ") });
   else st.gruende.forEach(g => m.push({ art: "grund", titel: g }));
+  const teil = f.halte.filter((h, i) => alle("Stoerungen").some(s => s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && enthaelt(s.Entfall, h.st)));
+  if (!st.ausfall && teil.length) m.push({ art: "ausfall", titel: "Teilausfall", text: "Halt entfällt: " + teil.map(h => ST[h.st]?.lang || h.st).join(", ") });
   if (e && e.Grund && !st.gruende.includes(e.Grund)) m.push({ art: "grund", titel: String(e.Grund) });
   for (const b of alle("Baustellen")) {
     if (!betrifftLinie(b, f.linie)) continue;
@@ -556,7 +567,9 @@ function meldungen(f) {
   return m;
 }
 const iKnopf = f => meldungen(f).length ? `<button type="button" class="ib${meldungen(f).some(x => x.art === "ausfall") ? " rotb" : ""}" data-mf="${esc(f.id)}" aria-label="Meldungen zu dieser Fahrt">i</button>` : "";
-const meldHtml = m => m.map(x => `<div class="mz ${x.art}"><b>${x.art === "ausfall" ? "! " : ""}${esc(x.titel)}</b>${x.text ? `<span>${esc(x.text)}</span>` : ""}</div>`).join("");
+// Text mit einfacher Fettschrift: <b>…</b> (auch <b/> als Ende) – alles andere bleibt Text
+const fmt = t => { let o = 0, h = esc(t).replace(/&lt;(\/?)b(\/?)&gt;/gi, (_, a, b) => (a || b) ? (o > 0 ? (o--, "</b>") : "") : (o++, "<b>")); return h + "</b>".repeat(o); };
+const meldHtml = m => m.map(x => `<div class="mz ${x.art}"><b>${x.art === "ausfall" ? "! " : ""}${fmt(x.titel)}</b>${x.text ? `<span>${fmt(x.text)}</span>` : ""}</div>`).join("");
 
 // Daten in das Format der Seite bringen (eingebaut: Halt als Liste; vom Spiel: Halt als { Id, Arr, Dep, Dest, Plat })
 function aufbauen() {
@@ -934,6 +947,8 @@ function mFormFuellen() {
   $("mStation").innerHTML = namen.map(s => `<option value="${esc(s.id)}">${esc(s.lang)}</option>`).join("");
   const alt = new Set([...$("mEntfall").querySelectorAll("input:checked")].map(i => i.value));
   $("mEntfall").innerHTML = namen.filter(s => bedient.has(s.id)).map(s => `<label><input type="checkbox" value="${esc(s.id)}"${alt.has(s.id) ? " checked" : ""}>${esc(s.lang)}</label>`).join("");
+  const altS = new Set([...$("mEntfallS").querySelectorAll("input:checked")].map(i => i.value));
+  $("mEntfallS").innerHTML = namen.filter(s => bedient.has(s.id)).map(s => `<label><input type="checkbox" value="${esc(s.id)}"${altS.has(s.id) ? " checked" : ""}>${esc(s.lang)}</label>`).join("");
 }
 function zeigeMeldungen() {
   const t = heute();
@@ -950,14 +965,44 @@ function zeigeMeldungen() {
       : art === "Baustellen" ? (m.Titel || "Baustelle") : `${ST[m.Station]?.lang || m.Station}: Steig ${m.Steig}`;
     const details = [
       art === "Baustellen" && m.Text, art === "Baustellen" && liste(m.Entfall).length ? "Halt entfällt: " + liste(m.Entfall).map(id => ST[id]?.lang || id).join(", ") : "",
-      art === "Stoerungen" && liste(m.Fahrten).length ? "Fahrten " + liste(m.Fahrten).join(", ") : "", art === "Stoerungen" && liste(m.Kurse).length ? "Kurse " + liste(m.Kurse).join(", ") : "",
+      art === "Stoerungen" && liste(m.Fahrten).length ? "Fahrten " + liste(m.Fahrten).join(", ") : "", art === "Stoerungen" && !liste(m.Fahrten).length && liste(m.Kurse).length ? "Kurse " + liste(m.Kurse).join(", ") : "",
+      art === "Stoerungen" && liste(m.Entfall).length ? "Halt entfällt: " + liste(m.Entfall).map(id => ST[id]?.lang || id).join(", ") : "",
       linien.length ? "Linie " + linien.join(", ") : "alle Linien",
       m.Von || m.Bis ? `${m.Von || "ab sofort"} – ${m.Bis || "unbegrenzt"}` : "ohne Enddatum",
     ].filter(Boolean).join(" · ");
-    return `<article class="mk"><div class="k1">${esc(titel)} <span class="tag">${ART[art]}</span>${m.Ausfall ? '<span class="tag aus">fällt aus</span>' : ""}${aktiv ? "" : '<span class="tag">angekündigt</span>'}<span class="tag${web ? " web" : ""}">${web ? "von der Website" : "aus dem Spiel"}</span></div>
-      <div class="k2">${esc(details)}</div>${web ? `<button type="button" data-weg="${esc(m.id)}">Löschen</button>` : ""}</article>`;
+    return `<article class="mk"><div class="k1">${fmt(titel)} <span class="tag">${ART[art]}</span>${m.Ausfall ? '<span class="tag aus">fällt aus</span>' : ""}${aktiv ? "" : '<span class="tag">angekündigt</span>'}<span class="tag${web ? " web" : ""}">${web ? "von der Website" : "aus dem Spiel"}</span></div>
+      <div class="k2">${fmt(details)}</div>${web ? `<div><button type="button" data-bearb="${esc(m.id)}">Bearbeiten</button> <button type="button" data-weg="${esc(m.id)}">Löschen</button></div>` : ""}</article>`;
   }).join("");
   $("mliste").querySelectorAll("button[data-weg]").forEach(b => b.onclick = () => meldungSenden({ loeschen: b.dataset.weg }));
+  $("mliste").querySelectorAll("button[data-bearb]").forEach(b => b.onclick = () => bearbeiten(b.dataset.bearb));
+}
+// Bearbeiten: Meldung ins Formular laden, Speichern ändert sie statt eine neue anzulegen
+let bearbId = null;
+const isoDatum = d => { const r = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(d || ""); return r ? `${r[3]}-${r[2].padStart(2, "0")}-${r[1].padStart(2, "0")}` : ""; };
+function bearbeiten(id) {
+  const m = Object.values(LIVE).flat().find(x => x.id === id); if (!m) return;
+  bearbId = id;
+  $("mArt").value = m.Art; mFormArt();
+  $("mLinien").value = liste(m.Linien).join(", "); $("mLinienT").value = liste(m.Linien).join(", ");
+  $("mGrund").value = m.Grund || ""; $("mAusfall").checked = !!m.Ausfall;
+  $("mFahrten").value = liste(m.Fahrten).join(", "); $("mKurse").value = liste(m.Kurse).join(", ");
+  $("mTitel").value = m.Titel || ""; $("mText").value = m.Text || "";
+  const ent = new Set(liste(m.Entfall));
+  $("mEntfall").querySelectorAll("input").forEach(i => i.checked = m.Art === "Baustellen" && ent.has(i.value));
+  $("mEntfallS").querySelectorAll("input").forEach(i => i.checked = m.Art === "Stoerungen" && ent.has(i.value));
+  if (m.Station) $("mStation").value = m.Station; $("mSteig").value = m.Steig || "";
+  $("mVon").value = isoDatum(m.Von); $("mBis").value = isoDatum(m.Bis);
+  $("mSenden").textContent = "Änderung speichern"; $("mAbbruch").hidden = false;
+  $("mStatus").textContent = "Meldung wird bearbeitet.";
+  $("mform").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+function bearbeitenEnde() {
+  bearbId = null; $("mSenden").textContent = "Meldung eintragen"; $("mAbbruch").hidden = true;
+  for (const id of ["mGrund", "mFahrten", "mKurse", "mTitel", "mText", "mSteig", "mLinien", "mLinienT", "mVon", "mBis"]) $(id).value = "";
+  $("mAusfall").checked = false; document.querySelectorAll("#mEntfall input, #mEntfallS input").forEach(i => i.checked = false);
+}
+$("mAbbruch").onclick = () => { bearbeitenEnde(); $("mStatus").textContent = ""; };
+{
 }
 async function meldungSenden(body) {
   pw = $("mPw").value.trim();
@@ -970,7 +1015,7 @@ async function meldungSenden(body) {
     if (!r.ok) { $("mStatus").textContent = d.fehler === "falsches Passwort" ? "Falsches Passwort." : "Fehler: " + (d.fehler || r.status); return false; }
     try { localStorage.setItem("nbus-meldungen-pw", pw); } catch (e) {}
     liveUebernehmen(d.meldungen || []);
-    $("mStatus").textContent = body.loeschen ? "Meldung gelöscht." : "Meldung eingetragen – alle sehen sie jetzt.";
+    $("mStatus").textContent = body.loeschen ? "Meldung gelöscht." : body.aendern ? "Änderung gespeichert – alle sehen sie jetzt." : "Meldung eingetragen – alle sehen sie jetzt.";
     return true;
   } catch (e) { $("mStatus").textContent = "Worker nicht erreichbar."; return false; }
 }
@@ -980,9 +1025,12 @@ $("mform").onsubmit = async ev => {
   if (art === "Stoerungen") {
     Object.assign(m, { Grund: $("mGrund").value.trim() || undefined, Ausfall: $("mAusfall").checked || undefined });
     const l = kommaListe($("mLinien").value), f = kommaListe($("mFahrten").value), k = kommaListe($("mKurse").value);
-    if (l.length) m.Linien = l; if (f.length) m.Fahrten = f; if (k.length) m.Kurse = k;
+    const e = [...$("mEntfallS").querySelectorAll("input:checked")].map(i => i.value);
+    if (l.length) m.Linien = l; if (f.length) m.Fahrten = f; else if (k.length) m.Kurse = k; if (e.length) m.Entfall = e;
     if (!m.Linien && !m.Fahrten && !m.Kurse) { $("mStatus").textContent = "Bitte eine Linie, Fahrt oder einen Kurs angeben."; return; }
-    if (!m.Grund && !m.Ausfall) { $("mStatus").textContent = "Bitte einen Grund eintragen oder „fallen aus“ ankreuzen."; return; }
+    if (!m.Grund && !m.Ausfall && !m.Entfall) { $("mStatus").textContent = "Bitte einen Grund eintragen, „fallen aus“ ankreuzen oder Halte für einen Teilausfall wählen."; return; }
+    const unbekannt = (m.Fahrten || []).filter(id => !fahrt(id));
+    if (unbekannt.length) { $("mStatus").textContent = "Unbekannte Umlaufnummer: " + unbekannt.join(", "); return; }
   } else if (art === "Baustellen") {
     Object.assign(m, { Titel: $("mTitel").value.trim() || "Baustelle", Text: $("mText").value.trim() || undefined });
     const l = kommaListe($("mLinien").value), e = [...$("mEntfall").querySelectorAll("input:checked")].map(i => i.value);
@@ -992,7 +1040,7 @@ $("mform").onsubmit = async ev => {
     const l = kommaListe($("mLinienT").value); if (l.length) m.Linien = l;
     if (!m.Steig) { $("mStatus").textContent = "Bitte den neuen Steig eintragen."; return; }
   }
-  if (await meldungSenden({ neu: m })) { for (const id of ["mGrund", "mFahrten", "mKurse", "mTitel", "mText", "mSteig"]) $(id).value = ""; $("mAusfall").checked = false; $("mEntfall").querySelectorAll("input").forEach(i => i.checked = false); }
+  if (await meldungSenden(bearbId ? { aendern: bearbId, meldung: m } : { neu: m })) bearbeitenEnde();
 };
 function liveUebernehmen(liste) {
   const neu = { Baustellen: [], Stoerungen: [], Steigaenderungen: [] };
