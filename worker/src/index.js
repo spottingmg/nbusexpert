@@ -3,7 +3,9 @@
 // POST /echtzeit  (Roblox, mit Token)  -> Echtzeit eines Spielservers übernehmen
 // GET  /fahrplan  (Website)            -> gespeicherter Fahrplan
 // GET  /echtzeit  (Website)            -> Echtzeit aller Spielserver zusammen
-// GET  /prognose  (Website)            -> gelernte Fahr- und Haltezeiten je Linie/Route/Halt (aus vergangenen Fahrten)
+// GET  /prognose  (Website)            -> gelernte Fahr- und Haltezeiten je Linie/Route/Halt (aus vergangenen Fahrten) + Wetterfaktoren
+// POST /manuell   (angemeldet)         -> manuelle Prognosen der Leitstelle { neu } | { loeschen: id } (aktive kommen mit /echtzeit)
+// GET  /  bzw. /datenzentrale          -> Infoseite: woher die automatischen Prognosen kommen (abgeschlossene Fahrten, Wetter)
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
@@ -53,11 +55,17 @@ export class Speicher extends DurableObject {
     this.prognose = {}; // ["Linie|Route|Halt(|Band)"] = { r: Fahrzeit, rn, d: Haltezeit, dn } in Minuten
     this.fahrzeuge = {}; // [Fahrzeug] = { Linie, Route, Ziel, Front, Position, ..., server, empfangen, bewegtUm, bewegtPos }
     this.online = {};    // [Nutzername] = zuletzt gesehen (ms)
+    this.wetter = null;  // { zustand, seit } aus dem Spiel (Attribut "Wetter")
+    this.statistik = { fahrten: 0, abschnitte: 0, halte: 0, seit: null, zuletzt: null }; // gelernte Werte
+    this.manuell = [];   // manuelle Prognosen der Leitstelle
     this.letzteMeldung = null;
     // Cloudflare legt den Speicher nach kurzer Ruhe schlafen: Stand aus dem Speicher zurückholen
     ctx.blockConcurrencyWhile(async () => {
-      const d = await ctx.storage.get(["echtzeit", "letzteMeldung", "fahrzeuge", "prognose"]);
+      const d = await ctx.storage.get(["echtzeit", "letzteMeldung", "fahrzeuge", "prognose", "wetter", "statistik", "manuell"]);
       this.prognose = d.get("prognose") || {};
+      this.wetter = d.get("wetter") || null;
+      this.statistik = d.get("statistik") || this.statistik;
+      this.manuell = d.get("manuell") || [];
       this.echtzeit = d.get("echtzeit") || {};
       this.fahrzeuge = d.get("fahrzeuge") || {};
       this.letzteMeldung = d.get("letzteMeldung") || null;
@@ -82,7 +90,18 @@ export class Speicher extends DurableObject {
     const ist = (l, i) => { if (l == null) return null; const v = Array.isArray(l) ? l[i - 1] : l[String(i)]; return typeof v === "number" ? v : null; };
     const d = (a, b) => { let x = a - b; if (x < -720) x += 1440; else if (x > 720) x -= 1440; return x; };
     let neu = false;
+    const wetter = this.wetter && this.wetter.zustand ? String(this.wetter.zustand).toLowerCase() : null;
     const merk = (k, feld, wert, zeit) => {
+      // Wetter: wie viel länger/kürzer als sonst (Verhältnis zur gelernten Fahrzeit dieses Abschnitts)
+      const basis = this.prognose[`${e.Linie}|${e.Route}|${k}`];
+      if (feld === "r" && wetter && basis && basis.rn >= 3 && basis.r > 0.2) {
+        const w = this.prognose["wetter|" + wetter] || (this.prognose["wetter|" + wetter] = { f: 1, n: 0 });
+        const q = Math.max(0.5, Math.min(2.5, wert / basis.r));
+        w.f = w.n === 0 ? q : w.f + (q - w.f) * (w.n < 20 ? 1 / (w.n + 1) : 0.05);
+        w.f = Math.round(w.f * 1000) / 1000; w.n = Math.min(w.n + 1, 9999);
+      }
+      this.statistik[feld === "r" ? "abschnitte" : "halte"]++;
+      this.statistik.zuletzt = Date.now(); this.statistik.seit ??= Date.now();
       for (const sch of [`${e.Linie}|${e.Route}|${k}`, `${e.Linie}|${e.Route}|${k}|${Math.floor((((zeit % 1440) + 1440) % 1440) / 180)}`]) {
         const s = this.prognose[sch] || (this.prognose[sch] = {});
         const n = s[feld + "n"] || 0;
@@ -93,6 +112,7 @@ export class Speicher extends DurableObject {
       }
       neu = true;
     };
+    if (e.Fertig && !e.gelernt.fertig) { e.gelernt.fertig = 1; this.statistik.fahrten++; neu = true; }
     const bis = Math.max(+e.Station || 0, e.Fertig ? 999 : 0);
     for (let i = 1; i <= Math.min(bis + 1, 200); i++) {
       const an = ist(e.IstAn, i), ab = ist(e.Ist, i), abVor = ist(e.Ist, i - 1);
@@ -108,6 +128,88 @@ export class Speicher extends DurableObject {
       }
     }
     return neu;
+  }
+  // ===== manuelle Prognosen (Leitstelle): Linie, Fahrten (leer = alle), Abschnitt ab/bis Halt, +Minuten oder Verspätung mindestens
+  manuellAktiv() {
+    const jetzt = Date.now();
+    return this.manuell.filter(m => m.ende > jetzt);
+  }
+  async manuellPost(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    if (req.method !== "POST") return json({ manuell: this.manuellAktiv() });
+    const d = await req.json().catch(() => ({}));
+    const jetzt = Date.now();
+    this.manuell = this.manuell.filter(m => m.ende > jetzt - 3600 * 1000);
+    if (d.loeschen) this.manuell = this.manuell.filter(m => m.id !== String(d.loeschen));
+    else if (d.neu) {
+      const n = d.neu, min = Math.round(+n.min * 10) / 10;
+      if (!n.linie) return json({ fehler: "Linie fehlt" }, 400);
+      if (!(min >= -30 && min <= 240) || !min) return json({ fehler: "Minuten zwischen -30 und 240" }, 400);
+      const ende = +n.ende || jetzt + 2 * 3600 * 1000;
+      if (ende <= jetzt || ende > jetzt + 48 * 3600 * 1000) return json({ fehler: "Gültig bis: höchstens 48 Stunden" }, 400);
+      this.manuell.push({
+        id: crypto.randomUUID().slice(0, 8), linie: String(n.linie), fahrten: (Array.isArray(n.fahrten) ? n.fahrten : []).map(String).slice(0, 200),
+        ab: String(n.ab || ""), bis: String(n.bis || ""), art: n.art === "fest" ? "fest" : "plus", min,
+        grund: String(n.grund || "").slice(0, 120), ende, autor: s.name, zeit: jetzt,
+      });
+    } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
+    await this.ctx.storage.put("manuell", this.manuell);
+    return json({ ok: true, manuell: this.manuellAktiv() });
+  }
+  // ===== Infoseite: woher die Prognosen kommen
+  infoSeite() {
+    const jetzt = Date.now(), st = this.statistik;
+    const e = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const zeit = ms => ms ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "medium" }).format(new Date(ms)) : "–";
+    const vor = ms => { if (!ms) return "–"; const s = Math.round((jetzt - ms) / 1000); return s < 60 ? `vor ${s} s` : s < 3600 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; };
+    const laufend = Object.values(this.echtzeit).filter(x => !x.beendet && jetzt - x.empfangen < GUELTIG_MS);
+    const server = new Set(laufend.map(x => x.server)).size;
+    const abschn = Object.keys(this.prognose).filter(k => !k.startsWith("wetter|") && k.split("|").length === 3);
+    const linien = new Set(abschn.map(k => k.split("|")[0]));
+    const wetter = Object.entries(this.prognose).filter(([k]) => k.startsWith("wetter|")).map(([k, v]) => [k.slice(7), v]).sort((a, b) => b[1].n - a[1].n);
+    const man = this.manuellAktiv();
+    const pz = f => { const p = Math.round((f - 1) * 100); return p === 0 ? "wie sonst" : (p > 0 ? `+${p} %` : `${p} %`) + " Fahrzeit"; };
+    const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N-Bus Datenzentrale</title><style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07090d);--ink:light-dark(#0b0e14,#eef1f6);--mut:light-dark(#5b6472,#8c96a6);--line:light-dark(#e4e7ec,#1b2029);--panel:light-dark(#f5f6f8,#0e1218);--acc:#ff1950;--gruen:light-dark(#0a8a3a,#3ddc84)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:0 auto;padding:32px max(4vw,16px) 64px}h1{font-size:clamp(30px,6vw,48px);margin:0 0 6px;line-height:1.05}h2{font-size:20px;margin:36px 0 12px}
+.sub{color:var(--mut);margin:0 0 24px}.mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;margin-right:10px;vertical-align:4px;font-size:15px}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.k{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--panel)}
+.k b{display:block;font-size:28px;line-height:1.1}.k span{color:var(--mut);font-size:14px}
+.quelle{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}.quelle h3{margin:0 0 4px;font-size:17px}.quelle p{margin:0;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500;font-size:13px}
+.punkt{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gruen);margin-right:6px}.aus{background:var(--mut)}
+code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px}a{color:inherit}
+</style></head><body><main>
+<h1><span class="mark">N</span>N-Bus Datenzentrale</h1>
+<p class="sub">Schnittstelle der <a href="https://spottingmg.github.io/nbusexpert/">N-Bus Auskunft</a>: Echtzeit aus dem Spiel und woher die automatischen Prognosen kommen. Stand ${e(zeit(jetzt))}.</p>
+<div class="kacheln">
+<div class="k"><b><span class="punkt${laufend.length ? "" : " aus"}"></span>${laufend.length}</b><span>Fahrten gerade live${server ? ` · ${server} Spielserver` : ""}</span></div>
+<div class="k"><b>${st.fahrten}</b><span>abgeschlossene Fahrten ausgewertet</span></div>
+<div class="k"><b>${st.abschnitte}</b><span>gemessene Fahrzeiten (Halt → Halt)</span></div>
+<div class="k"><b>${st.halte}</b><span>gemessene Haltezeiten</span></div>
+<div class="k"><b>${abschn.length}</b><span>gelernte Abschnitte auf ${linien.size} Linie(n)</span></div>
+<div class="k"><b>${e(this.wetter ? this.wetter.zustand : "–")}</b><span>Wetter im Spiel${this.wetter ? " seit " + e(vor(this.wetter.seit).replace("vor ", "")) : " (nicht gemeldet)"}</span></div>
+</div>
+<h2>Woher die automatischen Prognosen kommen</h2>
+<div class="quelle"><h3>1. Abgeschlossene und laufende Fahrten</h3><p>Jeder Bus meldet beim Öffnen der Türen die Ankunft und beim Verlassen des Halts die Abfahrt, sekundengenau. Daraus lernt die Datenzentrale je Linie, Route und Halt die echte Fahrzeit zum nächsten Halt und die Haltezeit, getrennt nach Tageszeit (3-Stunden-Fenster). Erst zählt der Mittelwert, ab 8 Fahrten gleitend, sodass neuere Fahrten mehr zählen. Standzeiten über 10 Minuten (Pausen) werden nicht gelernt. Zuletzt gelernt: ${e(zeit(st.zuletzt))}.</p></div>
+<div class="quelle"><h3>2. Wetterlage</h3><p>Meldet das Spiel ein Wetter (Attribut <code>Wetter</code>), merkt sich die Datenzentrale, wie viel länger oder kürzer die Fahrten bei diesem Wetter dauern als sonst. Bei gleichem Wetter rechnet die Prognose die Fahrzeiten mit diesem Faktor.</p>
+${wetter.length ? `<table><tr><th>Wetter</th><th>Wirkung</th><th>Messungen</th></tr>${wetter.map(([w, v]) => `<tr><td>${this.wetter && this.wetter.zustand.toLowerCase() === w ? '<span class="punkt"></span>' : ""}${e(w)}</td><td>${pz(v.f)}</td><td>${v.n}</td></tr>`).join("")}</table>` : `<p style="margin-top:8px">Noch keine Messungen mit Wetter.</p>`}</div>
+<div class="quelle"><h3>3. Fahrplanlage des Fahrzeugs</h3><p>Für den nächsten Halt fließt die sekundengenaue Fahrplanlage aus dem IVU des Busses ein (gefahrene Strecke gegen Fahrplan). Abfahrten werden nie früher als geplant prognostiziert.</p></div>
+<div class="quelle"><h3>4. Manuelle Prognosen der Leitstelle</h3><p>Disponenten können für einzelne Fahrten und Abschnitte eigene Prognosen eintragen, zum Beispiel bei Stau oder Sperrungen. Sie gehen den automatischen Werten vor.</p>
+${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis</th></tr>${man.map(m => `<tr><td>${e(m.linie)}${m.fahrten.length ? ` (${m.fahrten.length} Fahrt${m.fahrten.length > 1 ? "en" : ""})` : ""}</td><td>${m.art === "fest" ? `Verspätung mind. ${m.min} Min` : `${m.min > 0 ? "+" : ""}${m.min} Min`}</td><td>${e(m.grund || "–")}</td><td>${e(zeit(m.ende))}</td></tr>`).join("")}</table>` : `<p style="margin-top:8px">Gerade keine aktiv.</p>`}</div>
+<h2>Schnittstelle</h2>
+<table><tr><th>Weg</th><th>Inhalt</th></tr>
+<tr><td><code>/fahrplan</code></td><td>Linien, Fahrten, Haltestellen und Meldungen aus dem Spiel</td></tr>
+<tr><td><code>/echtzeit</code></td><td>laufende Fahrten mit Ist-Zeiten, Fahrzeuge, manuelle Prognosen</td></tr>
+<tr><td><code>/prognose</code></td><td>gelernte Fahr- und Haltezeiten, Wetterfaktoren</td></tr>
+<tr><td><code>/meldungen</code></td><td>Störungen, Baustellen und Steigänderungen von der Website</td></tr>
+</table>
+<p class="sub" style="margin-top:20px">Letzte Meldung aus dem Spiel: ${e(vor(this.letzteMeldung))}.</p>
+</main></body></html>`;
+    return new Response(html, { headers: { ...CORS, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   }
   onlineListe() {
     const jetzt = Date.now();
@@ -371,12 +473,16 @@ export class Speicher extends DurableObject {
       }
       return json({ meldungen: liste });
     }
-    if (pfad === "/prognose") return json({ prognose: this.prognose });
+    if (pfad === "/prognose") return json({ prognose: this.prognose, wetter: this.wetter ? this.wetter.zustand : null });
+    if (pfad === "/manuell") return this.manuellPost(req);
+    if (pfad === "/" || pfad === "/datenzentrale") return this.infoSeite();
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
       if (req.method === "POST") {
         const d = await req.json();
         const server = String(d.server || "unbekannt");
+        if (d.wetter != null && String(d.wetter) !== (this.wetter && this.wetter.zustand)) this.wetter = { zustand: String(d.wetter).slice(0, 40), seit: jetzt };
+        if (d.wetter == null && this.wetter && jetzt - this.wetter.seit > 6 * 3600 * 1000) this.wetter = null;
         // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind beendet: Ist-Zeiten bleiben gespeichert
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) e.beendet = true;
         let gelernt = false;
@@ -395,7 +501,7 @@ export class Speicher extends DurableObject {
           this.fahrzeuge[n] = { ...f, server, empfangen: jetzt, bewegtUm: bewegt ? jetzt : alt.bewegtUm, bewegtPos: bewegt ? p : alt.bewegtPos };
         }
         this.letzteMeldung = jetzt;
-        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge, ...(gelernt ? { prognose: this.prognose } : {}) });
+        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge, wetter: this.wetter, ...(gelernt ? { prognose: this.prognose, statistik: this.statistik } : {}) });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
       }
       const fahrten = {};
@@ -411,7 +517,8 @@ export class Speicher extends DurableObject {
         const { server, empfangen, bewegtUm, bewegtPos, Fahrer, FahrerId, FahrerNr, Dienst, ...rest } = f; // Fahrerdaten nur in der Leitstelle
         fahrzeuge[n] = rest;
       }
-      return json({ stand: Math.floor(jetzt / 1000), letzteMeldung: this.letzteMeldung ? Math.floor(this.letzteMeldung / 1000) : null, fahrten, fahrzeuge });
+      return json({ stand: Math.floor(jetzt / 1000), letzteMeldung: this.letzteMeldung ? Math.floor(this.letzteMeldung / 1000) : null, fahrten, fahrzeuge,
+        manuell: this.manuellAktiv(), wetter: this.wetter ? this.wetter.zustand : null });
     }
     return json({ fehler: "unbekannt" }, 404);
   }
@@ -421,8 +528,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
