@@ -127,15 +127,35 @@ function layout() {
   $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
   start();
 }
-let SETUP = null;
+let SETUP = null, ANN = null;
+function ankuendigung() {
+  const a = ANN; if (!a) return "";
+  const namen = a.neu.map(n => esc(n.discord) + (n.roblox ? ` (${esc(n.roblox)})` : "")).join(", ");
+  return `<div class="card" style="max-width:640px;margin:0 auto 16px">
+    <h3 style="font-size:16px;margin-bottom:6px">Ankündigung im Kanal</h3>
+    ${a.ready ? `<p class="hint" style="margin-top:0">Der Bot postet deinen Text im Kanal aus <code>NOTIFY_CHANNEL_ID</code>.</p>
+    <textarea id="annText" maxlength="1500">🚌 Neue Fahrer bei N-Bus! Herzlich willkommen im Team:</textarea>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="annNeu" ${a.neu.length ? "checked" : "disabled"}> Neu angenommene erwähnen (${a.neu.length})${a.neu.length ? ": " + namen : " – gerade niemand offen"}</label>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="annAll"> @everyone erwähnen (alle auf dem Server bekommen eine Benachrichtigung)</label>
+    <div class="act"><button class="btn mini" id="annSend">Im Kanal senden</button></div>`
+    : `<p class="hint" style="margin:0">Noch nicht eingerichtet: Im Worker fehlt <code>NOTIFY_CHANNEL_ID</code> oder <code>DISCORD_BOT_TOKEN</code>.</p>`}</div>`;
+}
+async function meNeu() { try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; } catch {} }
 function start() {
   const s = SETUP;
-  $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
+  $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + ankuendigung() + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
     <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
     <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
     <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
     <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
     <div class="act"><button class="btn sec mini" id="cmdSetup" ${s.bot ? "" : "disabled"}>Befehl /verknuepfen auf dem Server einrichten</button></div></div>` : "");
+  if ($("annSend")) $("annSend").onclick = async () => {
+    const all = $("annAll").checked, neu = $("annNeu").checked;
+    if (!confirm(`Ankündigung jetzt im Kanal senden?${all ? "\n\nAchtung: @everyone benachrichtigt alle auf dem Server." : ""}`)) return;
+    $("annSend").disabled = true;
+    try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` · ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); }
+    catch (e) { toast(e.message); $("annSend").disabled = false; }
+  };
   if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
 }
 async function laden() {
@@ -239,7 +259,7 @@ async function detail(id) {
     if (!confirm(`Bewerbung von ${a.discord} wirklich ${wort}?`)) return;
     await act({ action: "note", note: $("note").value });
     await act({ action: "decide", decision: d2, reply: $("reply").value }, d2 === "accepted" ? "Angenommen" : "Abgelehnt");
-    await laden(); detail(id);
+    await laden(); await meNeu(); detail(id);
   };
   $("ja").onclick = () => entscheiden("accepted");
   $("nein").onclick = () => entscheiden("rejected");
@@ -263,7 +283,7 @@ async function detail(id) {
   if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, tok); } catch {} }
   else { try { tok = localStorage.getItem(TKEY); } catch {} }
   if (h.get("error") || !tok) return login(h.get("error"));
-  try { const me = await api("/api/admin/me"); SETUP = me.setup || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
+  try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
   catch (e) { if (tok) login(); }
 })();
 </script>
