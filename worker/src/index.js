@@ -3,6 +3,7 @@
 // POST /echtzeit  (Roblox, mit Token)  -> Echtzeit eines Spielservers übernehmen
 // GET  /fahrplan  (Website)            -> gespeicherter Fahrplan
 // GET  /echtzeit  (Website)            -> Echtzeit aller Spielserver zusammen
+// GET  /prognose  (Website)            -> gelernte Fahr- und Haltezeiten je Linie/Route/Halt (aus vergangenen Fahrten)
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
@@ -13,6 +14,7 @@
 // POST /ping      (angemeldet)         -> Online-Status
 // GET  /leitstelle (angemeldet)        -> alle Fahrzeuge mit Fahrer/Kurs/Stillstand, Sprechwünsche, wer online ist
 // POST /sprechwunsch (Roblox, Token)   -> { liste: [...] } neue Sprechwünsche vom IVU-Knopf "Leitstelle"
+//      (Art: "sprechwunsch" | "notruf" | "notruf_ende" = Fahrer hat den Notruf-Knopf wieder ausgeschaltet)
 // GET  /sprechwunsch (Roblox, Token)   -> angenommene Sprechwünsche (für den Hinweis im IVU), danach als zugestellt markiert
 // POST /sprechwunsch/annehmen|beenden (angemeldet) { id }
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
@@ -48,12 +50,14 @@ export class Speicher extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.echtzeit = {}; // [Umlauf] = { ...Daten, server, empfangen }
+    this.prognose = {}; // ["Linie|Route|Halt(|Band)"] = { r: Fahrzeit, rn, d: Haltezeit, dn } in Minuten
     this.fahrzeuge = {}; // [Fahrzeug] = { Linie, Route, Ziel, Front, Position, ..., server, empfangen, bewegtUm, bewegtPos }
     this.online = {};    // [Nutzername] = zuletzt gesehen (ms)
     this.letzteMeldung = null;
     // Cloudflare legt den Speicher nach kurzer Ruhe schlafen: Stand aus dem Speicher zurückholen
     ctx.blockConcurrencyWhile(async () => {
-      const d = await ctx.storage.get(["echtzeit", "letzteMeldung", "fahrzeuge"]);
+      const d = await ctx.storage.get(["echtzeit", "letzteMeldung", "fahrzeuge", "prognose"]);
+      this.prognose = d.get("prognose") || {};
       this.echtzeit = d.get("echtzeit") || {};
       this.fahrzeuge = d.get("fahrzeuge") || {};
       this.letzteMeldung = d.get("letzteMeldung") || null;
@@ -69,6 +73,41 @@ export class Speicher extends DurableObject {
     if (!(await this.rollen()).some(r => r.toLowerCase() === s.name.toLowerCase())) return null; // Name inzwischen entfernt
     this.online[s.name] = Date.now();
     return { ...s, token };
+  }
+  // ===== Prognose: aus den Ist-Zeiten gefahrener Halte Fahrzeit (Abfahrt Halt i-1 -> Ankunft Halt i) und
+  // Haltezeit (Ankunft -> Abfahrt am Halt i) je Linie/Route/Halt lernen, getrennt nach Tageszeit (3-Stunden-Band).
+  // Werte in Minuten (mit Sekunden als Nachkommastellen). Halt-Index k wie auf der Website (0 = Starthaltestelle).
+  lernen(e) {
+    if (!e.Linie || !e.Route) return false;
+    const ist = (l, i) => { if (l == null) return null; const v = Array.isArray(l) ? l[i - 1] : l[String(i)]; return typeof v === "number" ? v : null; };
+    const d = (a, b) => { let x = a - b; if (x < -720) x += 1440; else if (x > 720) x -= 1440; return x; };
+    let neu = false;
+    const merk = (k, feld, wert, zeit) => {
+      for (const sch of [`${e.Linie}|${e.Route}|${k}`, `${e.Linie}|${e.Route}|${k}|${Math.floor((((zeit % 1440) + 1440) % 1440) / 180)}`]) {
+        const s = this.prognose[sch] || (this.prognose[sch] = {});
+        const n = s[feld + "n"] || 0;
+        // erst Mittelwert, ab 8 Fahrten gleitend (neuere Fahrten zählen mehr)
+        s[feld] = n === 0 ? wert : s[feld] + (wert - s[feld]) * (n < 8 ? 1 / (n + 1) : 0.15);
+        s[feld] = Math.round(s[feld] * 6000) / 6000;
+        s[feld + "n"] = Math.min(n + 1, 999);
+      }
+      neu = true;
+    };
+    const bis = Math.max(+e.Station || 0, e.Fertig ? 999 : 0);
+    for (let i = 1; i <= Math.min(bis + 1, 200); i++) {
+      const an = ist(e.IstAn, i), ab = ist(e.Ist, i), abVor = ist(e.Ist, i - 1);
+      if (an != null && abVor != null && !e.gelernt["r" + i]) {
+        const lauf = d(an, abVor);
+        if (lauf >= 0 && lauf <= 60) merk(i - 1, "r", lauf, an);
+        e.gelernt["r" + i] = 1;
+      }
+      if (an != null && ab != null && !e.gelernt["d" + i]) {
+        const halt = d(ab, an);
+        if (halt >= 0 && halt <= 10) merk(i - 1, "d", halt, an); // längere Standzeiten (Pause) nicht lernen
+        e.gelernt["d" + i] = 1;
+      }
+    }
+    return neu;
   }
   onlineListe() {
     const jetzt = Date.now();
@@ -95,8 +134,19 @@ export class Speicher extends DurableObject {
       if (!robloxOk) return json({ fehler: "falsches Token" }, 401);
       const d = await req.json().catch(() => ({}));
       for (const w of d.liste || []) {
+        w.Art = w.Art === "notruf" || w.Art === "notruf_ende" ? w.Art : "sprechwunsch";
+        // Fahrer schaltet den Notruf am IVU wieder aus
+        if (w.Art === "notruf_ende") {
+          for (const x of liste) {
+            if (x.Art !== "notruf" || x.Fahrzeug !== w.Fahrzeug || x.status === "erledigt") continue;
+            const warAngenommen = x.status === "angenommen";
+            Object.assign(x, { status: "erledigt", erledigtVon: "Fahrer", erledigtUm: jetzt, zugestellt: true });
+            if (warAngenommen) await this.discordZurueck(x);
+          }
+          continue;
+        }
         // derselbe Wagen drückt mehrmals: offenen Wunsch nur auffrischen
-        const offen = liste.find(x => x.status === "offen" && x.Fahrzeug === w.Fahrzeug);
+        const offen = liste.find(x => x.status === "offen" && x.Fahrzeug === w.Fahrzeug && (x.Art || "sprechwunsch") === w.Art);
         if (offen) { offen.zeit = jetzt; offen.anzahl = (offen.anzahl || 1) + 1; continue; }
         liste.push({ ...w, id: crypto.randomUUID().slice(0, 8), zeit: jetzt, status: "offen" });
       }
@@ -108,7 +158,7 @@ export class Speicher extends DurableObject {
       const antworten = liste.filter(w => w.status !== "offen" && !w.zugestellt);
       antworten.forEach(w => { w.zugestellt = true; });
       if (antworten.length) await this.ctx.storage.put("sprechwuensche", liste);
-      return json({ antworten: antworten.map(w => ({ id: w.id, Fahrzeug: w.Fahrzeug, status: w.status, disponent: w.disponent })) });
+      return json({ antworten: antworten.map(w => ({ id: w.id, Fahrzeug: w.Fahrzeug, status: w.status, disponent: w.disponent, Art: w.Art || "sprechwunsch" })) });
     }
     const s = await this.sitzung(req);
     if (!s) return json({ fehler: "nicht angemeldet" }, 401);
@@ -174,7 +224,7 @@ export class Speicher extends DurableObject {
       }
       if (this.env.DISCORD_INFO) {
         const an = fahrerId ? `<@${fahrerId}> ` : "";
-        const zeile = `${an}📞 Sprechwunsch Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
+        const zeile = `${an}${w.Art === "notruf" ? "🚨 **NOTRUF**" : "📞 Sprechwunsch"} Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
           (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "");
         await this.discordApi("POST", `/channels/${this.env.DISCORD_INFO}/messages`, { content: zeile, allowed_mentions: { users: fahrerId ? [fahrerId] : [] } });
       }
@@ -321,6 +371,7 @@ export class Speicher extends DurableObject {
       }
       return json({ meldungen: liste });
     }
+    if (pfad === "/prognose") return json({ prognose: this.prognose });
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
       if (req.method === "POST") {
@@ -328,7 +379,15 @@ export class Speicher extends DurableObject {
         const server = String(d.server || "unbekannt");
         // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind beendet: Ist-Zeiten bleiben gespeichert
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) e.beendet = true;
-        for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
+        let gelernt = false;
+        for (const [u, e] of Object.entries(d.fahrten || {})) {
+          const alt = this.echtzeit[u];
+          const neu = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
+          // was schon gelernt wurde, merken (dieselbe Fahrt, dasselbe Fahrzeug); sonst neu beginnen
+          neu.gelernt = alt && alt.Fahrzeug === e.Fahrzeug && alt.Route === e.Route && alt.gelernt ? alt.gelernt : {};
+          if (this.lernen(neu)) gelernt = true;
+          this.echtzeit[u] = neu;
+        }
         for (const [n, f] of Object.entries(this.fahrzeuge)) if (f.server === server && !(n in (d.fahrzeuge || {}))) delete this.fahrzeuge[n];
         for (const [n, f] of Object.entries(d.fahrzeuge || {})) {
           const alt = this.fahrzeuge[n], p = f.Position;
@@ -336,14 +395,14 @@ export class Speicher extends DurableObject {
           this.fahrzeuge[n] = { ...f, server, empfangen: jetzt, bewegtUm: bewegt ? jetzt : alt.bewegtUm, bewegtPos: bewegt ? p : alt.bewegtPos };
         }
         this.letzteMeldung = jetzt;
-        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge });
+        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge, ...(gelernt ? { prognose: this.prognose } : {}) });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
       }
       const fahrten = {};
       for (const [u, e] of Object.entries(this.echtzeit)) {
         if (jetzt - e.empfangen > AUFHEBEN_MS) { delete this.echtzeit[u]; continue; }
         if (!e.beendet && jetzt - e.empfangen > GUELTIG_MS) e.beendet = true;
-        const { server, empfangen, ...rest } = e;
+        const { server, empfangen, gelernt, ...rest } = e;
         fahrten[u] = { ...rest, Alter: Math.round((jetzt - empfangen) / 1000) };
       }
       const fahrzeuge = {};
@@ -363,7 +422,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
     if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
