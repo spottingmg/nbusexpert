@@ -10,7 +10,13 @@
 // POST /login     { name, passwort }   -> { token, name, rolle }  Name = erlaubter Nutzername (Admin, Leitstelle, …), Passwort = Secret ADMIN
 // POST /logout    (angemeldet)         -> Sitzung beenden
 // GET  /nutzer    (Admin)              -> erlaubte Nutzernamen;  POST /nutzer { neu: name } oder { loeschen: name }
+// POST /ping      (angemeldet)         -> Online-Status
+// GET  /leitstelle (angemeldet)        -> alle Fahrzeuge mit Fahrer/Kurs/Stillstand, Sprechwünsche, wer online ist
+// POST /sprechwunsch (Roblox, Token)   -> { liste: [...] } neue Sprechwünsche vom IVU-Knopf "Leitstelle"
+// GET  /sprechwunsch (Roblox, Token)   -> angenommene Sprechwünsche (für den Hinweis im IVU), danach als zugestellt markiert
+// POST /sprechwunsch/annehmen|beenden (angemeldet) { id }
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
+// optional: DISCORD_WEBHOOK – bei "Annehmen" bekommt diese Adresse { typ:"sprechwunsch", ... } (für den Discord-Bot)
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
 import { DurableObject } from "cloudflare:workers";
@@ -38,7 +44,8 @@ export class Speicher extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.echtzeit = {}; // [Umlauf] = { ...Daten, server, empfangen }
-    this.fahrzeuge = {}; // [Fahrzeug] = { Linie, Route, Ziel, Front, Position, ..., server, empfangen }
+    this.fahrzeuge = {}; // [Fahrzeug] = { Linie, Route, Ziel, Front, Position, ..., server, empfangen, bewegtUm, bewegtPos }
+    this.online = {};    // [Nutzername] = zuletzt gesehen (ms)
     this.letzteMeldung = null;
     // Cloudflare legt den Speicher nach kurzer Ruhe schlafen: Stand aus dem Speicher zurückholen
     ctx.blockConcurrencyWhile(async () => {
@@ -56,7 +63,67 @@ export class Speicher extends DurableObject {
     const s = await this.ctx.storage.get("sitzung:" + token);
     if (!s || s.bis < Date.now()) return null;
     if (!(await this.rollen()).some(r => r.toLowerCase() === s.name.toLowerCase())) return null; // Name inzwischen entfernt
+    this.online[s.name] = Date.now();
     return { ...s, token };
+  }
+  onlineListe() {
+    const jetzt = Date.now();
+    return Object.entries(this.online).filter(([, t]) => jetzt - t < 70 * 1000).map(([name, t]) => ({ name, vor: Math.round((jetzt - t) / 1000) }));
+  }
+  async leitstelle(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const jetzt = Date.now(), fahrzeuge = {};
+    for (const [n, f] of Object.entries(this.fahrzeuge)) {
+      if (jetzt - f.empfangen > GUELTIG_MS) continue;
+      const { server, empfangen, bewegtPos, bewegtUm, ...rest } = f;
+      fahrzeuge[n] = { ...rest, stehtSek: Math.round((jetzt - (bewegtUm || jetzt)) / 1000), alter: Math.round((jetzt - empfangen) / 1000) };
+    }
+    const wuensche = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => jetzt - w.zeit < 3 * 3600 * 1000);
+    return json({ fahrzeuge, sprechwuensche: wuensche, online: this.onlineListe(), ich: s.name });
+  }
+  async sprechwunsch(req, pfad) {
+    let liste = (await this.ctx.storage.get("sprechwuensche")) || [];
+    const jetzt = Date.now();
+    liste = liste.filter(w => jetzt - w.zeit < 6 * 3600 * 1000);
+    const robloxOk = req.headers.get("Authorization") === "Bearer " + this.env.TOKEN;
+    if (pfad === "/sprechwunsch" && req.method === "POST") {
+      if (!robloxOk) return json({ fehler: "falsches Token" }, 401);
+      const d = await req.json().catch(() => ({}));
+      for (const w of d.liste || []) {
+        // derselbe Wagen drückt mehrmals: offenen Wunsch nur auffrischen
+        const offen = liste.find(x => x.status === "offen" && x.Fahrzeug === w.Fahrzeug);
+        if (offen) { offen.zeit = jetzt; offen.anzahl = (offen.anzahl || 1) + 1; continue; }
+        liste.push({ ...w, id: crypto.randomUUID().slice(0, 8), zeit: jetzt, status: "offen" });
+      }
+      await this.ctx.storage.put("sprechwuensche", liste);
+      return json({ ok: true });
+    }
+    if (pfad === "/sprechwunsch" && req.method === "GET") {
+      if (!robloxOk) return json({ fehler: "falsches Token" }, 401);
+      const antworten = liste.filter(w => w.status !== "offen" && !w.zugestellt);
+      antworten.forEach(w => { w.zugestellt = true; });
+      if (antworten.length) await this.ctx.storage.put("sprechwuensche", liste);
+      return json({ antworten: antworten.map(w => ({ id: w.id, Fahrzeug: w.Fahrzeug, status: w.status, disponent: w.disponent })) });
+    }
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const d = await req.json().catch(() => ({}));
+    const w = liste.find(x => x.id === String(d.id || ""));
+    if (!w) return json({ fehler: "Sprechwunsch nicht gefunden" }, 404);
+    if (pfad === "/sprechwunsch/annehmen") {
+      if (w.status !== "offen") return json({ fehler: `schon angenommen von ${w.disponent}` }, 409);
+      Object.assign(w, { status: "angenommen", disponent: s.name, angenommenUm: jetzt, zugestellt: false });
+      if (this.env.DISCORD_WEBHOOK) {
+        // für den Discord-Bot: Fahrer in den Sprechkanal holen (Bot folgt später)
+        this.ctx.waitUntil(fetch(this.env.DISCORD_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ typ: "sprechwunsch", id: w.id, fahrer: w.Fahrer, fahrerId: w.FahrerId, fahrerNr: w.FahrerNr, fahrzeug: w.Fahrzeug, linie: w.Linie, kurs: w.Kurs, disponent: s.name }) }).catch(() => {}));
+      }
+    } else if (pfad === "/sprechwunsch/beenden") {
+      Object.assign(w, { status: "erledigt", erledigtVon: s.name, erledigtUm: jetzt, zugestellt: false }); // IVU zeigt "Gespräch beendet"
+    } else return json({ fehler: "unbekannt" }, 404);
+    await this.ctx.storage.put("sprechwuensche", liste);
+    return json({ ok: true, sprechwunsch: w });
   }
   // erlaubte Nutzernamen (Rollen); "Admin" gibt es immer
   async rollen() {
@@ -129,6 +196,9 @@ export class Speicher extends DurableObject {
     if (pfad === "/login") return this.login(req);
     if (pfad === "/logout") { const s = await this.sitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
+    if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
+    if (pfad === "/leitstelle") return this.leitstelle(req);
+    if (pfad.startsWith("/sprechwunsch")) return this.sprechwunsch(req, pfad);
     if (pfad === "/meldungen") {
       let liste = (await this.ctx.storage.get("meldungen")) || [];
       if (req.method === "POST") {
@@ -163,7 +233,11 @@ export class Speicher extends DurableObject {
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) e.beendet = true;
         for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
         for (const [n, f] of Object.entries(this.fahrzeuge)) if (f.server === server && !(n in (d.fahrzeuge || {}))) delete this.fahrzeuge[n];
-        for (const [n, f] of Object.entries(d.fahrzeuge || {})) this.fahrzeuge[n] = { ...f, server, empfangen: jetzt };
+        for (const [n, f] of Object.entries(d.fahrzeuge || {})) {
+          const alt = this.fahrzeuge[n], p = f.Position;
+          const bewegt = !alt || !alt.bewegtPos || !p || Math.hypot(p.x - alt.bewegtPos.x, p.z - alt.bewegtPos.z) > 8;
+          this.fahrzeuge[n] = { ...f, server, empfangen: jetzt, bewegtUm: bewegt ? jetzt : alt.bewegtUm, bewegtPos: bewegt ? p : alt.bewegtPos };
+        }
         this.letzteMeldung = jetzt;
         await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
@@ -178,7 +252,7 @@ export class Speicher extends DurableObject {
       const fahrzeuge = {};
       for (const [n, f] of Object.entries(this.fahrzeuge)) {
         if (jetzt - f.empfangen > GUELTIG_MS) { delete this.fahrzeuge[n]; continue; }
-        const { server, empfangen, ...rest } = f;
+        const { server, empfangen, bewegtUm, bewegtPos, Fahrer, FahrerId, FahrerNr, Dienst, ...rest } = f; // Fahrerdaten nur in der Leitstelle
         fahrzeuge[n] = rest;
       }
       return json({ stand: Math.floor(jetzt / 1000), letzteMeldung: this.letzteMeldung ? Math.floor(this.letzteMeldung / 1000) : null, fahrten, fahrzeuge });
@@ -192,7 +266,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
     if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
