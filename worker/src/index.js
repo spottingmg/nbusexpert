@@ -16,7 +16,11 @@
 // GET  /sprechwunsch (Roblox, Token)   -> angenommene Sprechwünsche (für den Hinweis im IVU), danach als zugestellt markiert
 // POST /sprechwunsch/annehmen|beenden (angemeldet) { id }
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
-// optional: DISCORD_WEBHOOK – bei "Annehmen" bekommt diese Adresse { typ:"sprechwunsch", ... } (für den Discord-Bot)
+// GET/POST /discord (Admin)           -> Verknüpfungen Fahrer (Roblox) / Disponent (Website-Name) -> Discord-ID
+// Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
+//   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
+//   Beim Annehmen verschiebt der Worker den Fahrer (und den Disponenten) mit dem Bot-Token in den Leitstellen-Kanal,
+//   beim Beenden zurück in seinen vorherigen Kanal. Der Bot braucht dafür das Recht "Mitglieder verschieben".
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
 import { DurableObject } from "cloudflare:workers";
@@ -114,16 +118,100 @@ export class Speicher extends DurableObject {
     if (pfad === "/sprechwunsch/annehmen") {
       if (w.status !== "offen") return json({ fehler: `schon angenommen von ${w.disponent}` }, 409);
       Object.assign(w, { status: "angenommen", disponent: s.name, angenommenUm: jetzt, zugestellt: false });
-      if (this.env.DISCORD_WEBHOOK) {
-        // für den Discord-Bot: Fahrer in den Sprechkanal holen (Bot folgt später)
-        this.ctx.waitUntil(fetch(this.env.DISCORD_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ typ: "sprechwunsch", id: w.id, fahrer: w.Fahrer, fahrerId: w.FahrerId, fahrerNr: w.FahrerNr, fahrzeug: w.Fahrzeug, linie: w.Linie, kurs: w.Kurs, disponent: s.name }) }).catch(() => {}));
-      }
+      w.discord = await this.discordHolen(w, s.name);
     } else if (pfad === "/sprechwunsch/beenden") {
+      const warAngenommen = w.status === "angenommen";
       Object.assign(w, { status: "erledigt", erledigtVon: s.name, erledigtUm: jetzt, zugestellt: false }); // IVU zeigt "Gespräch beendet"
+      if (warAngenommen) await this.discordZurueck(w);
     } else return json({ fehler: "unbekannt" }, 404);
     await this.ctx.storage.put("sprechwuensche", liste);
     return json({ ok: true, sprechwunsch: w });
+  }
+  // ===== Discord: der Worker spricht mit dem Bot-Token direkt mit Discord (kein Webhook, keine Änderung am Bot) =====
+  discordBereit() { return !!(this.env.DISCORD_TOKEN && this.env.DISCORD_GUILD && this.env.DISCORD_KANAL); }
+  async discordApi(methode, pfad, body) {
+    const r = await fetch((this.env.DISCORD_API || "https://discord.com/api/v10") + pfad, {
+      method: methode, headers: { Authorization: "Bot " + this.env.DISCORD_TOKEN, "Content-Type": "application/json", "User-Agent": "N-Bus-Leitstelle (ibis-echtzeit, 1)" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await r.text();
+    let d = null; try { d = text ? JSON.parse(text) : null; } catch (e) {}
+    return { ok: r.ok, status: r.status, d };
+  }
+  async discordListe() { return (await this.ctx.storage.get("discord")) || { fahrer: {}, nutzer: {} }; }
+  // Discord-ID des Fahrers: über Roblox-Name oder Roblox-UserId
+  async discordFahrer(w) {
+    const L = await this.discordListe();
+    for (const k of [w.FahrerName, w.FahrerId, String(w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1"), w.Fahrer]) {
+      if (k != null && L.fahrer[String(k).toLowerCase()]) return L.fahrer[String(k).toLowerCase()];
+    }
+    return null;
+  }
+  // in den Leitstellen-Kanal holen; nur möglich, wenn die Person gerade in irgendeinem Sprachkanal ist
+  async discordVerschieben(id, kanal) {
+    const g = this.env.DISCORD_GUILD;
+    const vs = await this.discordApi("GET", `/guilds/${g}/voice-states/${id}`);
+    if (!vs.ok) return { ok: false, grund: vs.status === 404 ? "nicht im Sprachkanal" : `Discord-Fehler ${vs.status}` };
+    const vorher = vs.d && vs.d.channel_id;
+    if (vorher === kanal) return { ok: true, vorher: null };
+    const m = await this.discordApi("PATCH", `/guilds/${g}/members/${id}`, { channel_id: kanal });
+    if (!m.ok) return { ok: false, grund: m.status === 403 ? "Bot darf nicht verschieben (Recht „Mitglieder verschieben“)" : `Discord-Fehler ${m.status}` };
+    return { ok: true, vorher };
+  }
+  async discordHolen(w, disponent) {
+    if (!this.discordBereit()) return { text: "Discord nicht eingerichtet" };
+    const fahrerId = await this.discordFahrer(w);
+    const dispoId = (await this.discordListe()).nutzer[String(disponent).toLowerCase()] || null;
+    const erg = { fahrerId, dispoId };
+    try {
+      if (dispoId) { const r = await this.discordVerschieben(dispoId, this.env.DISCORD_KANAL); erg.dispo = r.ok ? "im Kanal" : r.grund; erg.dispoVorher = r.vorher || null; }
+      if (!fahrerId) erg.text = "Fahrer nicht mit Discord verknüpft";
+      else {
+        const r = await this.discordVerschieben(fahrerId, this.env.DISCORD_KANAL);
+        erg.ok = r.ok; erg.vorher = r.vorher || null;
+        erg.text = r.ok ? "Fahrer in den Leitstellen-Kanal verschoben" : "Fahrer " + r.grund;
+      }
+      if (this.env.DISCORD_INFO) {
+        const an = fahrerId ? `<@${fahrerId}> ` : "";
+        const zeile = `${an}📞 Sprechwunsch Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
+          (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "");
+        await this.discordApi("POST", `/channels/${this.env.DISCORD_INFO}/messages`, { content: zeile, allowed_mentions: { users: fahrerId ? [fahrerId] : [] } });
+      }
+    } catch (e) { erg.text = "Discord nicht erreichbar"; }
+    return erg;
+  }
+  async discordZurueck(w) {
+    const d = w.discord;
+    if (!this.discordBereit() || !d) return;
+    try {
+      // zurück in den Kanal von vorher (nur wenn er noch im Leitstellen-Kanal ist)
+      for (const [id, vorher] of [[d.fahrerId, d.vorher], [d.dispoId, d.dispoVorher]]) {
+        if (!id || !vorher) continue;
+        const vs = await this.discordApi("GET", `/guilds/${this.env.DISCORD_GUILD}/voice-states/${id}`);
+        if (vs.ok && vs.d && vs.d.channel_id === this.env.DISCORD_KANAL) await this.discordApi("PATCH", `/guilds/${this.env.DISCORD_GUILD}/members/${id}`, { channel_id: vorher });
+      }
+      d.text = (d.text || "") + " · zurückverschoben";
+    } catch (e) {}
+  }
+  async discord(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const L = await this.discordListe();
+    if (req.method === "POST") {
+      if (s.rolle !== "admin") return json({ fehler: "nur Admin" }, 403);
+      const d = await req.json().catch(() => ({}));
+      const art = d.art === "nutzer" ? "nutzer" : "fahrer";
+      const name = String(d.name || "").trim().toLowerCase().replace(/^@/, "");
+      if (!name) return json({ fehler: "Name fehlt" }, 400);
+      if (d.loeschen) delete L[art][name];
+      else {
+        const id = String(d.discordId || "").replace(/[<@!>]/g, "").trim();
+        if (!/^\d{15,21}$/.test(id)) return json({ fehler: "Discord-ID muss eine Zahl sein (Rechtsklick auf Nutzer → ID kopieren)" }, 400);
+        L[art][name] = id;
+      }
+      await this.ctx.storage.put("discord", L);
+    }
+    return json({ bereit: this.discordBereit(), info: !!this.env.DISCORD_INFO, ...L });
   }
   // erlaubte Nutzernamen (Rollen); "Admin" gibt es immer
   async rollen() {
@@ -198,6 +286,7 @@ export class Speicher extends DurableObject {
     if (pfad === "/nutzer") return this.nutzer(req);
     if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
     if (pfad === "/leitstelle") return this.leitstelle(req);
+    if (pfad === "/discord") return this.discord(req);
     if (pfad.startsWith("/sprechwunsch")) return this.sprechwunsch(req, pfad);
     if (pfad === "/meldungen") {
       let liste = (await this.ctx.storage.get("meldungen")) || [];
@@ -266,7 +355,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
     if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
