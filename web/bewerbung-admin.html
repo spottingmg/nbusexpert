@@ -123,8 +123,20 @@ function login(fehler) {
 function layout() {
   $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="filters">
       <div class="tabs" id="tabs"></div><input class="search" id="such" placeholder="Name suchen …" value="${esc(suche)}"></div>
-      <div class="rows" id="rows"></div></aside><section class="main" id="main"><p class="empty">Links eine Bewerbung auswählen.</p></section></div>`;
+      <div class="rows" id="rows"></div></aside><section class="main" id="main"></section></div>`;
   $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
+  start();
+}
+let SETUP = null;
+function start() {
+  const s = SETUP;
+  $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
+    <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
+    <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
+    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
+    <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
+    <div class="act"><button class="btn sec mini" id="cmdSetup" ${s.bot ? "" : "disabled"}>Befehl /verknuepfen auf dem Server einrichten</button></div></div>` : "");
+  if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
 }
 async function laden() {
   try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { toast(e.message); }
@@ -214,7 +226,7 @@ async function detail(id) {
     </div>
     <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} · ${esc(l.action)} · ${esc(l.actor)}${l.detail ? " · " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
 
-  $("zur").onclick = () => { sel = null; $("wrap").classList.remove("detail"); liste(); };
+  $("zur").onclick = () => { sel = null; $("wrap").classList.remove("detail"); liste(); start(); };
   const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` · Discord-Rolle ${r.role}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
   $("main").querySelectorAll(".rate button").forEach(b => b.onclick = async () => {
     const p = +b.dataset.p, on = b.getAttribute("aria-pressed") === "true";
@@ -239,7 +251,8 @@ async function detail(id) {
   $("del").onclick = async () => {
     const c = prompt(`Bewerbung von ${a.discord} endgültig löschen? Die Person kann sich danach neu bewerben.\n\nZum Bestätigen LÖSCHEN eintippen:`);
     if (c == null) return;
-    await act({ action: "reset", confirm: c.trim().toUpperCase() }, "Gelöscht");
+    const unlink = confirm("Auch die Verknüpfung Discord ↔ Roblox dieser Person löschen?\n\nOK = ja (z. B. falscher Roblox-Account)\nAbbrechen = nein, Verknüpfung behalten");
+    await act({ action: "reset", confirm: c.trim().toUpperCase(), unlink }, "Gelöscht");
     sel = null; $("wrap").classList.remove("detail"); $("main").innerHTML = '<p class="empty">Gelöscht.</p>'; laden();
   };
 }
@@ -250,7 +263,7 @@ async function detail(id) {
   if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, tok); } catch {} }
   else { try { tok = localStorage.getItem(TKEY); } catch {} }
   if (h.get("error") || !tok) return login(h.get("error"));
-  try { const me = await api("/api/admin/me"); $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
+  try { const me = await api("/api/admin/me"); SETUP = me.setup || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
   catch (e) { if (tok) login(); }
 })();
 </script>
