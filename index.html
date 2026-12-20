@@ -204,7 +204,10 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .mapwrap{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;position:relative;touch-action:none}
 #karte{display:block;width:100%;height:min(72vh,640px);cursor:grab;position:relative}
 #strassen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.mapwrap{--strasse:light-dark(#d9dde4,#262c37)}
+/* Kartenfarben (eigener Stil): Land, Wiese, Wasser, Gebäude, Platz, Straße mit Rand */
+.mapwrap{--land:light-dark(#f3f1ec,#161a21);--gruen:light-dark(#d5e8c8,#1b2c22);--wasser:light-dark(#b9d9f0,#17293a);--haus:light-dark(#e3ddd4,#252a33);
+  --platz:light-dark(#ebe8e2,#1d222a);--strasse:light-dark(#ffffff,#343b48);--strasse-rand:light-dark(#d3cec4,#0d1015)}
+.mapwrap.hatkarte{background:var(--land)}
 #karte.zieht{cursor:grabbing}
 .mapbtn{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .mapbtn button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:20px}
@@ -218,7 +221,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .fz .k3{font-size:13px;color:var(--mut);margin-top:8px}
 .lbar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--ink)}
 .fz button{margin-top:10px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
-#karte text{font:12px Inter,sans-serif;fill:var(--ink)}
+#karte text{font:12px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 #karte .mut{fill:var(--mut)}
 #karte .cl{font:600 13px Sora,sans-serif;fill:var(--mut)}
 </style>
@@ -886,7 +889,8 @@ function zeigeKarte() {
   for (const L of Object.values(DB.Linien)) {
     const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
     const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
-    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
+    g += `<polyline points="${pts}" fill="none" stroke="var(--bg)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   const belegt = [];
   const frei = (x, y, w) => !belegt.some(r => x < r[0] + r[2] && x + w > r[0] && Math.abs(y - r[1]) < 15);
@@ -916,24 +920,56 @@ function zeigeKarte() {
   $("mapinfo").textContent = fz.length ? `${fz.length} Fahrzeug${fz.length === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
   fahrzeugListe(fz);
 }
-// Straßennetz aus dem Spiel (einmal laden), als Fläche unter Haltestellen und Fahrzeugen
-let STRASSEN = null;
+// Karte aus dem Spiel (einmal laden): Raster von oben (Wiese, Wasser, Gebäude, Plätze) + genaue Straßenflächen
+let STRASSEN = null, RASTER = null, rasterBild = null, rasterFarben = "";
+// CSS-Farben (light-dark) für das Canvas in echte Farbwerte auflösen
+let farbProbe = null;
+function kartenFarben() {
+  if (!farbProbe) { farbProbe = document.createElement("i"); farbProbe.style.display = "none"; $("strassen").parentElement.appendChild(farbProbe); }
+  const f = n => { farbProbe.style.color = `var(${n})`; return getComputedStyle(farbProbe).color; };
+  return { g: f("--gruen"), w: f("--wasser"), b: f("--haus"), p: f("--platz"), s: f("--strasse"), rand: f("--strasse-rand"), land: f("--land") };
+}
+// Raster einmal als Bild (1 Pixel je Rasterpunkt) vorzeichnen, danach nur noch skaliert einsetzen
+function rasterVorzeichnen(F) {
+  const R = RASTER, cv = document.createElement("canvas"); cv.width = R.nx; cv.height = R.nz;
+  const c = cv.getContext("2d");
+  R.zeilen.forEach((z, j) => {
+    let i = 0;
+    for (const [, art, n] of String(z).matchAll(/([a-z.])(\d+)/g)) {
+      const len = +n;
+      if (art !== "." && F[art]) { c.fillStyle = F[art]; c.fillRect(i, j, len, 1); }
+      i += len;
+    }
+  });
+  return cv;
+}
 function strassenZeichnen(W, H, P) {
   const cv = $("strassen"), dpr = devicePixelRatio || 1;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  if (!STRASSEN || !STRASSEN.length) return;
-  c.fillStyle = getComputedStyle(cv.parentElement).getPropertyValue("--strasse").trim() || "#ccc";
-  c.strokeStyle = c.fillStyle; c.lineWidth = 1; c.lineJoin = "round";
-  c.beginPath();
-  for (const q of STRASSEN) {
-    const [x0, y0] = P({ x: q[0], z: q[1] });
-    if ((x0 < -400 || x0 > W + 400 || y0 < -400 || y0 > H + 400) && ansicht && ansicht.k > 0.05) continue;
-    c.moveTo(x0, y0);
-    for (let i = 2; i < 8; i += 2) { const [x, y] = P({ x: q[i], z: q[i + 1] }); c.lineTo(x, y); }
-    c.closePath();
+  const hat = (RASTER && RASTER.zeilen) || (STRASSEN && STRASSEN.length);
+  cv.parentElement.classList.toggle("hatkarte", !!hat);
+  if (!hat) return;
+  const F = kartenFarben(), schluessel = JSON.stringify(F);
+  if (RASTER && RASTER.zeilen) {
+    if (!rasterBild || rasterFarben !== schluessel) { rasterBild = rasterVorzeichnen(F); rasterFarben = schluessel; }
+    const [ax, ay] = P({ x: RASTER.x0, z: RASTER.z0 }), [bx, by] = P({ x: RASTER.x0 + RASTER.nx * RASTER.r, z: RASTER.z0 + RASTER.nz * RASTER.r });
+    c.imageSmoothingEnabled = !!ansicht && ansicht.k * RASTER.r < 3; // weit weg weich, nah dran scharfe Kanten
+    c.drawImage(rasterBild, ax, ay, bx - ax, by - ay);
   }
-  c.fill(); c.stroke();
+  if (STRASSEN && STRASSEN.length) {
+    // erst der Rand (dicker Strich), dann die Fläche darüber: Nahtstellen zwischen Teilen verschwinden
+    c.beginPath();
+    for (const q of STRASSEN) {
+      const [x0, y0] = P({ x: q[0], z: q[1] });
+      if (x0 < -600 || x0 > W + 600 || y0 < -600 || y0 > H + 600) continue;
+      c.moveTo(x0, y0);
+      for (let i = 2; i < 8; i += 2) { const [x, y] = P({ x: q[i], z: q[i + 1] }); c.lineTo(x, y); }
+      c.closePath();
+    }
+    c.lineJoin = "round"; c.strokeStyle = F.rand; c.lineWidth = Math.max(1.5, Math.min(4, (ansicht?.k || 0.05) * 6)); c.stroke();
+    c.fillStyle = F.s; c.fill();
+  }
 }
 // ===================== Meldungen-Ansicht =====================
 const anzeigeDatum = iso => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return r ? `${r[3]}.${r[2]}.${r[1]}` : undefined; };
@@ -1052,7 +1088,12 @@ async function meldungenLaden() {
   try { const d = await holen("/meldungen"); liveUebernehmen(d.meldungen || []); } catch (e) { /* bleibt */ }
 }
 async function strassenLaden() {
-  try { const d = await holen("/strassen"); if (Array.isArray(d.teile)) { STRASSEN = d.teile; if (location.hash === "#karte") zeigeKarte(); } } catch (e) { /* ohne Straßen */ }
+  try {
+    const d = await holen("/strassen");
+    if (Array.isArray(d.teile)) STRASSEN = d.teile;
+    if (d.raster && Array.isArray(d.raster.zeilen) && d.raster.nx > 0) { RASTER = d.raster; rasterBild = null; }
+    if (location.hash === "#karte") zeigeKarte();
+  } catch (e) { /* ohne Karte */ }
 }
 function fahrzeugListe(fz) {
   $("fzliste").innerHTML = fz.length ? fz.map(({ id, e, f }) => {
