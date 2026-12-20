@@ -208,6 +208,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .mapwrap{--land:light-dark(#f3f1ec,#161a21);--gruen:light-dark(#d5e8c8,#1b2c22);--wasser:light-dark(#b9d9f0,#17293a);--haus:light-dark(#e3ddd4,#252a33);
   --platz:light-dark(#ebe8e2,#1d222a);--strasse:light-dark(#ffffff,#343b48);--strasse-rand:light-dark(#d3cec4,#0d1015)}
 .mapwrap.hatkarte{background:var(--land)}
+.mapwrap.vektor{--land:light-dark(#f2f4ec,#13171c)}
 #karte.zieht{cursor:grabbing}
 .mapbtn{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .mapbtn button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:20px}
@@ -886,7 +887,8 @@ function zeigeKarte() {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   strassenZeichnen(W, H, P);
   let g = "";
-  for (const L of Object.values(DB.Linien)) {
+  for (const [lid, L] of Object.entries(DB.Linien)) {
+    if (VKARTE?.linien?.[lid]) continue; // echter Fahrweg kommt aus der Vektorkarte
     const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
     const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
     g += `<polyline points="${pts}" fill="none" stroke="var(--bg)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
@@ -920,6 +922,76 @@ function zeigeKarte() {
   $("mapinfo").textContent = fz.length ? `${fz.length} Fahrzeug${fz.length === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
   fahrzeugListe(fz);
 }
+// ===================== Vektorkarte (karte.json aus der N-Bus-Fahrerkarte, in Spielkoordinaten) =====================
+// Ebenen in Zeichenreihenfolge: [Name, Füllung hell, Füllung dunkel, Linie hell, Linie dunkel, Linienbreite in Studs]
+const EBENEN = [
+  ["acre1", "#f3e9c9", "#1d1c16"], ["acre2", "#eaddc6", "#1d1a16"], ["acre3", "#dfebcf", "#18201a"], ["acre4", "#e9edcf", "#1b1e17"],
+  ["zone", "#e8e8e2", "#191c21"], ["green", "#e2ecd6", "#172119"], ["park", "#cee6c9", "#16261b"], ["plaza", "#e8e4da", "#1d1f24"],
+  ["water", "#b7deed", "#14303d"], ["river", null, null, "#b2ddec", "#1a3a4a", 17], ["walk", "#e4e2db", "#1e2228"], ["trees", "#b5d4ac", "#1c3022"],
+  ["street", "#ffffff", "#353c48"], ["isles", "#e1e6de", "#1a1f24"], ["axis", null, null, "#bbc1b7", "#0f1216", 30], ["axis", null, null, "#ffffff", "#353c48", 25],
+  ["terminal", "#fcfbf8", "#2a2f37"], ["platform", "#cbccc4", "#3a404a", "#aeb0ac", "#4a515c", 1.2], ["building", "#cfcdc5", "#262b33", "#bcbab2", "#2f353e", 1.4],
+  ["civic", "#bbb9b1", "#2c323b", "#b1aba6", "#363d47", 1.4], ["rail", null, null, "#9fa39e", "#4b515a", 10], ["rail", null, null, "#ffffff", "#13171c", 5],
+];
+let VKARTE = null, vPfade = null;
+function vektorPfade() {
+  const pfade = {};
+  const poly = (p, a, zu) => { p.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1]); if (zu) p.closePath(); };
+  for (const [name] of EBENEN) {
+    if (pfade[name]) continue;
+    const p = new Path2D(), d = VKARTE.ebenen[name] || [];
+    if (name === "trees") for (let i = 0; i < d.length; i += 3) { p.moveTo(d[i] + d[i + 2], d[i + 1]); p.arc(d[i], d[i + 1], d[i + 2], 0, Math.PI * 2); }
+    else for (const a of d) poly(p, a, !["river", "axis", "rail"].includes(name));
+    pfade[name] = p;
+  }
+  pfade.linien = {};
+  for (const [l, segs] of Object.entries(VKARTE.linien || {})) { const p = new Path2D(); segs.forEach(a => poly(p, a, false)); pfade.linien[l] = p; }
+  if (VKARTE.direkt?.length) { pfade.direkt = new Path2D(); poly(pfade.direkt, VKARTE.direkt, false); }
+  return pfade;
+}
+const dunkel = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+function vektorZeichnen(c, W, H, dpr) {
+  if (!VKARTE) return false;
+  if (!vPfade) vPfade = vektorPfade();
+  const { cx, cz, k } = ansicht, nacht = dunkel();
+  c.save();
+  c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cx * k), dpr * (H / 2 - cz * k));
+  c.lineJoin = "round"; c.lineCap = "round";
+  for (const [name, fh, fd, lh, ld, b] of EBENEN) {
+    const p = vPfade[name]; if (!p) continue;
+    const f = nacht ? fd : fh, l = nacht ? ld : lh;
+    if (f) { c.fillStyle = f; c.fill(p); }
+    if (l) { c.strokeStyle = l; c.lineWidth = Math.max(b, 0.6 / k); c.stroke(p); }
+  }
+  // Linienverläufe der Fahrerkarte (echter Fahrweg statt Luftlinie)
+  for (const [l, p] of Object.entries(vPfade.linien)) {
+    const L = DB.Linien[l]; if (!L) continue;
+    c.strokeStyle = nacht ? "#0b0d10" : "#ffffff"; c.lineWidth = 9 / k; c.stroke(p);
+    c.strokeStyle = L.LineColor; c.lineWidth = 5 / k; c.stroke(p);
+  }
+  if (vPfade.direkt && DB.Linien["349"]) { c.setLineDash([10 / k, 8 / k]); c.strokeStyle = DB.Linien["349"].LineColor; c.lineWidth = 4 / k; c.stroke(vPfade.direkt); c.setLineDash([]); }
+  c.restore();
+  // Straßennamen ab mittlerem Zoom
+  if (k > 0.35 && VKARTE.strassen) {
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.font = "12px Inter, sans-serif"; c.fillStyle = nacht ? "#7d8796" : "#6d726e"; c.strokeStyle = nacht ? "#13171c" : "#ffffff"; c.lineWidth = 3; c.textAlign = "center";
+    for (const [name, a] of VKARTE.strassen) {
+      const m = Math.floor(a.length / 4) * 2, x = W / 2 + (a[m] - cx) * k, y = H / 2 + (a[m + 1] - cz) * k;
+      if (x < 0 || y < 0 || x > W || y > H) continue;
+      const ang = a.length > m + 3 ? Math.atan2(a[m + 3] - a[m + 1], a[m + 2] - a[m]) : 0;
+      c.save(); c.translate(x, y); c.rotate(Math.abs(ang) > Math.PI / 2 ? ang + Math.PI : ang); c.strokeText(name, 0, -4); c.fillText(name, 0, -4); c.restore();
+    }
+    c.restore();
+  }
+  return true;
+}
+async function vektorLaden() {
+  try {
+    const r = await fetch("karte.json", { cache: "no-cache" }); if (!r.ok) return;
+    VKARTE = await r.json(); vPfade = null;
+    if (location.hash === "#karte") zeigeKarte();
+  } catch (e) { /* ohne Vektorkarte: Raster aus dem Spiel */ }
+}
+
 // Karte aus dem Spiel (einmal laden): Raster von oben (Wiese, Wasser, Gebäude, Plätze) + genaue Straßenflächen
 let STRASSEN = null, RASTER = null, rasterBild = null, rasterFarben = "";
 // CSS-Farben (light-dark) für das Canvas in echte Farbwerte auflösen
@@ -947,6 +1019,9 @@ function strassenZeichnen(W, H, P) {
   const cv = $("strassen"), dpr = devicePixelRatio || 1;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const vektor = !!VKARTE && !!ansicht;
+  cv.parentElement.classList.toggle("vektor", vektor);
+  if (vektor) { cv.parentElement.classList.add("hatkarte"); vektorZeichnen(c, W, H, dpr); return; }
   const hat = (RASTER && RASTER.zeilen) || (STRASSEN && STRASSEN.length);
   cv.parentElement.classList.toggle("hatkarte", !!hat);
   if (!hat) return;
@@ -1214,6 +1289,7 @@ $("zeit").value = hm(jetzt());
 steigeFuellen();
 route();
 zeigeErgebnis();
+vektorLaden();
 if (quelleOk) {
   fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden();
   setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
