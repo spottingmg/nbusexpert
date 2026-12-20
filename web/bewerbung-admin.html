@@ -6,10 +6,14 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>Bewerbungen – N-Bus Admin</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" 
+href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07090d);--ink:light-dark(#0b0e14,#eef1f6);--mut:light-dark(#5b6472,#8c96a6);--line:light-dark(#e4e7ec,#1b2029);--panel:light-dark(#f5f6f8,#0e1218);--acc:#ff1950;--acc2:light-dark(#0057ff,#5b9bff);--gruen:light-dark(#0a8a3a,#3ddc84);--rot:light-dark(#d90f2a,#ff4d61);--gelb:light-dark(#9a6700,#f5c542)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d22
+2a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3ddc84);--rot:light-dark(#cf1030,#ff5a6b);--gelb:light-dark(#9a6700,#f5c542);--ease:cubic-bezier(.22,1,.36,1)}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+button,.btn{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),opacity .15s var(--ease)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -18,87 +22,107 @@ button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 a{color:var(--acc2)}
 header{display:flex;align-items:center;gap:16px;padding:12px max(3vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);z-index:5}
-.mark{display:flex;align-items:center;gap:10px;font-family:Sora,sans-serif;font-weight:600;font-size:17px;white-space:nowrap}
-.mark i{width:26px;height:26px;border-radius:7px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
+.mark{display:flex;align-items:center;gap:12px;font-family:Sora,sans-serif;font-weight:600;font-size:17px;white-space:nowrap}
+.mark 
+i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
 .who{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--mut);font-size:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:11px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;text-decoration:none}
-.btn:hover:not(:disabled){filter:brightness(1.15)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 
+16px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer;text-decoration:none}
+.btn:hover:not(:disabled){opacity:.88}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .btn.gruen{background:var(--gruen);color:#fff}.btn.rot{background:var(--rot);color:#fff}
 .btn.discord{background:#5865f2;color:#fff}
-.btn.mini{min-height:34px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn.mini{min-height:36px;padding:0 12px;font-size:13px;border-radius:8px}
 .wrap{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);height:calc(100vh - 63px)}
-.side{border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
-.filters{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.side{border-right:1px solid 
+var(--line);display:flex;flex-direction:column;overflow:hidden}
+.filters{padding:16px;border-bottom:1px solid var(--line);display:grid;gap:10px}
 .tabs{display:flex;gap:4px;flex-wrap:wrap}
-.tabs button{border:1px solid var(--line);background:none;border-radius:99px;padding:6px 12px;cursor:pointer;font-size:13px;color:var(--mut)}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 12px;min-height:32px;cursor:pointer;font-size:13px;color:var(--mut)}
+.tabs 
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tabs b{font-weight:600;margin-left:4px}
 input.search{height:42px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 12px;width:100%}
 .rows{overflow:auto;flex:1}
-.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
-.r:hover{background:var(--panel)}.r[aria-current=true]{background:var(--panel);box-shadow:inset 3px 0 0 var(--acc)}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 
+12px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.r:hover{background:var(--panel)}.r[aria-current=true]{background:var(--panel2);box-shadow:inset 2px 0 0 var(--ink)}
 .r .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r .m{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r .f{display:flex;gap:4px;justify-content:flex-end;align-items:center}
 .pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
-.p-submitted{background:color-mix(in srgb,var(--acc2) 18%,transparent);color:var(--acc2)}
+.p-submitted{background:color-mix(in srgb,var(--acc2) 
+18%,transparent);color:var(--acc2)}
 .p-in_progress{background:var(--panel);color:var(--mut);border:1px solid var(--line)}
 .p-verify,.p-ready{background:var(--panel);color:var(--mut)}
 .p-accepted{background:color-mix(in srgb,var(--gruen) 18%,transparent);color:var(--gruen)}
-.p-rejected{background:color-mix(in srgb,var(--rot) 15%,transparent);color:var(--rot)}
+.p-rejected{background:color-mix(in srgb,var(--rot) 
+15%,transparent);color:var(--rot)}
 .fr{background:var(--rot);color:#fff}.fy{background:var(--gelb);color:#000}
 .main{overflow:auto;padding:clamp(16px,3vw,32px)}
 .empty{color:var(--mut);padding:40px 0;text-align:center}
-.card{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .kv{background:var(--panel);border-radius:12px;padding:10px 12px}
 .kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-weight:600}
-.flag{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.flag{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid 
+var(--line)}
 .flag:first-of-type{border-top:0}
 .flag i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px}
 .flag.rot i{background:var(--rot)}.flag.gelb i{background:var(--gelb)}
-h2.sec{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--acc);margin:26px 0 12px}
-.q{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+h2.sec{font-size:17px;color:var(--ink);margin:32px 0 12px}
+.q{border:1px solid 
+var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.q .qt{display:flex;gap:8px;align-items:flex-start}.q .qt .ico{margin-top:2px}.q .qt .ico.ja{color:var(--gruen)}.q .qt .ico.nein{color:var(--rot)}
 .q .qt{font-weight:600;margin-bottom:10px}
-.q .tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--gelb);color:#000;margin-left:6px;vertical-align:2px}
+.q .tag{font-size:11px;font-weight:600;padding:2px 
+7px;border-radius:6px;background:var(--gelb);color:#000;margin-left:6px;vertical-align:2px}
 .opt{display:flex;gap:8px;padding:4px 0;font-size:14px;color:var(--mut)}
 .opt.richtig{color:var(--gruen);font-weight:600}.opt.falsch{color:var(--rot);font-weight:600;text-decoration:line-through}
-.ans{white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;margin:0 0 10px;font-size:15px;word-break:break-word}
-.ans.leer{color:var(--mut);font-style:italic}
+.ans{white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;mar
+gin:0 0 10px;font-size:15px;word-break:break-word}
+.ans.leer{color:var(--mut)}
 .stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
 .stats .w{color:var(--rot);font-weight:600}.stats .y{color:var(--gelb);font-weight:600}
 .rate{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:var(--mut)}
-.rate button{width:36px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:600}
+.rate 
+button{width:36px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:600}
 .rate button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-textarea{width:100%;min-height:80px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px;resize:vertical}
+textarea{width:100%;min-height:80px;border:1px solid 
+var(--line);background:var(--panel);border-radius:10px;padding:10px;resize:vertical}
 .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .log{font-size:13px;color:var(--mut)}.log div{padding:4px 0;border-top:1px solid var(--line)}
 .login{max-width:520px;margin:12vh auto;padding:0 16px;text-align:center}
-.login h1{font-size:34px;margin-bottom:10px}
+.login 
+h1{font-size:34px;margin-bottom:10px}
 .err{border:1px solid color-mix(in srgb,var(--rot) 50%,transparent);background:color-mix(in srgb,var(--rot) 9%,transparent);border-radius:12px;padding:12px 14px;margin:16px 0;text-align:left}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 
+16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
 .toast.on{opacity:1}
 .back{display:none}
 .hint{font-size:13px;color:var(--mut)}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);height:auto}.side{border-right:0;max-height:none}.wrap.detail .side{display:none}.wrap:not(.detail) .main{display:none}.back{display:inline-flex;margin-bottom:12px}}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);height:auto}.side{border-right:0;max-height:none}.wrap.detail .side{display:none}.wrap:not(.detail) 
+.main{display:none}.back{display:inline-flex;margin-bottom:12px}}
 </style>
 </head>
 <body>
 <header><div class="mark"><i>N</i>Bewerbungen</div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div></header>
 <div id="root"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" 
+id="toast"></div>
 <script>
 "use strict";
 // ======================= EINSTELLUNGEN =======================
 const API = "https://nbus-bewerbung.spottingmg.workers.dev";
 // =============================================================
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = s => String(s ?? 
+"").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TKEY = "nbus_admin_token";
 const STATUS = { verify: "Roblox offen", ready: "Bereit", in_progress: "Schreibt gerade", submitted: "Zu prüfen", accepted: "Angenommen", rejected: "Abgelehnt" };
-const CAT = { person: "Zur Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" };
+const CAT = { person: "Zur Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" 
+};
 const datum = t => t ? new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–";
 const tage = t => t ? Math.floor((Date.now() - t) / 864e5) + " Tage" : "–";
 const min = ms => Math.round((ms || 0) / 60000) + " Min.";
@@ -106,25 +130,30 @@ let tok = null, rows = [], filter = "submitted", sel = null, suche = "";
 
 function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2600); }
 async function api(path, body) {
-  const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: body ? 
+JSON.stringify(body) : undefined });
   let j = {}; try { j = await r.json(); } catch {}
   if (r.status === 401) { logout(false); throw new Error("Bitte neu anmelden."); }
   if (!r.ok) throw new Error(j.error || "Fehler " + r.status);
   return j;
 }
-function logout(server = true) { if (server && tok) api("/api/admin/logout", {}).catch(() => {}); tok = null; try { localStorage.removeItem(TKEY); } catch {} $("who").hidden = true; login(); }
+function logout(server = true) { if (server && tok) api("/api/admin/logout", {}).catch(() => {}); tok = null; 
+try { localStorage.removeItem(TKEY); } catch {} $("who").hidden = true; login(); }
 $("out").onclick = () => logout();
 
 function login(fehler) {
   const m = { keinadmin: "Dein Discord-Account hat keine Admin-Berechtigung für die Bewerbungen.", login: "Die Anmeldung hat nicht geklappt.", abgebrochen: "Anmeldung abgebrochen." }[fehler];
-  $("root").innerHTML = `<div class="login"><h1>Bewerbungen auswerten</h1><p class="hint">Nur für das N-Bus-Team. Anmeldung mit Discord.</p>${m ? `<div class="err">${esc(m)}</div>` : ""}<a class="btn discord" href="${API}/auth/discord?mode=admin">Mit Discord anmelden</a></div>`;
+  $("root").innerHTML = 
+`<div class="login"><h1>Bewerbungen auswerten</h1><p class="hint">Nur für das N-Bus-Team. Anmeldung mit Discord.</p>${m ? `<div class="err">${esc(m)}</div>` : ""}<a class="btn discord" href="${API}/auth/discord?mode=admin">Mit Discord anmelden</a></div>`;
 }
 
 function layout() {
-  $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="filters">
+  $("root").innerHTML = `<div class="wrap" 
+id="wrap"><aside class="side"><div class="filters">
       <div class="tabs" id="tabs"></div><input class="search" id="such" placeholder="Name suchen …" value="${esc(suche)}"></div>
       <div class="rows" id="rows"></div></aside><section class="main" id="main"></section></div>`;
-  $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
+  $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); 
+};
   start();
 }
 let SETUP = null, ANN = null;
@@ -132,155 +161,196 @@ function ankuendigung() {
   const a = ANN; if (!a) return "";
   const namen = a.neu.map(n => esc(n.discord) + (n.roblox ? ` (${esc(n.roblox)})` : "")).join(", ");
   return `<div class="card" style="max-width:640px;margin:0 auto 16px">
-    <h3 style="font-size:16px;margin-bottom:6px">Ankündigung im Kanal</h3>
+    <h3 
+style="font-size:16px;margin-bottom:6px">Ankündigung im Kanal</h3>
     ${a.ready ? `<p class="hint" style="margin-top:0">Der Bot postet deinen Text im Kanal aus <code>NOTIFY_CHANNEL_ID</code>.</p>
-    <textarea id="annText" maxlength="1500">🚌 Neue Fahrer bei N-Bus! Herzlich willkommen im Team:</textarea>
-    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="annNeu" ${a.neu.length ? "checked" : "disabled"}> Neu angenommene erwähnen (${a.neu.length})${a.neu.length ? ": " + namen : " – gerade niemand offen"}</label>
-    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="annAll"> @everyone erwähnen (alle auf dem Server bekommen eine Benachrichtigung)</label>
+    <textarea id="annText" maxlength="1500">Neue Fahrer bei N-Bus. Herzlich willkommen im Team:</textarea>
+    <label class="hint" 
+style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="annNeu" ${a.neu.length ? "checked" : "disabled"}> Neu angenommene erwähnen (${a.neu.length})${a.neu.length ? ": " + namen : " – gerade niemand offen"}</label>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="annAll"> @everyone erwähnen (alle 
+auf dem Server bekommen eine Benachrichtigung)</label>
     <div class="act"><button class="btn mini" id="annSend">Im Kanal senden</button></div>`
     : `<p class="hint" style="margin:0">Noch nicht eingerichtet: Im Worker fehlt <code>NOTIFY_CHANNEL_ID</code> oder <code>DISCORD_BOT_TOKEN</code>.</p>`}</div>`;
 }
-async function meNeu() { try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; } catch {} }
+async function meNeu() { try 
+{ const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; } catch {} }
 function start() {
   const s = SETUP;
   $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + ankuendigung() + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
-    <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
+    <h3 
+style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
     <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
-    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
-    <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
+    <div class="flag ${s.bot ? "" 
+: "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
+    <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: 
+<code>${esc(s.interactionsUrl)}</code></p>
     <div class="act"><button class="btn sec mini" id="cmdSetup" ${s.bot ? "" : "disabled"}>Befehl /verknuepfen auf dem Server einrichten</button></div></div>` : "");
   if ($("annSend")) $("annSend").onclick = async () => {
     const all = $("annAll").checked, neu = $("annNeu").checked;
-    if (!confirm(`Ankündigung jetzt im Kanal senden?${all ? "\n\nAchtung: @everyone benachrichtigt alle auf dem Server." : ""}`)) return;
+    if (!confirm(`Ankündigung 
+jetzt im Kanal senden?${all ? "\n\nAchtung: @everyone benachrichtigt alle auf dem Server." : ""}`)) return;
     $("annSend").disabled = true;
-    try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` · ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); }
+    try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` · ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); 
+}
     catch (e) { toast(e.message); $("annSend").disabled = false; }
   };
   if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
 }
-async function laden() {
+async function laden() 
+{
   try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { toast(e.message); }
 }
 function liste() {
   const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? ["verify", "ready", "in_progress"].includes(r.status) : r.status === k)).length;
-  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["laufend", "Laufend"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
+  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["laufend", "Laufend"], ["accepted", "Angenommen"], 
+["rejected", "Abgelehnt"], ["alle", "Alle"]]
     .map(([k, l]) => `<button data-k="${k}" aria-pressed="${filter === k}">${l}<b>${n(k)}</b></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.k; liste(); });
-  const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? ["verify", "ready", "in_progress"].includes(r.status) : r.status === filter))
+  const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? ["verify", "ready", 
+"in_progress"].includes(r.status) : r.status === filter))
     && (!suche || (r.discord || "").toLowerCase().includes(suche) || (r.roblox || "").toLowerCase().includes(suche)));
   $("rows").innerHTML = vis.length ? vis.map(r => `<div class="r" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">
-      <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
+      <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span 
+class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
       <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " · Wissen " + esc(r.mc) : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
-      <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">Keine Bewerbungen.</p>`;
+      <span 
+class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">Keine Bewerbungen.</p>`;
   $("rows").querySelectorAll(".r").forEach(el => { const o = () => detail(el.dataset.id); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
 }
 
 async function detail(id) {
-  sel = id; liste(); $("wrap").classList.add("detail");
+  sel = id; liste(); 
+$("wrap").classList.add("detail");
   $("main").innerHTML = `<p class="empty">Lädt …</p>`;
   let d; try { d = await api("/api/admin/app?id=" + encodeURIComponent(id)); } catch (e) { $("main").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   const a = d.app, Q = d.questions;
-  const mcQ = Q.filter(q => q.type === "mc"), tQ = Q.filter(q => q.type === "text");
+  const mcQ = Q.filter(q => q.type === "mc"), tQ = Q.filter(q => q.type === 
+"text");
   const rated = tQ.filter(q => q.rating != null), pts = rated.reduce((s, q) => s + q.rating, 0);
   const kann = ["submitted", "accepted", "rejected"].includes(a.status);
   const qHtml = q => {
-    if (q.type === "mc") return `<div class="q"><div class="qt">${q.ok ? "✅" : "❌"} ${esc(q.q)}${q.trick ? '<span class="tag">Fangfrage</span>' : ""}</div>
+    if (q.type === "mc") return `<div class="q"><div class="qt">${q.ok ? '<svg class="ico ja" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg class="ico nein" 
+viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'}<span>${esc(q.q)}${q.trick ? '<span class="tag">Fangfrage</span>' : ""}</span></div>
       ${q.options.map((o, i) => `<div class="opt ${i === q.correct ? "richtig" : i === q.chosen ? "falsch" : ""}">${i === q.chosen ? "●" : "○"} ${esc(o)}${i === q.correct ? " (richtig)" : ""}</div>`).join("")}
-      ${q.chosen == null ? '<div class="hint">Nicht beantwortet</div>' : ""}</div>`;
+      ${q.chosen == null ? '<div 
+class="hint">Nicht beantwortet</div>' : ""}</div>`;
     const s = q.stats || {}, srv = q.srv || {}, len = q.text.length, ai = q.ai || {};
     const wenig = len >= 40 && (s.ev || 0) * 15 < len;
     return `<div class="q"><div class="qt">${esc(q.q)}</div>
       <p class="ans ${q.text ? "" : "leer"}">${q.text ? esc(q.text) : "Keine Antwort"}</p>
       <div class="stats">
-        <span class="${len < q.min ? "y" : ""}">${len} Zeichen (min. ${q.min})</span>
+        <span class="${len < q.min ? "y" : ""}">${len} 
+Zeichen (min. ${q.min})</span>
         <span class="${wenig ? "w" : ""}">${s.ev || 0} Eingaben</span>
         <span>${s.keys || 0} Tasten</span><span>${s.del || 0} gelöscht</span>
         <span>${min(s.activeMs)} im Feld</span>
         <span class="${srv.maxCps > 14 ? "w" : ""}">max. ${srv.maxCps || 0} Zeichen/s</span>
-        ${srv.jumps ? `<span class="w">${srv.jumps}× Textsprung</span>` : ""}
+        ${srv.jumps ? `<span class="w">${srv.jumps}× 
+Textsprung</span>` : ""}
         ${s.paste ? `<span class="y">${s.paste}× Einfügen versucht</span>` : ""}
         ${s.maxIns > 8 ? `<span class="y">größter Einzelsprung ${s.maxIns} Zeichen</span>` : ""}
-        ${ai.sapling != null ? `<span class="${ai.sapling >= 80 ? "w" : ai.sapling >= 50 ? "y" : ""}">KI-Prüfung: ${ai.sapling} %</span>` : ai.saplingError ? `<span>KI-Prüfung: Fehler (${esc(ai.saplingError)})</span>` : ai.saplingNote ? `<span>KI-Prüfung: ${esc(ai.saplingNote)}</span>` : ""}
+        ${ai.sapling != null ? `<span class="${ai.sapling >= 80 ? "w" : ai.sapling >= 50 ? "y" : ""}">KI-Prüfung: ${ai.sapling} %</span>` : ai.saplingError ? `<span>KI-Prüfung: Fehler (${esc(ai.saplingError)})</span>` : ai.saplingNote ? 
+`<span>KI-Prüfung: ${esc(ai.saplingNote)}</span>` : ""}
         ${(ai.hints || []).length ? `<span class="y">KI-Merkmale: ${ai.hints.map(esc).join(", ")}</span>` : ""}
         ${(q.similar || []).map(x => `<span class="${x.score >= 60 ? "w" : "y"}">ähnlich wie ${esc(x.name)} (${x.score} %)</span>`).join("")}
       </div>
-      <div class="rate">Bewertung: ${[0, 1, 2, 3].map(p => `<button data-q="${q.id}" data-p="${p}" aria-pressed="${q.rating === p}">${p}</button>`).join("")}<span class="hint">0 = schlecht · 3 = sehr gut</span></div></div>`;
+      <div class="rate">Bewertung: 
+${[0, 1, 2, 3].map(p => `<button data-q="${q.id}" data-p="${p}" aria-pressed="${q.rating === p}">${p}</button>`).join("")}<span class="hint">0 = schlecht · 3 = sehr gut</span></div></div>`;
   };
   const gruppe = cat => { const qs = Q.filter(q => q.cat === cat); return qs.length ? `<h2 class="sec">${CAT[cat]}</h2>${qs.map(qHtml).join("")}` : ""; };
 
-  $("main").innerHTML = `<button class="btn sec mini back" id="zur">← Liste</button>
+  $("main").innerHTML = `<button class="btn sec mini back" id="zur">Zur Liste</button>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><h1 style="font-size:26px">${esc(a.discord)}</h1><span class="pill p-${esc(a.status)}">${esc(STATUS[a.status] || a.status)}</span></div>
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" 
+style="margin-bottom:16px">
       <div class="kv"><span>Discord-ID</span><b>${esc(a.discordId)}</b></div>
       <div class="kv"><span>Discord-Account alt</span><b>${tage(a.discordCreated)}</b></div>
       <div class="kv"><span>Auf dem Server seit</span><b>${tage(a.discordJoined)}</b></div>
-      <div class="kv"><span>Roblox</span><b>${a.robloxId ? `<a href="https://www.roblox.com/users/${encodeURIComponent(a.robloxId)}/profile" target="_blank" rel="noopener">${esc(a.roblox)}</a>` : "–"}</b></div>
+      <div 
+class="kv"><span>Roblox</span><b>${a.robloxId ? `<a href="https://www.roblox.com/users/${encodeURIComponent(a.robloxId)}/profile" target="_blank" rel="noopener">${esc(a.roblox)}</a>` : "–"}</b></div>
       <div class="kv"><span>Roblox-Account alt</span><b>${tage(a.robloxCreated)}</b></div>
-      <div class="kv"><span>Wissensfragen</span><b>${a.mc ? `${a.mc.score} / ${a.mc.max} richtig` : "–"}</b></div>
+      <div 
+class="kv"><span>Wissensfragen</span><b>${a.mc ? `${a.mc.score} / ${a.mc.max} richtig` : "–"}</b></div>
       <div class="kv"><span>Freitext bewertet</span><b>${rated.length ? `${pts} / ${rated.length * 3} Punkte` : "noch nicht"} (${rated.length}/${tQ.length})</b></div>
-      <div class="kv"><span>Benötigte Zeit</span><b>${min(a.usedMs)} von ${min(a.limitMs)}${a.timedOut ? " (abgelaufen)" : ""}</b></div>
+      <div class="kv"><span>Benötigte Zeit</span><b>${min(a.usedMs)} von 
+${min(a.limitMs)}${a.timedOut ? " (abgelaufen)" : ""}</b></div>
       <div class="kv"><span>Unterbrechungen</span><b>${a.pauses}× Seite geschlossen</b></div>
       <div class="kv"><span>Tab/Fenster verlassen</span><b>${a.focusLost}× · ${min(a.hiddenMs)}</b></div>
-      <div class="kv"><span>Gestartet</span><b>${datum(a.started)}</b></div>
+      <div 
+class="kv"><span>Gestartet</span><b>${datum(a.started)}</b></div>
       <div class="kv"><span>Abgegeben</span><b>${datum(a.submitted)}</b></div>
     </div>
     <div class="card"><h3 style="font-size:16px;margin-bottom:8px">Hinweise</h3>
-      ${d.flags.length ? d.flags.map(f => `<div class="flag ${f.lvl}"><i></i><span>${esc(f.text)}</span></div>`).join("") : '<p class="hint" style="margin:0">Keine Auffälligkeiten.</p>'}
-      <p class="hint" style="margin:10px 0 0">Hinweise sind keine Beweise. KI-Prüfungen irren sich oft, gerade bei kurzen Texten und jüngeren Schreibern. Im Zweifel im Discord nachfragen.${d.saplingActive ? "" : " (Sapling-KI-Prüfung ist nicht eingerichtet – es laufen nur die eigenen Merkmale.)"}</p></div>
+      ${d.flags.length ? d.flags.map(f => `<div class="flag 
+${f.lvl}"><i></i><span>${esc(f.text)}</span></div>`).join("") : '<p class="hint" style="margin:0">Keine Auffälligkeiten.</p>'}
+      <p class="hint" style="margin:10px 0 0">Hinweise sind keine Beweise. KI-Prüfungen irren sich oft, gerade bei kurzen Texten und jüngeren Schreibern. Im Zweifel im Discord nachfragen.${d.saplingActive ? "" : " (Sapling-KI-Prüfung 
+ist nicht eingerichtet – es laufen nur die eigenen Merkmale.)"}</p></div>
     ${Q.length ? `${gruppe("person")}${gruppe("technik")}${gruppe("betrieb")}${gruppe("verkehr")}` : '<p class="hint">Noch keine Fragen – die Bewerbung wurde nicht gestartet.</p>'}
     <h2 class="sec">Entscheidung</h2>
     <div class="card">
-      <label class="hint" for="note">Interne Notiz (sieht nur das Team)</label><textarea id="note">${esc(a.note)}</textarea>
+      <label class="hint" for="note">Interne Notiz 
+(sieht nur das Team)</label><textarea id="note">${esc(a.note)}</textarea>
       <div class="act"><button class="btn sec mini" id="noteS">Notiz speichern</button></div>
-      <label class="hint" for="reply" style="display:block;margin-top:16px">Nachricht an den Bewerber (optional, sieht er auf der Bewerbungsseite)</label><textarea id="reply">${esc(a.reply)}</textarea>
+      <label class="hint" for="reply" style="display:block;margin-top:16px">Nachricht an den Bewerber (optional, sieht er auf der Bewerbungsseite)</label><textarea 
+id="reply">${esc(a.reply)}</textarea>
       <div class="act">
         <button class="btn gruen" id="ja" ${kann ? "" : "disabled"}>Annehmen</button>
         <button class="btn rot" id="nein" ${kann ? "" : "disabled"}>Ablehnen</button>
       </div>
-      ${a.decidedBy ? `<p class="hint">Zuletzt entschieden von ${esc(a.decidedBy)} am ${datum(a.decidedAt)}</p>` : ""}
+      ${a.decidedBy ? `<p class="hint">Zuletzt entschieden von ${esc(a.decidedBy)} am 
+${datum(a.decidedAt)}</p>` : ""}
       <div class="act" style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
         <button class="btn sec mini" id="reopen" ${["submitted", "in_progress"].includes(a.status) ? "" : "disabled"}>Wieder öffnen / Zeit geben</button>
-        <button class="btn sec mini" id="recheck" ${Q.length ? "" : "disabled"}>KI-Prüfung neu starten</button>
+        <button class="btn sec mini" id="recheck" ${Q.length ? "" : "disabled"}>KI-Prüfung neu 
+starten</button>
         <button class="btn sec mini" id="del">Löschen (darf sich neu bewerben)</button>
       </div>
     </div>
     <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} · ${esc(l.action)} · ${esc(l.actor)}${l.detail ? " · " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
 
-  $("zur").onclick = () => { sel = null; $("wrap").classList.remove("detail"); liste(); start(); };
+  $("zur").onclick = () => { sel 
+= null; $("wrap").classList.remove("detail"); liste(); start(); };
   const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` · Discord-Rolle ${r.role}` : "") + (r.dm ? ` · ${r.dm}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
-  $("main").querySelectorAll(".rate button").forEach(b => b.onclick = async () => {
+  $("main").querySelectorAll(".rate button").forEach(b => b.onclick = async () => 
+{
     const p = +b.dataset.p, on = b.getAttribute("aria-pressed") === "true";
     await act({ action: "rate", qid: b.dataset.q, points: on ? null : p });
     b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(!on && x === b)));
   });
-  $("noteS").onclick = () => act({ action: "note", note: $("note").value }, "Notiz gespeichert");
+  $("noteS").onclick = () => act({ action: "note", note: $("note").value }, "Notiz 
+gespeichert");
   const entscheiden = async d2 => {
     const wort = d2 === "accepted" ? "annehmen" : "ablehnen";
     if (!confirm(`Bewerbung von ${a.discord} wirklich ${wort}?`)) return;
     await act({ action: "note", note: $("note").value });
-    await act({ action: "decide", decision: d2, reply: $("reply").value }, d2 === "accepted" ? "Angenommen" : "Abgelehnt");
+    await act({ action: "decide", decision: d2, reply: $("reply").value }, d2 === "accepted" ? "Angenommen" : 
+"Abgelehnt");
     await laden(); await meNeu(); detail(id);
   };
   $("ja").onclick = () => entscheiden("accepted");
   $("nein").onclick = () => entscheiden("rejected");
   $("reopen").onclick = async () => {
     const m = prompt("Wie viele Minuten soll der Bewerber noch bekommen? (5–60)", "15");
-    if (!m) return; await act({ action: "reopen", minutes: +m }, "Wieder geöffnet"); await laden(); detail(id);
+    if (!m) return; await act({ action: "reopen", minutes: 
++m }, "Wieder geöffnet"); await laden(); detail(id);
   };
   $("recheck").onclick = async () => { await act({ action: "recheck" }, "KI-Prüfung fertig"); detail(id); };
   $("del").onclick = async () => {
     const c = prompt(`Bewerbung von ${a.discord} endgültig löschen? Die Person kann sich danach neu bewerben.\n\nZum Bestätigen LÖSCHEN eintippen:`);
-    if (c == null) return;
+    if (c == null) 
+return;
     const unlink = confirm("Auch die Verknüpfung Discord ↔ Roblox dieser Person löschen?\n\nOK = ja (z. B. falscher Roblox-Account)\nAbbrechen = nein, Verknüpfung behalten");
     await act({ action: "reset", confirm: c.trim().toUpperCase(), unlink }, "Gelöscht");
-    sel = null; $("wrap").classList.remove("detail"); $("main").innerHTML = '<p class="empty">Gelöscht.</p>'; laden();
+    sel = null; $("wrap").classList.remove("detail"); $("main").innerHTML = 
+'<p class="empty">Gelöscht.</p>'; laden();
   };
 }
 
 (async function init() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.has("token") || h.has("error")) history.replaceState(null, "", location.pathname);
-  if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, tok); } catch {} }
+  if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, 
+tok); } catch {} }
   else { try { tok = localStorage.getItem(TKEY); } catch {} }
   if (h.get("error") || !tok) return login(h.get("error"));
   try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
