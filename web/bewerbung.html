@@ -111,6 +111,10 @@ const API = "https://nbus-bewerbung.spottingmg.workers.dev";
 const DISCORD_INVITE = "https://discord.gg/jGZebHBjCJ";
 // =============================================================
 
+// Rückkehr von „Mit Roblox anmelden“: sofort an den Worker weiterreichen
+{ const q = new URLSearchParams(location.search);
+  if (q.has("state") && (q.has("code") || q.has("error"))) { document.getElementById("app").innerHTML = '<p class="mut"><span class="spin"></span> Roblox-Anmeldung wird geprüft …</p>'; location.replace(API + "/auth/roblox/callback" + location.search); throw new Error("weiter"); } }
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CAT = { person: "Zu deiner Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" };
