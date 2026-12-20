@@ -53,6 +53,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
     <a href="#meldungen">Meldungen</a>
+    <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
   <div class="clock" id="uhr">--:--</div>
@@ -198,13 +199,14 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 
 <section id="v-karte" hidden>
   <h1 class="title">Livekarte</h1>
-  <p class="sub">Alle Busse, die im Kurs angemeldet sind, mit Position, Geschwindigkeit und Auslastung aus dem Fahrzeug. Aktualisiert alle 10 Sekunden.</p>
+  <p class="sub">Alle Busse, die im Kurs angemeldet sind, mit Position, Geschwindigkeit und Auslastung aus dem Fahrzeug. Oben links eine Linie antippen, um ihren Verlauf einzublenden. Aktualisiert alle 10 Sekunden.</p>
   <div class="live">
     <div class="mapwrap">
       <canvas id="strassen" aria-hidden="true"></canvas>
       <svg id="karte" role="img" aria-label="Livekarte mit Haltestellen und Fahrzeugen"></svg>
       <div class="mapbtn"><button type="button" id="zPlus" aria-label="Hineinzoomen">+</button><button type="button" id="zMinus" aria-label="Herauszoomen">−</button><button type="button" id="zAlle" aria-label="Ganzes Netz">⤢</button></div>
       <div class="mapinfo" id="mapinfo"></div>
+      <div class="lfilter" id="lfilter" role="group" aria-label="Linienverläufe einblenden"></div>
     </div>
     <aside class="fzliste" id="fzliste"></aside>
   </div>
@@ -239,6 +241,56 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 #karte .cl{font:600 13px Sora,sans-serif;fill:var(--mut)}
 </style>
 
+<section id="v-leitstelle" hidden>
+  <h1 class="title">Leitstelle</h1>
+  <p class="sub" id="leitSub">Alle Fahrzeuge mit Kurs, Wagen und Fahrer. Sprechwünsche vom IVU-Knopf „Leitstelle“, Busse die feststecken und hohe Verspätungen erscheinen rechts unter „Meldungen“ (mit Ton).</p>
+  <div class="online" id="leitOnline"></div>
+  <div class="leit">
+    <div id="leitKarteHier"></div>
+    <aside class="leitseite">
+      <div class="leitkopf"><h2>Meldungen</h2><button type="button" class="klein" id="leitTon" aria-pressed="true">Ton an</button></div>
+      <div id="leitAlarme"></div>
+      <h2>Fahrzeuge</h2>
+      <div id="leitFz"></div>
+    </aside>
+  </div>
+</section>
+
+<style>
+.lbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rot);color:#fff;font-size:12px;font-weight:700;margin-left:6px;padding:0 5px;vertical-align:1px}
+.lbadge[hidden],#nav a[hidden]{display:none}
+.leit{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+@media(max-width:1000px){.leit{grid-template-columns:minmax(0,1fr)}}
+.leitseite{display:grid;gap:10px;max-height:min(80vh,760px);overflow:auto;padding-right:2px}
+.leitseite h2{font-size:18px;margin-top:6px}
+.leitkopf{display:flex;align-items:center;justify-content:space-between}
+.klein{height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px}
+.online{display:flex;flex-wrap:wrap;gap:6px;margin:-8px 0 18px}
+.online span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+.online i,.punkt{width:8px;height:8px;border-radius:50%;background:#1f9d55;display:inline-block}
+.punkt.aus{background:var(--line)}
+.al{border:1px solid var(--line);border-left:4px solid var(--mut);border-radius:12px;padding:12px 14px;display:grid;gap:4px;background:var(--bg)}
+.al.sw{border-left-color:var(--acc)}.al.sw.offen{animation:blink 1.2s ease-in-out infinite}
+.al.warn{border-left-color:#d97706}.al.rot{border-left-color:var(--rot)}
+.al .k1{display:flex;gap:8px;align-items:center;font-weight:600;flex-wrap:wrap}
+.al .k2{font-size:13px;color:var(--mut)}
+.al .knopf{display:flex;gap:6px;margin-top:4px}
+.al button{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
+.al button.an{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@keyframes blink{50%{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}}
+@media(prefers-reduced-motion:reduce){.al.sw.offen{animation:none}}
+.lfz{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;cursor:pointer;background:var(--bg)}
+.lfz .n{font-weight:600}.lfz .m{grid-column:2/4;font-size:13px;color:var(--mut)}
+.lfz .v{font-family:Sora,sans-serif;font-weight:600}
+.lfz.alarm{border-color:var(--rot)}
+.lfilter{position:absolute;left:12px;top:12px;right:68px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.lfilter button{pointer-events:auto;height:34px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);cursor:pointer;font:700 13px Inter,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.lfilter button i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.lfilter button[aria-pressed=true]{color:var(--lt);background:var(--lc);border-color:var(--lc)}
+.lfilter button[aria-pressed=true] i{background:var(--lt)!important}
+.lfilter .tipp{pointer-events:none;align-self:center;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;border-radius:7px}
+</style>
+
 <section id="v-meldungen" hidden>
   <h1 class="title">Meldungen</h1>
   <p class="sub" id="mSub">Aktuelle Störungen, Baustellen und Steigänderungen im Netz.</p>
@@ -268,7 +320,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   </div>
   <div class="nutzer" id="nutzerBox" hidden>
     <h2>Nutzernamen</h2>
-    <p class="hint">Nur diese Namen können sich anmelden, alle mit dem ADMIN-Passwort. „Admin“ darf zusätzlich diese Liste ändern.</p>
+    <p class="hint">Nur diese Namen können sich anmelden, alle mit dem ADMIN-Passwort, und sind automatisch Leitstellendisponenten. „Admin“ darf zusätzlich diese Liste ändern. Grüner Punkt = gerade online.</p>
     <div class="chips" id="nutzerListe"></div>
     <div class="zeitzeile"><input id="nutzerNeu" placeholder="neuer Nutzername, z. B. Disponent" style="height:44px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 14px;font-size:16px"><button type="button" class="jetzt" id="nutzerAdd" style="height:44px">Hinzufügen</button></div>
     <p class="hint" id="nutzerStatus"></p>
@@ -911,18 +963,24 @@ function zeigeKarte() {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   strassenZeichnen(W, H, P);
   let g = "";
+  linienFilter();
+  const leit = location.hash === "#leitstelle" && !!admin;
   for (const [lid, L] of Object.entries(DB.Linien)) {
+    if (!linienAn.has(lid)) continue; // Linienverläufe nur, wenn oben ausgewählt
     if (VKARTE?.linien?.[lid]) continue; // echter Fahrweg kommt aus der Vektorkarte
-    const R0 = Object.values(L.Routes || {})[0]; if (!R0) continue;
-    const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
-    g += `<polyline points="${pts}" fill="none" stroke="var(--bg)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
-    g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const R0 of Object.values(L.Routes || {})) {
+      const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
+      g += `<polyline points="${pts}" fill="none" stroke="var(--bg)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+      g += `<polyline points="${pts}" fill="none" stroke="${esc(L.LineColor)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
   }
+  // Haltestellen: mit Linienauswahl die Halte dieser Linien, sonst nur nah herangezoomt
+  const gewaehlt = linienHalte();
   const belegt = [];
   const frei = (x, y, w) => !belegt.some(r => x < r[0] + r[2] && x + w > r[0] && Math.abs(y - r[1]) < 15);
-  const sortiert = Object.values(ST).sort((a, b) => bedient.has(b.id) - bedient.has(a.id));
+  const sortiert = Object.values(ST).filter(s => gewaehlt ? gewaehlt.has(s.id) || k > 0.3 : k > 0.3).sort((a, b) => (gewaehlt ? gewaehlt.has(b.id) - gewaehlt.has(a.id) : bedient.has(b.id) - bedient.has(a.id)));
   for (const s of sortiert) {
-    const [x, y] = P(s), b = bedient.has(s.id);
+    const [x, y] = P(s), b = gewaehlt ? gewaehlt.has(s.id) : bedient.has(s.id);
     if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
     g += `<circle cx="${x}" cy="${y}" r="${b ? 5 : 3.5}" fill="var(--bg)" stroke="${b ? "var(--ink)" : "var(--mut)"}" stroke-width="2"><title>${esc(s.lang)}</title></circle>`;
     const w = (k > 0.15 ? s.lang : s.kurz).length * 6.6 + 4, txt = k > 0.15 ? s.lang : s.kurz;
@@ -939,7 +997,7 @@ function zeigeKarte() {
     const v = aktuell(f, e), pfeil = richtung[id] != null ? `<path d="M14 0 L4 -6 L4 6 Z" fill="${esc(f.L.LineColor)}" transform="translate(${x},${y}) rotate(${richtung[id].toFixed(0)})"/>` : "";
     g += `<g class="fzk" data-id="${esc(id)}" style="cursor:pointer">${pfeil}<circle cx="${x}" cy="${y}" r="${folgen === id ? 13 : 10}" fill="${esc(f.L.LineColor)}" stroke="var(--bg)" stroke-width="2.5"/>
       <text x="${x}" y="${y + 4}" text-anchor="middle" style="font:700 10px Inter,sans-serif;fill:${esc(f.L.TextColor)}">${esc(f.L.LineText)}</text>
-      <text x="${x + 15}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${v >= 5 ? "rot" : "gruen"}" style="fill:currentColor">+${v}</tspan></text></g>`;
+      <text x="${x + 15}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${v >= 5 ? "rot" : "gruen"}" style="fill:currentColor">+${v}</tspan></text>${leit ? leitSchild(e.Fahrzeug, x, y) : ""}</g>`;
   }
   for (const { n, f } of extraFahrzeuge()) {
     const p = { x: f.Position.x, z: f.Position.z }, [x, y] = P(p), L = DB.Linien[f.Linie];
@@ -950,13 +1008,13 @@ function zeigeKarte() {
     const pfeil = richtung["fz:" + n] != null ? `<path d="M14 0 L4 -6 L4 6 Z" fill="${esc(farbe)}" transform="translate(${x},${y}) rotate(${richtung["fz:" + n].toFixed(0)})"/>` : "";
     g += `<g>${pfeil}<circle cx="${x}" cy="${y}" r="10" fill="${esc(farbe)}" stroke="var(--bg)" stroke-width="2.5" stroke-dasharray="${f.Relativ ? "4 3" : ""}"/>
       <text x="${x}" y="${y + 4}" text-anchor="middle" style="font:700 10px Inter,sans-serif;fill:${esc(tf)}">${esc(String(nr).slice(0, 4))}</text>
-      <text x="${x + 15}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text></g>`;
+      <text x="${x + 15}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text>${leit ? leitSchild(n, x, y) : ""}</g>`;
   }
   svg.innerHTML = g;
   svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
   const anz = fz.length + extraFahrzeuge().length;
   $("mapinfo").textContent = anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
-  fahrzeugListe(fz);
+  if (leit) leitListe(); else fahrzeugListe(fz);
 }
 // ===================== Vektorkarte (karte.json aus der N-Bus-Fahrerkarte, in Spielkoordinaten) =====================
 // Ebenen in Zeichenreihenfolge: [Name, Füllung hell, Füllung dunkel, Linie hell, Linie dunkel, Linienbreite in Studs]
@@ -1000,11 +1058,11 @@ function vektorZeichnen(c, W, H, dpr) {
   }
   // Linienverläufe der Fahrerkarte (echter Fahrweg statt Luftlinie)
   for (const [l, p] of Object.entries(vPfade.linien)) {
-    const L = DB.Linien[l]; if (!L) continue;
+    const L = DB.Linien[l]; if (!L || !linienAn.has(l)) continue;
     c.strokeStyle = nacht ? "#0b0d10" : "#ffffff"; c.lineWidth = 9 / k; c.stroke(p);
     c.strokeStyle = L.LineColor; c.lineWidth = 5 / k; c.stroke(p);
   }
-  if (vPfade.direkt && DB.Linien["349"]) { c.setLineDash([10 / k, 8 / k]); c.strokeStyle = DB.Linien["349"].LineColor; c.lineWidth = 4 / k; c.stroke(vPfade.direkt); c.setLineDash([]); }
+  if (vPfade.direkt && DB.Linien["349"] && linienAn.has("349")) { c.setLineDash([10 / k, 8 / k]); c.strokeStyle = DB.Linien["349"].LineColor; c.lineWidth = 4 / k; c.stroke(vPfade.direkt); c.setLineDash([]); }
   c.restore();
   // Straßennamen ab mittlerem Zoom
   if (k > 0.35 && VKARTE.strassen) {
@@ -1098,6 +1156,8 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = !(an && admin.rolle === "admin");
+  $("navLeit").hidden = !an;
+  if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle") location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
@@ -1111,7 +1171,8 @@ async function nutzerAnfrage(body) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { $("nutzerStatus").textContent = d.fehler || "Fehler " + r.status; return; }
   $("nutzerStatus").textContent = body ? "Gespeichert." : "";
-  $("nutzerListe").innerHTML = (d.nutzer || []).map(n => `<label>${esc(n)}${n.toLowerCase() === "admin" ? "" : ` <button type="button" data-nweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button>`}</label>`).join("");
+  const on = new Set((LD?.online || []).map(o => o.name.toLowerCase()));
+  $("nutzerListe").innerHTML = (d.nutzer || []).map(n => `<label><i class="punkt${on.has(n.toLowerCase()) ? "" : " aus"}" title="${on.has(n.toLowerCase()) ? "online" : "offline"}"></i>${esc(n)}${n.toLowerCase() === "admin" ? "" : ` <button type="button" data-nweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button>`}</label>`).join("");
   $("nutzerListe").querySelectorAll("button[data-nweg]").forEach(b => b.onclick = () => nutzerAnfrage({ loeschen: b.dataset.nweg }));
 }
 function nutzerLaden() { if (quelleOk && admin?.rolle === "admin") nutzerAnfrage().catch(() => {}); }
@@ -1294,6 +1355,181 @@ function fahrzeugListe(fz) {
     };
   });
 }
+// ===================== Linienverläufe auf der Karte (Auswahl oben links) =====================
+let linienAn = new Set();
+try { linienAn = new Set(JSON.parse(localStorage.getItem("nbus-linien") || "[]")); } catch (e) {}
+function linienHalte() {
+  if (!linienAn.size) return null;
+  const h = new Set();
+  for (const l of linienAn) for (const R of Object.values(DB.Linien[l]?.Routes || {})) for (const x of R.Stations || []) h.add(Array.isArray(x) ? x[0] : x.Id);
+  return h;
+}
+let lfilterStand = "";
+function linienFilter() {
+  const ids = Object.keys(DB.Linien).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  const stand = ids.join() + "|" + [...linienAn].join();
+  if (stand === lfilterStand) return;
+  lfilterStand = stand;
+  $("lfilter").innerHTML = ids.map(l => { const L = DB.Linien[l]; return `<button type="button" data-l="${esc(l)}" aria-pressed="${linienAn.has(l)}" style="--lc:${esc(L.LineColor)};--lt:${esc(L.TextColor)}" title="Linienverlauf ${esc(L.LineText)} ein-/ausblenden"><i style="background:${esc(L.LineColor)}"></i>${esc(L.LineText)}</button>`; }).join("")
+    + (linienAn.size ? "" : `<span class="tipp">Linie antippen = Verlauf zeigen</span>`);
+  $("lfilter").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const l = b.dataset.l; linienAn.has(l) ? linienAn.delete(l) : linienAn.add(l);
+    try { localStorage.setItem("nbus-linien", JSON.stringify([...linienAn])); } catch (e) {}
+    zeigeKarte();
+  });
+}
+
+// ===================== Leitstelle (nur angemeldet) =====================
+const STILL_SEK = 180, VSP_ALARM = 10;
+let LD = null, leitTimer = null, alarmeAlt = new Set(), tonAn = true;
+try { tonAn = localStorage.getItem("nbus-ton") !== "0"; } catch (e) {}
+let quittiert = new Set();
+try { quittiert = new Set(JSON.parse(sessionStorage.getItem("nbus-quitt") || "[]")); } catch (e) {}
+const merkQuitt = () => { try { sessionStorage.setItem("nbus-quitt", JSON.stringify([...quittiert])); } catch (e) {} };
+const dauer = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
+const uhrVon = ms => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+function leitFz(name) { return LD?.fahrzeuge?.[String(name)] || null; }
+function leitSchild(name, x, y) {
+  const f = leitFz(name); if (!f) return "";
+  const t = [f.Kurs ? "Kurs " + f.Kurs : "", f.Fahrer || "", f.FahrerNr ? "Nr. " + f.FahrerNr : ""].filter(Boolean).join(" · ");
+  const alarm = leitAlarme().some(a => a.fz === String(name) && a.stufe !== "sw-zu");
+  return `${alarm ? `<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="var(--rot)" stroke-width="2.5" stroke-dasharray="4 3"/>` : ""}<text x="${x + 15}" y="${y + 8}" class="mut" style="font-size:11px">${esc(t)}</text>`;
+}
+function verspaetungVon(name) {
+  const f = leitFz(name), u = f?.Umlauf;
+  const e = u && RT[u] && !RT[u].beendet ? RT[u] : Object.values(RT).find(x => !x.beendet && String(x.Fahrzeug) === String(name));
+  if (!e) return null;
+  const ft = fahrt(u && RT[u] ? u : Object.keys(RT).find(k => RT[k] === e));
+  return ft ? aktuell(ft, e) : null;
+}
+function leitAlarme() {
+  if (!LD) return [];
+  const a = [];
+  for (const w of LD.sprechwuensche || []) {
+    if (w.status === "erledigt") continue;
+    a.push({ key: "sw:" + w.id, art: "sw", stufe: w.status === "offen" ? "sw" : "sw-zu", fz: String(w.Fahrzeug), w });
+  }
+  for (const [n, f] of Object.entries(LD.fahrzeuge || {})) {
+    const imDienst = f.Linie || f.Umlauf;
+    if (imDienst && f.stehtSek >= STILL_SEK) a.push({ key: "steht:" + n, art: "steht", stufe: f.stehtSek >= 600 ? "rot" : "warn", fz: n, f });
+    if (f.alter > 45) a.push({ key: "weg:" + n, art: "weg", stufe: "warn", fz: n, f });
+    const v = verspaetungVon(n);
+    if (v != null && v >= VSP_ALARM) a.push({ key: "vsp:" + n, art: "vsp", stufe: v >= 20 ? "rot" : "warn", fz: n, f, v });
+  }
+  return a;
+}
+let tonCtx = null;
+function piep(muster = [880, 660]) {
+  if (!tonAn) return;
+  try {
+    tonCtx = tonCtx || new AudioContext();
+    muster.forEach((hz, i) => {
+      const o = tonCtx.createOscillator(), g = tonCtx.createGain(), t = tonCtx.currentTime + i * 0.22;
+      o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(tonCtx.destination); o.start(t); o.stop(t + 0.2);
+    });
+  } catch (e) {}
+}
+function benachrichtigen(al) {
+  const neu = al.filter(x => !alarmeAlt.has(x.key) && x.stufe !== "sw-zu" && !quittiert.has(x.key));
+  alarmeAlt = new Set(al.map(x => x.key));
+  if (!neu.length) return;
+  piep(neu.some(x => x.art === "sw") ? [988, 784, 988] : [660, 520]);
+  if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    const x = neu[0];
+    try { new Notification("N-Bus Leitstelle", { body: alarmText(x).titel + " – " + alarmText(x).text, tag: x.key }); } catch (e) {}
+  }
+}
+function alarmText(x) {
+  const f = x.f || leitFz(x.fz) || {}, wer = [x.w?.Fahrer || f.Fahrer, (x.w?.FahrerNr || f.FahrerNr) ? "Nr. " + (x.w?.FahrerNr || f.FahrerNr) : ""].filter(Boolean).join(", ");
+  const linie = x.w?.Linie || f.Linie, kurs = x.w?.Kurs || f.Kurs;
+  const lk = [linie ? "Linie " + linie : "", kurs ? "Kurs " + kurs : ""].filter(Boolean).join(" / ");
+  if (x.art === "sw") return { titel: `Sprechwunsch Wagen ${x.fz}`, text: [lk, wer, x.w.status === "offen" ? `seit ${uhrVon(x.w.zeit)}${x.w.anzahl > 1 ? ` · ${x.w.anzahl}× gedrückt` : ""}` : `angenommen von ${x.w.disponent}`].filter(Boolean).join(" · ") };
+  if (x.art === "steht") return { titel: `Wagen ${x.fz} steht seit ${dauer(f.stehtSek)}`, text: [lk, wer, f.Station != null ? "" : ""].filter(Boolean).join(" · ") || "möglicherweise festgefahren" };
+  if (x.art === "weg") return { titel: `Wagen ${x.fz}: keine Daten seit ${dauer(f.alter)}`, text: [lk, wer].filter(Boolean).join(" · ") };
+  return { titel: `Wagen ${x.fz}: +${x.v} Minuten Verspätung`, text: [lk, wer].filter(Boolean).join(" · ") };
+}
+function zeigeLeitstelle() {
+  if (!LD) { $("leitAlarme").innerHTML = `<div class="empty"><h3>Verbinde …</h3></div>`; return; }
+  const al = leitAlarme().filter(x => x.art === "sw" || !quittiert.has(x.key));
+  const rang = { sw: 0, "sw-zu": 1, rot: 2, warn: 3 };
+  al.sort((a, b) => rang[a.stufe] - rang[b.stufe]);
+  $("leitAlarme").innerHTML = al.length ? al.map(x => {
+    const t = alarmText(x), cls = x.art === "sw" ? "sw" + (x.w.status === "offen" ? " offen" : "") : x.stufe;
+    let knopf = `<button type="button" data-zeig="${esc(x.fz)}">Auf Karte</button>`;
+    if (x.art === "sw" && x.w.status === "offen") knopf = `<button type="button" class="an" data-annehmen="${esc(x.w.id)}">Annehmen</button>` + knopf;
+    else if (x.art === "sw") knopf = `<button type="button" data-beenden="${esc(x.w.id)}">Gespräch beenden</button>` + knopf;
+    else knopf += `<button type="button" data-quitt="${esc(x.key)}">Gesehen</button>`;
+    return `<article class="al ${cls}"><div class="k1">${x.art === "sw" ? "🎙" : x.stufe === "rot" ? "⚠" : "ℹ"} ${esc(t.titel)}</div><div class="k2">${esc(t.text)}</div><div class="knopf">${knopf}</div></article>`;
+  }).join("") : `<div class="empty"><h3>Alles ruhig</h3>Keine Sprechwünsche und keine Auffälligkeiten.</div>`;
+  $("leitAlarme").querySelectorAll("[data-annehmen]").forEach(b => b.onclick = () => sprechwunschAktion("annehmen", b.dataset.annehmen));
+  $("leitAlarme").querySelectorAll("[data-beenden]").forEach(b => b.onclick = () => sprechwunschAktion("beenden", b.dataset.beenden));
+  $("leitAlarme").querySelectorAll("[data-quitt]").forEach(b => b.onclick = () => { quittiert.add(b.dataset.quitt); merkQuitt(); zeigeLeitstelle(); leitBadge(); });
+  $("leitAlarme").querySelectorAll("[data-zeig]").forEach(b => b.onclick = () => zeigFahrzeug(b.dataset.zeig));
+  $("leitOnline").innerHTML = (LD.online || []).map(o => `<span><i></i>${esc(o.name)}${o.name === admin?.name ? " (du)" : ""}</span>`).join("") || "";
+}
+function zeigFahrzeug(name) {
+  const f = leitFz(name) || FZ[name]; if (!f?.Position || !ansicht) return;
+  folgen = null; ansicht.cx = f.Position.x; ansicht.cz = f.Position.z; ansicht.k = Math.max(ansicht.k, 0.5); zeigeKarte();
+}
+function leitListe() {
+  if (!LD) return;
+  const al = leitAlarme(), mitAlarm = new Set(al.filter(x => x.stufe !== "sw-zu" && !quittiert.has(x.key)).map(x => x.fz));
+  const liste = Object.entries(LD.fahrzeuge || {}).sort((a, b) => (a[1].Linie || "~").localeCompare(b[1].Linie || "~", "de", { numeric: true }) || String(a[1].Kurs || "").localeCompare(String(b[1].Kurs || "")));
+  $("leitFz").innerHTML = liste.length ? liste.map(([n, f]) => {
+    const L = DB.Linien[f.Linie], v = verspaetungVon(n), kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null;
+    const nr = f.Linie || frontText(f.ZielLinie) || "–";
+    return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}" data-zeig="${esc(n)}" tabindex="0">
+      ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
+      <span class="n">Wagen ${esc(n)}${f.Kurs ? ` · Kurs ${esc(f.Kurs)}` : ""}</span>
+      <span class="v ${v == null ? "" : v >= 5 ? "rot" : "gruen"}">${v == null ? (f.Relativ ? "rel." : "–") : "+" + v}</span>
+      <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` · Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` · Dienst ${esc(f.Dienst)}` : ""} · ${kmh == null ? "–" : kmh} km/h${f.stehtSek >= 60 ? ` · steht ${dauer(f.stehtSek)}` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
+    </div>`;
+  }).join("") : `<div class="empty"><h3>Keine Fahrzeuge</h3>Sobald ein IVU angemeldet ist, erscheint es hier.</div>`;
+  $("leitFz").querySelectorAll("[data-zeig]").forEach(el => el.onclick = () => zeigFahrzeug(el.dataset.zeig));
+}
+function leitBadge() {
+  const n = leitAlarme().filter(x => (x.art === "sw" && x.w.status === "offen") || (x.art !== "sw" && !quittiert.has(x.key))).length;
+  $("leitBadge").hidden = !n; $("leitBadge").textContent = n;
+  document.title = (n ? `(${n}) ` : "") + "N-Bus Auskunft";
+}
+async function sprechwunschAktion(was, id) {
+  try {
+    const r = await fetch(QUELLE + "/sprechwunsch/" + was, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify({ id }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) alert(d.fehler || "Fehler " + r.status);
+  } catch (e) { alert("Worker nicht erreichbar."); }
+  leitLaden();
+}
+async function leitLaden() {
+  if (!admin || !quelleOk) return;
+  try {
+    const r = await fetch(QUELLE + "/leitstelle", { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" });
+    if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); return; }
+    if (!r.ok) return;
+    LD = await r.json();
+  } catch (e) { return; }
+  const al = leitAlarme();
+  // wieder fahrende Busse: Quittung vergessen, damit der nächste Stillstand wieder meldet
+  for (const k of [...quittiert]) if (!al.some(x => x.key === k)) quittiert.delete(k);
+  merkQuitt();
+  benachrichtigen(al);
+  leitBadge();
+  if (location.hash === "#leitstelle") { zeigeLeitstelle(); zeigeKarte(); }
+  if (location.hash === "#meldungen" && admin?.rolle === "admin") nutzerLaden();
+}
+function leitStarten() {
+  if (leitTimer || !quelleOk) return;
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  leitLaden();
+  // in der Leitstelle alle 5 s, sonst alle 20 s (für Ton, Zähler und Online-Status)
+  let n = 0;
+  leitTimer = setInterval(() => { n++; if (location.hash === "#leitstelle" || n % 4 === 0) leitLaden(); }, 5000);
+}
+function leitStoppen() { clearInterval(leitTimer); leitTimer = null; LD = null; $("leitBadge").hidden = true; document.title = "N-Bus Auskunft"; }
+$("leitTon").onclick = () => { tonAn = !tonAn; $("leitTon").setAttribute("aria-pressed", tonAn); $("leitTon").textContent = tonAn ? "Ton an" : "Ton aus"; try { localStorage.setItem("nbus-ton", tonAn ? "1" : "0"); } catch (e) {} if (tonAn) piep([880]); };
+$("leitTon").setAttribute("aria-pressed", tonAn); $("leitTon").textContent = tonAn ? "Ton an" : "Ton aus";
+
 // Zoomen und Verschieben
 {
   const svg = $("karte"); let zug = null;
@@ -1321,13 +1557,18 @@ function fahrzeugListe(fz) {
   $("zPlus").onclick = () => zoom(1.4); $("zMinus").onclick = () => zoom(1 / 1.4);
   $("zAlle").onclick = () => { folgen = null; ansicht = null; zeigeKarte(); };
 }
-const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden) zeigeKarte(); });
+const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden || !$("v-leitstelle").hidden) zeigeKarte(); });
 roKarte.observe($("karte"));
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "abfahrten", "linien", "karte", "meldungen"];
+const VIEWS = ["suche", "abfahrten", "linien", "karte", "meldungen", "leitstelle"];
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
+  let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
+  if (v === "leitstelle" && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
+  const mw = document.querySelector(".mapwrap");
+  if (v === "leitstelle" && mw.parentElement !== $("leitKarteHier")) { $("leitKarteHier").appendChild(mw); ansicht = null; }
+  if (v !== "leitstelle" && mw.parentElement === $("leitKarteHier")) { document.querySelector(".live").prepend(mw); ansicht = null; }
   for (const n of VIEWS) $("v-" + n).hidden = n !== v;
   document.querySelectorAll("#nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v) || a.removeAttribute("aria-current"));
   document.querySelectorAll("#nav a").forEach(a => { if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); });
@@ -1340,7 +1581,8 @@ function aktualisieren() {
   const v = location.hash.slice(1) || "suche";
   if (v === "abfahrten") zeigeTafel();
   if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
-  if (v === "karte") zeigeKarte();
+  if (v === "karte" || v === "leitstelle") zeigeKarte();
+  if (v === "leitstelle") zeigeLeitstelle();
   if (v === "meldungen") { if (!$("mEntfall").children.length) mFormFuellen(); zeigeMeldungen(); }
   if (v === "suche" && letzteSuche) zeigeErgebnis();
   if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1), offen.lauf); }
