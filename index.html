@@ -59,7 +59,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
 </header>
 <dialog id="anmDlg" class="anmdlg"><form id="anmForm" method="dialog">
   <h2>Adminzugriff</h2>
-  <p class="hint">Mit Adminzugriff kannst du auf der ganzen Seite Meldungen eintragen, bearbeiten und löschen.</p>
+  <p class="hint">Nur freigegebene Nutzernamen (z. B. Admin, Leitstelle). Das Passwort bekommst du vom Admin.</p>
   <div class="fld"><label for="anmName">Nutzername</label><input id="anmName" autocomplete="username" placeholder="z. B. Leitstelle"></div>
   <div class="fld"><label for="anmPw">Passwort</label><input id="anmPw" type="password" autocomplete="current-password"></div>
   <p class="hint" id="anmStatus"></p>
@@ -266,12 +266,21 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <p class="hint" id="mStatus"></p>
     </form>
   </div>
+  <div class="nutzer" id="nutzerBox" hidden>
+    <h2>Nutzernamen</h2>
+    <p class="hint">Nur diese Namen können sich anmelden, alle mit dem ADMIN-Passwort. „Admin“ darf zusätzlich diese Liste ändern.</p>
+    <div class="chips" id="nutzerListe"></div>
+    <div class="zeitzeile"><input id="nutzerNeu" placeholder="neuer Nutzername, z. B. Disponent" style="height:44px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 14px;font-size:16px"><button type="button" class="jetzt" id="nutzerAdd" style="height:44px">Hinzufügen</button></div>
+    <p class="hint" id="nutzerStatus"></p>
+  </div>
 </section>
 
 <style>
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:start}
 .mgrid:not(.admin){grid-template-columns:minmax(0,1fr)}.mgrid:not(.admin) .mform{display:none}
 .mk .von{font-size:12px;color:var(--mut)}
+.nutzer{margin-top:24px;border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:10px;max-width:640px}
+.nutzer[hidden]{display:none}.nutzer h2{font-size:20px}.nutzer .chips button{border:0;background:none;cursor:pointer;color:var(--rot);font-size:16px;padding:0 0 0 4px}
 @media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
 .mform{display:grid;gap:10px;border:1px solid var(--line);border-radius:18px;padding:20px}
 .mform h2{font-size:20px;margin-bottom:4px}
@@ -1065,23 +1074,36 @@ function strassenZeichnen(W, H, P) {
 const anzeigeDatum = iso => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return r ? `${r[3]}.${r[2]}.${r[1]}` : undefined; };
 const kommaListe = t => (t || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
 const ART = { Stoerungen: "Störung", Baustellen: "Baustelle", Steigaenderungen: "Steigänderung" };
-// Adminzugriff: einmal anmelden (Nutzername + ADMIN-Passwort), gilt auf der ganzen Seite und bleibt im Browser gespeichert
-let admin = null; // { name, pw }
-try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a && a.pw) admin = a; } catch (e) {}
-try { const alt = localStorage.getItem("nbus-meldungen-pw"); if (!admin && alt) admin = { name: "Admin", pw: alt }; } catch (e) {}
+// Adminzugriff: einmal anmelden (freigegebener Nutzername + ADMIN-Passwort). Der Worker gibt eine Sitzung (30 Tage) zurück,
+// die Website speichert nur diese, nicht das Passwort.
+let admin = null; // { name, token, rolle }
+try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a && a.token) admin = a; } catch (e) {}
+try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
 function adminAnzeigen() {
   const an = !!admin;
   $("anmKnopf").textContent = an ? `Admin: ${admin.name} · Abmelden` : "Anmelden";
   $("anmKnopf").classList.toggle("an", an);
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
+  $("nutzerBox").hidden = !(an && admin.rolle === "admin");
+  if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
 $("anmKnopf").onclick = () => {
-  if (admin) { admin = null; try { localStorage.removeItem("nbus-admin"); localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {} adminAnzeigen(); return; }
+  if (admin) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + admin.token } }).catch(() => {}); admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); return; }
   $("anmStatus").textContent = ""; $("anmPw").value = ""; $("anmDlg").showModal(); $("anmName").focus();
 };
 $("anmAbbr").onclick = () => $("anmDlg").close();
+async function nutzerAnfrage(body) {
+  const r = await fetch(QUELLE + "/nutzer", body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $("nutzerStatus").textContent = d.fehler || "Fehler " + r.status; return; }
+  $("nutzerStatus").textContent = body ? "Gespeichert." : "";
+  $("nutzerListe").innerHTML = (d.nutzer || []).map(n => `<label>${esc(n)}${n.toLowerCase() === "admin" ? "" : ` <button type="button" data-nweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button>`}</label>`).join("");
+  $("nutzerListe").querySelectorAll("button[data-nweg]").forEach(b => b.onclick = () => nutzerAnfrage({ loeschen: b.dataset.nweg }));
+}
+function nutzerLaden() { if (quelleOk && admin?.rolle === "admin") nutzerAnfrage().catch(() => {}); }
+$("nutzerAdd").onclick = () => { const n = $("nutzerNeu").value.trim(); if (n) nutzerAnfrage({ neu: n }).then(() => { $("nutzerNeu").value = ""; }).catch(() => {}); };
 $("anmForm").onsubmit = async ev => {
   ev.preventDefault();
   const name = $("anmName").value.trim(), pwNeu = $("anmPw").value;
@@ -1089,9 +1111,14 @@ $("anmForm").onsubmit = async ev => {
   if (!quelleOk) { $("anmStatus").textContent = "Keine Datenquelle eingestellt."; return; }
   $("anmStatus").textContent = "Wird geprüft …";
   try {
-    const r = await fetch(QUELLE + "/login", { method: "POST", headers: { Authorization: "Bearer " + pwNeu } });
-    if (!r.ok) { $("anmStatus").textContent = r.status === 401 ? "Falsches Passwort." : "Fehler " + r.status; return; }
-    admin = { name, pw: pwNeu };
+    const r = await fetch(QUELLE + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, passwort: pwNeu }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      $("anmStatus").textContent = r.status === 429 ? `Zu viele Fehlversuche – bitte in ${Math.ceil((d.sekunden || 900) / 60)} Minuten erneut versuchen.`
+        : d.fehler === "unbekannter Nutzername" ? "Diesen Nutzernamen gibt es nicht." : d.fehler === "falsches Passwort" ? "Falsches Passwort." : "Fehler " + r.status;
+      return;
+    }
+    admin = { name: d.name, token: d.token, rolle: d.rolle };
     try { localStorage.setItem("nbus-admin", JSON.stringify(admin)); } catch (e) {}
     $("anmDlg").close(); adminAnzeigen();
   } catch (e) { $("anmStatus").textContent = "Worker nicht erreichbar."; }
@@ -1165,10 +1192,10 @@ async function meldungSenden(body) {
   if (!admin) { $("mStatus").textContent = "Bitte oben als Admin anmelden."; return false; }
   $("mStatus").textContent = "Wird gespeichert …";
   try {
-    const r = await fetch(QUELLE + "/meldungen", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.pw }, body: JSON.stringify({ ...body, autor: admin.name }) });
+    const r = await fetch(QUELLE + "/meldungen", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (d.fehler === "falsches Passwort") { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); $("mStatus").textContent = "Passwort ungültig – bitte neu anmelden."; }
+      if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); $("mStatus").textContent = "Anmeldung abgelaufen – bitte neu anmelden."; }
       else $("mStatus").textContent = "Fehler: " + (d.fehler || r.status);
       return false;
     }
