@@ -277,8 +277,13 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <label class="fld"><span>gültig</span><select id="mDauer"><option value="30">30 Minuten</option><option value="60">1 Stunde</option><option value="120" selected>2 Stunden</option><option value="240">4 Stunden</option><option value="480">8 Stunden</option></select></label>
       <label class="fld breit"><span>Grund (für Fahrgäste)</span><input id="mGrund" placeholder="z. B. Stau auf der Bundesstraße" maxlength="120"></label>
       <div class="fld breit"><span>Fahrten</span>
-        <label class="chk"><input type="checkbox" id="mAlle" checked> alle Fahrten der Linie</label>
-        <select id="mFahrten" multiple size="6" hidden aria-label="Fahrten auswählen (Strg/Cmd für mehrere)"></select>
+        <div class="seg" role="radiogroup" aria-label="Welche Fahrten">
+          <label><input type="radio" name="mUmfang" value="eine" checked> eine Fahrt</label>
+          <label><input type="radio" name="mUmfang" value="mehrere"> mehrere Fahrten</label>
+          <label><input type="radio" name="mUmfang" value="alle"> alle Fahrten der Linie</label>
+        </div>
+        <select id="mFahrt" aria-label="Fahrt auswählen"></select>
+        <select id="mFahrten" multiple size="7" hidden aria-label="Fahrten auswählen (Strg/Cmd für mehrere)"></select>
       </div>
     </div>
     <div class="knopfzeile"><button type="button" class="jetzt" id="mAdd">Prognose eintragen</button><span class="hint" id="mMeldung"></span></div>
@@ -306,10 +311,15 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .pform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pform .fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .pform .breit{grid-column:1/-1}
-.pform select,.pform input:not([type=checkbox]){height:42px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 10px;font-size:15px;color:var(--ink);width:100%}
+.pform select,.pform input:not([type=checkbox]):not([type=radio]){height:42px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 10px;font-size:15px;color:var(--ink);width:100%}
 .pform select[multiple]{height:auto;padding:6px}
 .pform .chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;min-height:32px}
 .pform .chk input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--acc2)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;color:var(--ink);font-size:14px;background:var(--panel)}
+.seg label:has(input:checked){border-color:var(--acc2);background:color-mix(in srgb,var(--acc2) 14%,var(--panel))}
+.seg input{accent-color:var(--acc2);margin:0;width:18px;height:18px;flex:none}
+.dleit{margin:8px 0 2px}#dLauf .dleit button{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--acc2);background:none;color:var(--acc2);cursor:pointer;font-size:14px;font-weight:600}
 .knopfzeile{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
 .mitem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;margin-top:8px}
 .mitem div{flex:1;display:grid;gap:2px}.mitem .k2{font-size:13px;color:var(--mut)}
@@ -1064,6 +1074,7 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
     return `<li class="${cls}"${teil}><span class="tt"><span class="ta">${anZ}</span><span class="ta">${abZ}</span></span><span class="pt"></span><span>${weg ? `<s>${esc(ST[h.st].lang)}</s>` : esc(ST[h.st].lang)}</span>${rechts}</li>`;
   }).join("");
   if ($("dAlle")) $("dAlle").onclick = () => zeigeFahrt(f, von, bis, lauf, true);
+  if (leitAnsicht()) { $("dLauf").insertAdjacentHTML("beforeend", `<div class="dleit"><button type="button" id="dManuell">Manuelle Prognose für diese Fahrt</button></div>`); $("dManuell").onclick = () => manFuerFahrt(f); }
   if (!$("dlg").open) $("dlg").showModal();
 }
 $("dZu").onclick = () => $("dlg").close();
@@ -1775,21 +1786,39 @@ function manFormular() {
   }
   manHalte();
 }
-function manHalte() {
+function manHalte(erzwingen = false) {
   const l = $("mLinie").value, halte = [];
   for (const R of Object.values(DB.Linien[l]?.Routes || {})) for (const x of R.Stations || []) { const id = Array.isArray(x) ? x[0] : x.Id; if (ST[id] && !halte.includes(id)) halte.push(id); }
   const opt = halte.map(id => `<option value="${esc(id)}">${esc(ST[id].lang)}</option>`).join("");
-  if ($("mAb").dataset.l !== l) {
+  if ($("mAb").dataset.l !== l || erzwingen) {
     $("mAb").innerHTML = `<option value="">Start der Fahrt</option>` + opt; $("mBis").innerHTML = `<option value="">Ende der Fahrt</option>` + opt;
     $("mAb").dataset.l = l;
-    // Fahrten: laufende und die nächsten 4 Stunden
+    // Fahrten: laufende und alle weiteren bis Betriebsschluss (laufende zuerst markiert)
     const t = jetzt();
-    const fs = FAHRTEN.filter(f => f.linie === l && f.ende >= t - 5 && f.start <= t + 240).sort((a, b) => a.start - b.start);
-    $("mFahrten").innerHTML = fs.map(f => `<option value="${esc(f.id)}">${hm(f.start)} → ${esc(f.ziel)} · Kurs ${esc(f.kurs)} · ${esc(f.id)}${RT[f.id] && !RT[f.id].beendet ? " · läuft" : ""}</option>`).join("") || `<option disabled>keine Fahrten in den nächsten 4 Stunden</option>`;
+    const fs = FAHRTEN.filter(f => f.linie === l && f.ende >= t - 5).sort((a, b) => a.start - b.start);
+    const html = fs.map(f => `<option value="${esc(f.id)}">${hm(f.start)} ${esc(ST[f.halte[0].st]?.kurz || "")} → ${esc(f.ziel)} · Kurs ${esc(f.kurs)} · ${esc(f.id)}${RT[f.id] && !RT[f.id].beendet ? ` · läuft (Wagen ${esc(RT[f.id].Fahrzeug || "?")})` : ""}</option>`).join("") || `<option value="" disabled>heute keine Fahrten mehr</option>`;
+    const alt1 = $("mFahrt").value, altN = [...$("mFahrten").selectedOptions].map(o => o.value);
+    $("mFahrt").innerHTML = html; $("mFahrten").innerHTML = html;
+    if (alt1 && fs.some(f => f.id === alt1)) $("mFahrt").value = alt1;
+    for (const o of $("mFahrten").options) o.selected = altN.includes(o.value);
   }
 }
 $("mLinie").onchange = () => manHalte();
-$("mAlle").onchange = () => { $("mFahrten").hidden = $("mAlle").checked; };
+const manUmfang = () => document.querySelector('input[name=mUmfang]:checked').value;
+function manUmfangZeigen() { const u = manUmfang(); $("mFahrt").hidden = u !== "eine"; $("mFahrten").hidden = u !== "mehrere"; }
+document.querySelectorAll("input[name=mUmfang]").forEach(r => r.onchange = manUmfangZeigen);
+// aus dem Fahrtverlauf: Formular mit dieser Fahrt und dem nächsten Halt vorbelegen
+function manFuerFahrt(f) {
+  $("dlg").close();
+  manFormular();
+  $("mLinie").value = f.linie; manHalte(true);
+  document.querySelector('input[name=mUmfang][value=eine]').checked = true; manUmfangZeigen();
+  $("mFahrt").value = f.id;
+  const e = RT[f.id], k = e && !e.beendet ? Math.min(+e.Station || 0, f.halte.length - 1) : 0;
+  $("mAb").value = k > 0 ? f.halte[k].st : ""; $("mBis").value = "";
+  $("manBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => $("mMin").focus(), 350);
+}
 function manListe() {
   $("mListe").innerHTML = MANUELL.length ? MANUELL.map(m => `<div class="mitem"><div><b>Linie ${esc(DB.Linien[m.linie]?.LineText || m.linie)} · ${m.art === "fest" ? `Verspätung mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min länger`}</b>
     <span class="k2">${m.fahrten.length ? `${m.fahrten.length} Fahrt${m.fahrten.length > 1 ? "en" : ""} (${esc(m.fahrten.slice(0, 4).join(", "))}${m.fahrten.length > 4 ? " …" : ""})` : "alle Fahrten"} · ${m.ab ? "ab " + esc(ST[m.ab]?.lang || m.ab) : "ab Start"}${m.bis ? " bis " + esc(ST[m.bis]?.lang || m.bis) : ""}</span>
@@ -1809,8 +1838,9 @@ async function manSenden(body) {
   } catch (e) { $("mMeldung").textContent = "Worker nicht erreichbar."; }
 }
 $("mAdd").onclick = () => {
-  const fahrten = $("mAlle").checked ? [] : [...$("mFahrten").selectedOptions].map(o => o.value);
-  if (!$("mAlle").checked && !fahrten.length) { $("mMeldung").textContent = "Fahrten auswählen oder „alle Fahrten“ anhaken."; return; }
+  const u = manUmfang();
+  const fahrten = u === "alle" ? [] : u === "eine" ? [$("mFahrt").value].filter(Boolean) : [...$("mFahrten").selectedOptions].map(o => o.value);
+  if (u !== "alle" && !fahrten.length) { $("mMeldung").textContent = u === "eine" ? "Fahrt auswählen." : "Mindestens eine Fahrt auswählen (Strg/Cmd für mehrere)."; return; }
   const min = +$("mMin").value;
   if (!min) { $("mMeldung").textContent = "Minuten eintragen."; return; }
   manSenden({ neu: { linie: $("mLinie").value, fahrten, ab: $("mAb").value, bis: $("mBis").value, art: $("mArt").value, min, grund: $("mGrund").value.trim(), ende: Date.now() + +$("mDauer").value * 60000 } });
