@@ -5,6 +5,7 @@
 // GET  /echtzeit  (Website)            -> Echtzeit aller Spielserver zusammen
 // GET  /prognose  (Website)            -> gelernte Fahr- und Haltezeiten je Linie/Route/Halt (aus vergangenen Fahrten) + Wetterfaktoren
 // POST /manuell   (angemeldet)         -> manuelle Prognosen der Leitstelle { neu } | { loeschen: id } (aktive kommen mit /echtzeit)
+// GET/POST /dienstplan (angemeldet)   -> Shiftplan: Dienste mit Fahrer und Bus, Busdatenbank, Fahrerliste
 // GET  /  bzw. /datenzentrale          -> Infoseite: woher die automatischen Prognosen kommen (abgeschlossene Fahrten, Wetter)
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
@@ -156,6 +157,31 @@ export class Speicher extends DurableObject {
     } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
     await this.ctx.storage.put("manuell", this.manuell);
     return json({ ok: true, manuell: this.manuellAktiv() });
+  }
+  // ===== Shiftplan (Leitstelle): gespeicherte Pläne je Datum, Busdatenbank, zusätzliche Fahrer
+  async dienstplan(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const d0 = (await this.ctx.storage.get("dienstplan")) || { plaene: {}, busse: [], fahrer: [] };
+    if (req.method === "POST") {
+      const d = await req.json().catch(() => ({}));
+      if (d.plan) {
+        const p = d.plan, datum = String(p.datum || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return json({ fehler: "Datum fehlt" }, 400);
+        const text = JSON.stringify(p);
+        if (text.length > 400000) return json({ fehler: "Plan zu groß" }, 413);
+        d0.plaene[datum] = { ...p, datum, gespeichert: Date.now(), von: s.name };
+        // nur die letzten 21 Tage aufheben
+        const tage = Object.keys(d0.plaene).sort();
+        while (tage.length > 21) delete d0.plaene[tage.shift()];
+      }
+      if (d.loeschen) delete d0.plaene[String(d.loeschen)];
+      if (Array.isArray(d.busse)) d0.busse = d.busse.slice(0, 300).map(b => ({ nr: String(b.nr || "").slice(0, 12), typ: String(b.typ || "").slice(0, 40) })).filter(b => b.nr);
+      if (Array.isArray(d.fahrer)) d0.fahrer = d.fahrer.slice(0, 300).map(x => String(x).slice(0, 40)).filter(Boolean);
+      await this.ctx.storage.put("dienstplan", d0);
+    }
+    const discord = await this.discordListe();
+    return json({ ...d0, discordFahrer: Object.keys(discord.fahrer || {}) });
   }
   // ===== Infoseite: woher die Prognosen kommen
   infoSeite() {
@@ -475,6 +501,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     if (pfad === "/prognose") return json({ prognose: this.prognose, wetter: this.wetter ? this.wetter.zustand : null });
     if (pfad === "/manuell") return this.manuellPost(req);
+    if (pfad === "/dienstplan") return this.dienstplan(req);
     if (pfad === "/" || pfad === "/datenzentrale") return this.infoSeite();
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
@@ -528,7 +555,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
