@@ -6,9 +6,12 @@
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
-// POST /meldungen (Website, Passwort)  -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }, jeweils mit autor
-// POST /login     (Website, Passwort)  -> prüft den Adminzugriff
-// Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Passwort für Meldungen; fehlt es, gilt TOKEN)
+// POST /meldungen (angemeldet)         -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }
+// POST /login     { name, passwort }   -> { token, name, rolle }  Name = erlaubter Nutzername (Admin, Leitstelle, …), Passwort = Secret ADMIN
+// POST /logout    (angemeldet)         -> Sitzung beenden
+// GET  /nutzer    (Admin)              -> erlaubte Nutzernamen;  POST /nutzer { neu: name } oder { loeschen: name }
+// Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
+// Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -21,6 +24,12 @@ const json = (daten, status = 200) =>
   new Response(typeof daten === "string" ? daten : JSON.stringify(daten), {
     status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
+
+// ---------- Anmeldung
+const SITZUNG_MS = 30 * 24 * 60 * 60 * 1000; // Anmeldung bleibt 30 Tage gültig
+const SPERRE_MS = 15 * 60 * 1000, MAX_FEHLER = 5;
+const gleich = (a, b) => { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+const nameOk = n => typeof n === "string" && /^[A-Za-z0-9ÄÖÜäöüß _.-]{2,30}$/.test(n.trim());
 
 const GUELTIG_MS = 90 * 1000;          // laufende Fahrt ohne neue Meldung gilt danach als beendet
 const AUFHEBEN_MS = 6 * 60 * 60 * 1000; // beendete Fahrten (mit ihren Ist-Zeiten) so lange aufheben
@@ -36,6 +45,60 @@ export class Speicher extends DurableObject {
       this.echtzeit = d.get("echtzeit") || {};
       this.letzteMeldung = d.get("letzteMeldung") || null;
     });
+  }
+
+  // gültige Sitzung aus "Authorization: Bearer <token>"
+  async sitzung(req) {
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    if (!token || token.length < 20) return null;
+    const s = await this.ctx.storage.get("sitzung:" + token);
+    if (!s || s.bis < Date.now()) return null;
+    if (!(await this.rollen()).some(r => r.toLowerCase() === s.name.toLowerCase())) return null; // Name inzwischen entfernt
+    return { ...s, token };
+  }
+  // erlaubte Nutzernamen (Rollen); "Admin" gibt es immer
+  async rollen() {
+    const r = (await this.ctx.storage.get("rollen")) || ["Admin", "Leitstelle"];
+    return r.some(x => x.toLowerCase() === "admin") ? r : ["Admin", ...r];
+  }
+  async login(req) {
+    if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    const d = await req.json().catch(() => ({}));
+    const name = String(d.name || "").trim(), pw = String(d.passwort || "");
+    const ip = req.headers.get("CF-Connecting-IP") || "?";
+    const sperrKey = "sperre:ip:" + ip;
+    const x = await this.ctx.storage.get(sperrKey);
+    if (x && x.n >= MAX_FEHLER && x.bis > Date.now()) return json({ fehler: "gesperrt", sekunden: Math.ceil((x.bis - Date.now()) / 1000) }, 429);
+    const geheim = this.env.ADMIN || this.env.TOKEN;
+    const rolle = (await this.rollen()).find(r => r.toLowerCase() === name.toLowerCase());
+    if (!rolle || !geheim || !gleich(pw, geheim)) {
+      await this.ctx.storage.put(sperrKey, x && x.bis > Date.now() ? { n: x.n + 1, bis: x.bis } : { n: 1, bis: Date.now() + SPERRE_MS });
+      return json({ fehler: rolle ? "falsches Passwort" : "unbekannter Nutzername" }, 401);
+    }
+    await this.ctx.storage.delete(sperrKey);
+    const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+    const r = rolle.toLowerCase() === "admin" ? "admin" : "redaktion";
+    await this.ctx.storage.put("sitzung:" + token, { name: rolle, rolle: r, bis: Date.now() + SITZUNG_MS });
+    return json({ token, name: rolle, rolle: r });
+  }
+  // Nutzernamen verwalten (nur Admin)
+  async nutzer(req) {
+    const sitz = await this.sitzung(req);
+    if (!sitz || sitz.rolle !== "admin") return json({ fehler: "nur für Admin" }, 403);
+    let rollen = await this.rollen();
+    if (req.method === "GET") return json({ nutzer: rollen });
+    const d = await req.json().catch(() => ({}));
+    if (d.neu) {
+      const name = String(d.neu).trim();
+      if (!nameOk(name)) return json({ fehler: "Name: 2–30 Zeichen (Buchstaben, Zahlen, Leerzeichen, . _ -)" }, 400);
+      if (rollen.some(r => r.toLowerCase() === name.toLowerCase())) return json({ fehler: "Diesen Nutzernamen gibt es schon" }, 400);
+      rollen.push(name);
+    } else if (d.loeschen) {
+      if (String(d.loeschen).toLowerCase() === "admin") return json({ fehler: "Admin kann nicht entfernt werden" }, 400);
+      rollen = rollen.filter(r => r.toLowerCase() !== String(d.loeschen).toLowerCase());
+    } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
+    await this.ctx.storage.put("rollen", rollen);
+    return json({ ok: true, nutzer: rollen });
   }
 
   async fetch(req) {
@@ -61,10 +124,16 @@ export class Speicher extends DurableObject {
       const text = await this.ctx.storage.get("strassen");
       return text ? json(text) : json({ fehler: "noch keine Straßen gesendet" }, 404);
     }
+    if (pfad === "/login") return this.login(req);
+    if (pfad === "/logout") { const s = await this.sitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
+    if (pfad === "/nutzer") return this.nutzer(req);
     if (pfad === "/meldungen") {
       let liste = (await this.ctx.storage.get("meldungen")) || [];
       if (req.method === "POST") {
+        const sitz = await this.sitzung(req);
+        if (!sitz) return json({ fehler: "nicht angemeldet" }, 401);
         const d = await req.json();
+        d.autor = sitz.name;
         if (d.neu && typeof d.neu === "object") {
           const art = ["Baustellen", "Stoerungen", "Steigaenderungen"].includes(d.neu.Art) ? d.neu.Art : null;
           if (!art) return json({ fehler: "Art fehlt" }, 400);
@@ -112,14 +181,13 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
-    if (req.method === "POST") {
-      const geheim = (pfad === "/meldungen" || pfad === "/login") ? (env.ADMIN || env.TOKEN) : env.TOKEN;
-      if (!geheim) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
-      if (req.headers.get("Authorization") !== "Bearer " + geheim) return json({ fehler: (pfad === "/meldungen" || pfad === "/login") ? "falsches Passwort" : "falsches Token" }, 401);
-      if (pfad === "/login") return json({ ok: true, admin: true }); // Adminzugriff der Website prüfen
-    } else if (req.method !== "GET") {
+    if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"] });
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
+    if (req.method === "POST" && roblox) {
+      if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
+      if (req.headers.get("Authorization") !== "Bearer " + env.TOKEN) return json({ fehler: "falsches Token" }, 401);
+    } else if (req.method !== "GET" && req.method !== "POST") {
       return json({ fehler: "Methode nicht erlaubt" }, 405);
     }
     try {
