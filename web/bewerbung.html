@@ -185,54 +185,21 @@ function zeigeLogin(fehler) {
 
 // ======================= Roblox =======================
 function zeigeRoblox(fehler) {
-  const r = S.roblox;
   $("app").innerHTML = `${steps(1)}
     <h1 class="title">Roblox-Account bestätigen</h1>
     <p class="sub">So wissen wir, dass der Account wirklich dir gehört. Jeder Roblox-Account kann nur einmal benutzt werden.</p>
     ${fehler ? `<div class="err">${esc(fehler)}</div>` : ""}
-    ${!r && S.robloxLogin ? `<div class="card">
-      <p style="margin-top:0">Melde dich einmal mit deinem Roblox-Account an. Wir sehen dabei nur deinen Namen und deine Roblox-ID – kein Passwort.</p>
-      <button class="btn" id="rlogin" style="background:#0b0e14;color:#fff">Mit Roblox anmelden</button>
-      <details style="margin-top:18px"><summary class="small mut" style="cursor:pointer">Geht nicht? Stattdessen mit Code im Profil bestätigen</summary>
-      <form id="rf" style="margin-top:14px"><div class="fld"><label for="rn">Dein Roblox-Benutzername</label><input id="rn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. Busfahrer_123" maxlength="20" required></div>
-      <button class="btn sec" type="submit">Weiter mit Code</button></form></details>
-      <p class="small mut" style="margin-bottom:0">Tipp: Auf unserem Discord kannst du mit <b>/verknuepfen</b> deinen Roblox-Account auch dauerhaft verknüpfen.</p></div>`
-    : !r ? `<div class="card">
-      <form id="rf"><div class="fld"><label for="rn">Dein Roblox-Benutzername</label><input id="rn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. Busfahrer_123" maxlength="20" required></div>
-      <p class="small mut" style="margin-top:-4px">Das ist der Name mit @ in deinem Profil, nicht der Anzeigename.</p>
-      <button class="btn" type="submit">Weiter</button></form></div>`
-    : `<div class="card">
-      <p style="margin-top:0">Account: <b>${esc(r.name)}</b> · <a href="https://www.roblox.com/users/${encodeURIComponent(r.id)}/profile" target="_blank" rel="noopener">Profil öffnen</a></p>
-      <ul class="list">
-        <li><span class="n">1</span><span>Öffne auf <a href="https://www.roblox.com/users/${encodeURIComponent(r.id)}/profile" target="_blank" rel="noopener">roblox.com</a> dein Profil und tippe bei <b>„Über mich“</b> auf Bearbeiten.</span></li>
-        <li><span class="n">2</span><span>Schreib diese vier Wörter hinein (egal wo) und <b>speichere</b>:</span></li>
-      </ul>
-      <div class="code" id="code">${esc(r.code)}</div>
-      <div class="row"><button class="btn sec small" id="kopie">Code kopieren</button></div>
-      <ul class="list" style="margin-top:14px"><li><span class="n">3</span><span>Komm zurück und drück auf <b>„Prüfen“</b>. Danach darfst du die Wörter wieder löschen.</span></li></ul>
-      <div class="row" style="margin-top:20px"><button class="btn" id="pruef">Prüfen</button><button class="btn sec" id="anders">Anderen Account nehmen</button></div>
-    </div>`}`;
+    <div class="card">
+      ${S.robloxLogin ? `<p style="margin-top:0">Melde dich einmal mit deinem Roblox-Account an. Wir sehen dabei nur deinen Roblox-Namen und deine Roblox-ID – nie dein Passwort.</p>
+      <button class="btn" id="rlogin">Mit Roblox anmelden</button>
+      <p class="small mut" style="margin-bottom:0">Tipp: Auf unserem Discord kannst du mit <b>/verknuepfen</b> deinen Roblox-Account auch dauerhaft verknüpfen. Dann fällt dieser Schritt weg.</p>`
+      : `<p style="margin:0">Die Roblox-Anmeldung wird gerade eingerichtet. Bitte versuche es später noch einmal.</p>`}
+    </div>`;
   if ($("rlogin")) $("rlogin").onclick = async e => {
     e.target.disabled = true; e.target.innerHTML = '<span class="spin"></span> Weiter zu Roblox …';
     try { const j = await api("/api/roblox/oauth", {}); location.href = j.url; }
     catch (x) { zeigeRoblox(x.message); }
   };
-  if (!r) {
-    $("rf").onsubmit = async e => {
-      e.preventDefault(); const b = e.submitter; b.disabled = true;
-      try { S = await api("/api/roblox/claim", { username: $("rn").value }); route(); }
-      catch (x) { zeigeRoblox(x.message); }
-    };
-    if (!S.robloxLogin) $("rn").focus();
-  } else {
-    $("kopie").onclick = async () => { try { await navigator.clipboard.writeText(r.code); toast("Code kopiert"); } catch { toast("Bitte die Wörter abschreiben."); } };
-    $("pruef").onclick = async e => {
-      e.target.disabled = true; e.target.innerHTML = '<span class="spin"></span> Prüfe …';
-      try { S = await api("/api/roblox/check", {}); toast("Roblox-Account bestätigt!"); route(); }
-      catch (x) { zeigeRoblox(x.message); }
-    };
-    $("anders").onclick = () => { S.roblox = null; zeigeRoblox(); };
-  }
 }
 
 // ======================= Regeln =======================
