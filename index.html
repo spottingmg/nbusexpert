@@ -254,7 +254,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 
 <section id="v-leitstelle" hidden>
   <h1 class="title">Leitstelle</h1>
-  <p class="sub" id="leitSub">Alle Fahrzeuge mit Kurs, Wagen und Fahrer. Notrufe und Sprechwünsche vom IVU, Busse die feststecken und hohe Verspätungen erscheinen unter „Meldungen“ (mit Ton).</p>
+  <p class="sub" id="leitSub">Alle Fahrzeuge mit Kurs, Wagen und Fahrer. Notrufe, Sprechwünsche und hohe Verspätungen erscheinen unter „Meldungen“ (mit Ton). Steht ein Bus länger als 4 Minuten, steht das still unter dem Wagen.</p>
   <div class="online" id="leitOnline"></div>
   <div class="leit">
     <div id="leitKarteHier"></div>
@@ -361,7 +361,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .lfz{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;cursor:pointer;background:var(--bg)}
 .lfz .n{font-weight:600}.lfz .m{grid-column:2/4;font-size:13px;color:var(--mut)}
 .lfz .v{font-family:Sora,sans-serif;font-weight:600}
-.lfz.alarm{border-color:var(--rot)}
+.lfz.alarm{border-color:var(--rot)}.lfz .steht{color:#d97706;font-weight:600}
 .lfilter{position:absolute;left:12px;top:12px;right:68px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .lfilter button{pointer-events:auto;height:34px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);cursor:pointer;font:700 13px Inter,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
 .lfilter button i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -1604,7 +1604,7 @@ function linienFilter() {
 }
 
 // ===================== Leitstelle (nur angemeldet) =====================
-const STILL_SEK = 180, VSP_ALARM = 10;
+const STILL_SEK = 240, VSP_ALARM = 10; // Stillstand: nur als Hinweis unter dem Wagen (ab 4 Min), keine Meldung
 let LD = null, leitTimer = null, alarmeAlt = new Set(), tonAn = true;
 try { tonAn = localStorage.getItem("nbus-ton") !== "0"; } catch (e) {}
 let quittiert = new Set();
@@ -1635,9 +1635,6 @@ function leitAlarme() {
     a.push({ key: "sw:" + w.id, art: "sw", not, stufe: w.status === "offen" ? (not ? "notruf" : "sw") : "sw-zu", fz: String(w.Fahrzeug), w });
   }
   for (const [n, f] of Object.entries(LD.fahrzeuge || {})) {
-    const imDienst = f.Linie || f.Umlauf;
-    if (imDienst && f.stehtSek >= STILL_SEK) a.push({ key: "steht:" + n, art: "steht", stufe: f.stehtSek >= 600 ? "rot" : "warn", fz: n, f });
-    if (f.alter > 45) a.push({ key: "weg:" + n, art: "weg", stufe: "warn", fz: n, f });
     const v = verspaetungVon(n);
     if (v != null && v >= VSP_ALARM) a.push({ key: "vsp:" + n, art: "vsp", stufe: v >= 20 ? "rot" : "warn", fz: n, f, v });
   }
@@ -1727,7 +1724,7 @@ function leitListe() {
       ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
       <span class="n">Wagen ${esc(n)}${f.Kurs ? ` · Kurs ${esc(f.Kurs)}` : ""}</span>
       <span class="v ${v == null ? "" : v >= 5 ? "rot" : "gruen"}">${v == null ? (f.Relativ ? "rel." : "–") : "+" + v}</span>
-      <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` · Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` · Dienst ${esc(f.Dienst)}` : ""} · ${kmh == null ? "–" : kmh} km/h${f.stehtSek >= 60 ? ` · steht ${dauer(f.stehtSek)}` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
+      <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` · Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` · Dienst ${esc(f.Dienst)}` : ""} · ${kmh == null ? "–" : kmh} km/h${f.stehtSek >= STILL_SEK ? ` · <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` · <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
     </div>`;
   }).join("") : `<div class="empty"><h3>Keine Fahrzeuge</h3>Sobald ein IVU angemeldet ist, erscheint es hier.</div>`;
   $("leitFz").querySelectorAll("[data-zeig]").forEach(el => el.onclick = () => zeigFahrzeug(el.dataset.zeig));
