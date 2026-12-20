@@ -6,7 +6,8 @@
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
-// POST /meldungen (Website, Passwort)  -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }
+// POST /meldungen (Website, Passwort)  -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }, jeweils mit autor
+// POST /login     (Website, Passwort)  -> prüft den Adminzugriff
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Passwort für Meldungen; fehlt es, gilt TOKEN)
 
 import { DurableObject } from "cloudflare:workers";
@@ -67,13 +68,13 @@ export class Speicher extends DurableObject {
         if (d.neu && typeof d.neu === "object") {
           const art = ["Baustellen", "Stoerungen", "Steigaenderungen"].includes(d.neu.Art) ? d.neu.Art : null;
           if (!art) return json({ fehler: "Art fehlt" }, 400);
-          const m = { ...d.neu, Art: art, id: crypto.randomUUID().slice(0, 8), erstellt: Date.now() };
+          const m = { ...d.neu, Art: art, id: crypto.randomUUID().slice(0, 8), erstellt: Date.now(), Autor: String(d.autor || "").slice(0, 40) || undefined };
           liste.push(m);
         } else if (d.aendern && d.meldung && typeof d.meldung === "object") {
           const i = liste.findIndex(m => m.id === String(d.aendern));
           if (i < 0) return json({ fehler: "Meldung nicht gefunden" }, 404);
           const art = ["Baustellen", "Stoerungen", "Steigaenderungen"].includes(d.meldung.Art) ? d.meldung.Art : liste[i].Art;
-          liste[i] = { ...d.meldung, Art: art, id: liste[i].id, erstellt: liste[i].erstellt, geaendert: Date.now() };
+          liste[i] = { ...d.meldung, Art: art, id: liste[i].id, erstellt: liste[i].erstellt, Autor: liste[i].Autor, geaendert: Date.now(), GeaendertVon: String(d.autor || "").slice(0, 40) || undefined };
         } else if (d.loeschen) {
           liste = liste.filter(m => m.id !== String(d.loeschen));
         } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
@@ -112,11 +113,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
     if (pfad === "/") return json({ dienst: "N-Bus Auskunft", wege: ["/fahrplan", "/echtzeit", "/strassen", "/meldungen"] });
-    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
     if (req.method === "POST") {
-      const geheim = pfad === "/meldungen" ? (env.ADMIN || env.TOKEN) : env.TOKEN;
+      const geheim = (pfad === "/meldungen" || pfad === "/login") ? (env.ADMIN || env.TOKEN) : env.TOKEN;
       if (!geheim) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
-      if (req.headers.get("Authorization") !== "Bearer " + geheim) return json({ fehler: pfad === "/meldungen" ? "falsches Passwort" : "falsches Token" }, 401);
+      if (req.headers.get("Authorization") !== "Bearer " + geheim) return json({ fehler: (pfad === "/meldungen" || pfad === "/login") ? "falsches Passwort" : "falsches Token" }, 401);
+      if (pfad === "/login") return json({ ok: true, admin: true }); // Adminzugriff der Website prüfen
     } else if (req.method !== "GET") {
       return json({ fehler: "Methode nicht erlaubt" }, 405);
     }
