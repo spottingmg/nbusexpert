@@ -142,7 +142,8 @@ export class Speicher extends DurableObject {
   // Discord-ID des Fahrers: über Roblox-Name oder Roblox-UserId
   async discordFahrer(w) {
     const L = await this.discordListe();
-    for (const k of [w.FahrerName, w.FahrerId, String(w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1"), w.Fahrer]) {
+    const anzeige = String(w.Fahrer || "").replace(/\s*\(@.+\)$/, ""); // Anzeigename vor " (@name)"
+    for (const k of [w.FahrerName, w.FahrerId, String(w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1"), w.Fahrer, anzeige]) {
       if (k != null && L.fahrer[String(k).toLowerCase()]) return L.fahrer[String(k).toLowerCase()];
     }
     return null;
@@ -197,8 +198,9 @@ export class Speicher extends DurableObject {
     const s = await this.sitzung(req);
     if (!s) return json({ fehler: "nicht angemeldet" }, 401);
     const L = await this.discordListe();
+    let w = null;
     if (req.method === "POST") {
-      if (s.rolle !== "admin") return json({ fehler: "nur Admin" }, 403);
+      // jeder angemeldete Disponent darf verknüpfen; die Liste gilt für alle Accounts
       const d = await req.json().catch(() => ({}));
       const art = d.art === "nutzer" ? "nutzer" : "fahrer";
       const name = String(d.name || "").trim().toLowerCase().replace(/^@/, "");
@@ -210,8 +212,14 @@ export class Speicher extends DurableObject {
         L[art][name] = id;
       }
       await this.ctx.storage.put("discord", L);
+      // direkt aus einem Sprechwunsch verknüpft: Fahrer gleich holen
+      if (d.sprechwunsch) {
+        const liste = (await this.ctx.storage.get("sprechwuensche")) || [];
+        w = liste.find(x => x.id === String(d.sprechwunsch));
+        if (w && w.status === "angenommen") { w.discord = await this.discordHolen(w, w.disponent); await this.ctx.storage.put("sprechwuensche", liste); }
+      }
     }
-    return json({ bereit: this.discordBereit(), info: !!this.env.DISCORD_INFO, ...L });
+    return json({ bereit: this.discordBereit(), info: !!this.env.DISCORD_INFO, ...L, sprechwunsch: w });
   }
   // erlaubte Nutzernamen (Rollen); "Admin" gibt es immer
   async rollen() {
