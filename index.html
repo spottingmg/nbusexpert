@@ -257,7 +257,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   <div class="nutzer" id="discordBox" hidden>
     <h2>Discord</h2>
     <p class="hint" id="dcStatus">Wird geladen …</p>
-    <p class="hint">Beim Annehmen eines Sprechwunsches holt der Bot den Fahrer (und dich, wenn verknüpft) in den Leitstellen-Sprachkanal, beim Beenden zurück. Dafür muss der Fahrer schon in irgendeinem Sprachkanal sein. Discord-ID: in Discord Entwicklermodus an, Rechtsklick auf die Person → „Benutzer-ID kopieren“.</p>
+    <p class="hint">Gilt für alle Disponenten-Accounts. Bei Fahrern immer den <b>Roblox-Benutzernamen</b> eintragen (der hinter dem @, z. B. Codax_99), nicht den Website-Namen. Beim Annehmen eines Sprechwunsches holt der Bot den Fahrer (und dich, wenn verknüpft) in den Leitstellen-Sprachkanal, beim Beenden zurück. Dafür muss der Fahrer schon in irgendeinem Sprachkanal sein. Discord-ID: in Discord Entwicklermodus an, Rechtsklick auf die Person → „Benutzer-ID kopieren“.</p>
     <div class="chips" id="dcListe"></div>
     <div class="dczeile">
       <select id="dcArt"><option value="fahrer">Fahrer (Roblox-Name)</option><option value="nutzer">Disponent (Website-Name)</option></select>
@@ -278,6 +278,9 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 @media(max-width:800px){.dczeile{grid-template-columns:minmax(0,1fr)}}
 #discordBox{max-width:none}
 .al .dc{font-size:13px;color:var(--mut)}
+.dcschnell{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.dcschnell select,.dcschnell input{height:34px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:0 8px;font-size:14px;color:var(--ink);max-width:180px}
+.dcschnell input[hidden]{display:none}
 .leit{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
 @media(max-width:1000px){.leit{grid-template-columns:minmax(0,1fr)}}
 .leitseite{display:grid;gap:10px;max-height:min(80vh,760px);overflow:auto;padding-right:2px}
@@ -1176,8 +1179,8 @@ function adminAnzeigen() {
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = !(an && admin.rolle === "admin");
   $("navLeit").hidden = !an;
-  $("discordBox").hidden = !(an && admin.rolle === "admin");
-  if (an && admin.rolle === "admin" && quelleOk) discordAnfrage().catch(() => {});
+  $("discordBox").hidden = !an;
+  if (an && quelleOk) discordAnfrage().catch(() => {});
   if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle") location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
@@ -1481,13 +1484,31 @@ function zeigeLeitstelle() {
     if (x.art === "sw" && x.w.status === "offen") knopf = `<button type="button" class="an" data-annehmen="${esc(x.w.id)}">Annehmen</button>` + knopf;
     else if (x.art === "sw") knopf = `<button type="button" data-beenden="${esc(x.w.id)}">Gespräch beenden</button>` + knopf;
     else knopf += `<button type="button" data-quitt="${esc(x.key)}">Gesehen</button>`;
-    const dc = x.art === "sw" && x.w.discord?.text ? `<div class="dc">Discord: ${esc(x.w.discord.text)}${x.w.discord.dispo ? ` · du: ${esc(x.w.discord.dispo)}` : ""}</div>` : "";
+    let dc = x.art === "sw" && x.w.discord?.text ? `<div class="dc">Discord: ${esc(x.w.discord.text)}${x.w.discord.dispo ? ` · du: ${esc(x.w.discord.dispo)}` : ""}</div>` : "";
+    // Fahrer nicht verknüpft: hier direkt verknüpfen und gleich holen
+    if (x.art === "sw" && x.w.status === "angenommen" && /nicht mit Discord verknüpft/.test(x.w.discord?.text || "")) {
+      const rname = x.w.FahrerName || String(x.w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1");
+      const bekannt = dcBekannt();
+      dc += `<div class="dcschnell" data-sw="${esc(x.w.id)}" data-rname="${esc(rname)}"><span class="dc">${esc(rname)} verknüpfen mit</span>
+        <select>${bekannt.map(([n, id]) => `<option value="${esc(id)}">${esc(n)}</option>`).join("")}<option value="">andere Discord-ID …</option></select>
+        <input placeholder="Discord-ID" inputmode="numeric"${bekannt.length ? " hidden" : ""}><button type="button" class="an">Verknüpfen &amp; holen</button></div>`;
+    }
     return `<article class="al ${cls}"><div class="k1">${x.art === "sw" ? "🎙" : x.stufe === "rot" ? "⚠" : "ℹ"} ${esc(t.titel)}</div><div class="k2">${esc(t.text)}</div>${dc}<div class="knopf">${knopf}</div></article>`;
   }).join("") : `<div class="empty"><h3>Alles ruhig</h3>Keine Sprechwünsche und keine Auffälligkeiten.</div>`;
   $("leitAlarme").querySelectorAll("[data-annehmen]").forEach(b => b.onclick = () => sprechwunschAktion("annehmen", b.dataset.annehmen));
   $("leitAlarme").querySelectorAll("[data-beenden]").forEach(b => b.onclick = () => sprechwunschAktion("beenden", b.dataset.beenden));
   $("leitAlarme").querySelectorAll("[data-quitt]").forEach(b => b.onclick = () => { quittiert.add(b.dataset.quitt); merkQuitt(); zeigeLeitstelle(); leitBadge(); });
   $("leitAlarme").querySelectorAll("[data-zeig]").forEach(b => b.onclick = () => zeigFahrzeug(b.dataset.zeig));
+  $("leitAlarme").querySelectorAll(".dcschnell").forEach(el => {
+    const sel = el.querySelector("select"), inp = el.querySelector("input");
+    sel.onchange = () => { inp.hidden = sel.value !== ""; };
+    el.querySelector("button").onclick = async () => {
+      const id = sel.value || inp.value.trim();
+      if (!id) { inp.hidden = false; inp.focus(); return; }
+      await discordAnfrage({ art: "fahrer", name: el.dataset.rname, discordId: id, sprechwunsch: el.dataset.sw });
+      leitLaden();
+    };
+  });
   $("leitOnline").innerHTML = (LD.online || []).map(o => `<span><i></i>${esc(o.name)}${o.name === admin?.name ? " (du)" : ""}</span>`).join("") || "";
 }
 function zeigFahrzeug(name) {
@@ -1552,12 +1573,19 @@ function leitStoppen() { clearInterval(leitTimer); leitTimer = null; LD = null; 
 $("leitTon").onclick = () => { tonAn = !tonAn; $("leitTon").setAttribute("aria-pressed", tonAn); $("leitTon").textContent = tonAn ? "Ton an" : "Ton aus"; try { localStorage.setItem("nbus-ton", tonAn ? "1" : "0"); } catch (e) {} if (tonAn) piep([880]); };
 $("leitTon").setAttribute("aria-pressed", tonAn); $("leitTon").textContent = tonAn ? "Ton an" : "Ton aus";
 
-// Discord-Verknüpfungen (nur Admin)
+// Discord-Verknüpfungen (jeder angemeldete Disponent; die Liste gilt für alle Accounts)
+let DCL = null;
+function dcBekannt() {
+  const m = new Map();
+  for (const art of ["nutzer", "fahrer"]) for (const [n, id] of Object.entries(DCL?.[art] || {})) if (!m.has(id)) m.set(id, n);
+  return [...m].map(([id, n]) => [n, id]).sort((a, b) => a[0].localeCompare(b[0]));
+}
 async function discordAnfrage(body) {
   if (!admin) return;
   const r = await fetch(QUELLE + "/discord", body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token } });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { $("dcMeldung").textContent = d.fehler || "Fehler " + r.status; return false; }
+  if (!r.ok) { $("dcMeldung").textContent = d.fehler || "Fehler " + r.status; if (body?.sprechwunsch) alert(d.fehler || "Fehler " + r.status); return false; }
+  DCL = d;
   $("dcMeldung").textContent = body ? "Gespeichert." : "";
   $("dcStatus").textContent = d.bereit ? `Discord ist eingerichtet${d.info ? " (mit Hinweis im Textkanal)" : ""}.` : "Discord ist im Worker noch nicht eingerichtet: Secret DISCORD_TOKEN und Variablen DISCORD_GUILD, DISCORD_KANAL fehlen.";
   const ein = (art, liste, wort) => Object.entries(liste || {}).map(([n, id]) => `<label title="Discord-ID ${esc(id)}">${wort} ${esc(n)} → ${esc(id.slice(0, 6))}… <button type="button" data-dcweg="${esc(n)}" data-dcart="${art}" aria-label="${esc(n)} entfernen">×</button></label>`).join("");
