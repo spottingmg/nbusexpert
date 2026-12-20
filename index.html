@@ -64,6 +64,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
     <a href="#meldungen">Meldungen</a>
+    <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
@@ -307,6 +308,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 <style>
 .lbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rot);color:#fff;font-size:12px;font-weight:700;margin-left:6px;padding:0 5px;vertical-align:1px}
 .lbadge[hidden],#nav a[hidden]{display:none}
+.dph{font-size:20px;margin:6px 0 10px}
 .manbox{max-width:none;margin-top:16px}
 .pform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pform .fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
@@ -368,6 +370,78 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .lfilter button[aria-pressed=true]{color:var(--lt);background:var(--lc);border-color:var(--lc)}
 .lfilter button[aria-pressed=true] i{background:var(--lt)!important}
 .lfilter .tipp{pointer-events:none;align-self:center;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;border-radius:7px}
+</style>
+
+<section id="v-dienstplan" hidden>
+  <h1 class="title">Dienstplan</h1>
+  <p class="sub">Aus allen Fahrten im gewählten Zeitraum werden Umläufe gebildet (ein Bus fährt nacheinander Fahrten, auch auf verschiedenen Linien) und daraus Dienste von meist 2–3 Stunden geschnitten. Fahrer wählst du je Dienst, Busse je Umlauf.</p>
+  <div class="dpform">
+    <label class="fld"><span>Datum</span><input type="date" id="dpDatum"></label>
+    <label class="fld"><span>von</span><input type="time" id="dpVon" value="14:00"></label>
+    <label class="fld"><span>bis</span><input type="time" id="dpBis" value="22:00"></label>
+    <label class="fld"><span>Dienstlänge</span><select id="dpLaenge"><option value="90-150">1,5–2,5 Std</option><option value="120-180" selected>2–3 Std</option><option value="150-210">2,5–3,5 Std</option><option value="180-240">3–4 Std</option></select></label>
+    <label class="fld"><span>Wendezeit mind.</span><select id="dpWende"><option value="0">0 Min</option><option value="2">2 Min</option><option value="3" selected>3 Min</option><option value="5">5 Min</option><option value="8">8 Min</option></select></label>
+    <label class="fld"><span>Leerfahrten</span><select id="dpLeer"><option value="0">keine</option><option value="10" selected>erlaubt (10 Min)</option><option value="20">erlaubt (20 Min)</option></select></label>
+    <label class="fld"><span>Umläufe</span><select id="dpArt"><option value="neu" selected>neu bilden (Linienwechsel)</option><option value="kurs">wie im Fahrplan (Kurs)</option></select></label>
+    <div class="fld"><span>&nbsp;</span><button type="button" class="jetzt an" id="dpErstellen">Plan erstellen</button></div>
+  </div>
+  <div class="dpleiste"><span id="dpStatus" class="hint"></span><span class="sp"></span><button type="button" class="klein" id="dpDrucken" hidden>Dienstkarten drucken</button><button type="button" class="klein an" id="dpSpeichern" hidden>Plan speichern</button></div>
+  <div id="dpErgebnis"></div>
+  <div class="dpstamm">
+    <div class="nutzer"><h2>Busdatenbank</h2><p class="hint">Fahrzeuge für die Umläufe. Wagennummer wie im Spiel (z. B. 3501).</p>
+      <div class="chips" id="dpBusse"></div>
+      <div class="dczeile dpz"><input id="dpBusNr" placeholder="Wagennummer, z. B. 3501"><input id="dpBusTyp" placeholder="Typ, z. B. MAN Lion's City"><button type="button" class="jetzt" id="dpBusAdd">Hinzufügen</button></div></div>
+    <div class="nutzer"><h2>Fahrer</h2><p class="hint">Alle mit Discord verknüpften Fahrer (🎧) plus diese Namen.</p>
+      <div class="chips" id="dpFahrer"></div>
+      <div class="dczeile dpz"><input id="dpFahrerName" placeholder="Roblox-Name"><button type="button" class="jetzt" id="dpFahrerAdd">Hinzufügen</button></div></div>
+  </div>
+</section>
+
+<style>
+.dpform{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:1100px}
+.dpform .fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.dpform input,.dpform select{height:44px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 12px;font-size:15px;color:var(--ink);width:100%}
+.dpform .jetzt{height:44px;width:100%}
+.jetzt.an,.klein.an{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media(max-width:800px){.dpform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.dpleiste{display:flex;gap:8px;align-items:center;margin:16px 0 10px;flex-wrap:wrap}.dpleiste .sp{flex:1}
+.dpsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.dpsum div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}.dpsum b{display:block;font:600 26px Sora,sans-serif}.dpsum span{font-size:13px;color:var(--mut)}
+.gantt{border:1px solid var(--line);border-radius:16px;overflow:auto;margin-bottom:20px;background:var(--bg);max-height:70vh}
+.grow{display:grid;grid-template-columns:150px var(--gb,900px);border-top:1px solid var(--line);min-height:54px}
+.grow:first-child{border-top:0;position:sticky;top:0;z-index:3;background:var(--bg);min-height:30px}
+.glab{padding:6px 10px;display:grid;gap:4px;align-content:center;border-right:1px solid var(--line);position:sticky;left:0;background:var(--bg);z-index:2;font-size:13px}
+.glab b{font-size:14px}
+.glab select{height:30px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;color:var(--ink);padding:0 6px}
+.glab select.konflikt{border-color:var(--rot);color:var(--rot)}
+.gbahn{position:relative}
+.gdienst{position:absolute;top:3px;bottom:3px;border-radius:8px;border:1.5px dashed var(--mut);background:color-mix(in srgb,var(--acc2) 6%,transparent)}
+.gdienst span{position:absolute;left:5px;bottom:2px;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;max-width:calc(100% - 8px)}
+.gfahrt{position:absolute;top:8px;height:22px;border-radius:5px;font:700 11px Inter,sans-serif;display:grid;place-items:center;overflow:hidden;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px var(--bg)}
+.gleer{position:absolute;top:18px;height:2px;background:repeating-linear-gradient(90deg,var(--mut) 0 4px,transparent 4px 8px)}
+.gkopf{position:relative;height:30px;font-size:11px;color:var(--mut)}
+.gkopf i{position:absolute;top:8px;font-style:normal;transform:translateX(-50%)}
+.dptab{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.drow{display:grid;grid-template-columns:60px 110px 64px minmax(0,1fr) minmax(0,1.2fr) 190px 36px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.drow:first-child{border-top:0}.drow.kopf{background:var(--panel);color:var(--mut);font-size:12px}
+.drow select{height:36px;border:1px solid var(--line);background:var(--panel);border-radius:9px;color:var(--ink);padding:0 8px;width:100%}
+.drow select.konflikt{border-color:var(--rot);color:var(--rot)}
+.drow .auf{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.ddet{grid-column:1/-1;font-size:13px;color:var(--mut);display:grid;gap:2px;padding:4px 0 2px}
+.ddet[hidden]{display:none}
+.ddet div{display:grid;grid-template-columns:96px 54px minmax(0,1fr) 90px;gap:8px}
+@media(max-width:900px){.drow{grid-template-columns:52px minmax(0,1fr) 36px}.drow > :nth-child(3),.drow > :nth-child(4),.drow > :nth-child(5){display:none}.drow > :nth-child(6){grid-column:1/3}.drow.kopf{display:none}.ddet div{grid-template-columns:86px 40px minmax(0,1fr)}.ddet div > :nth-child(4){display:none}}
+@media(max-width:600px){.grow{grid-template-columns:96px var(--gb,900px)}.glab{padding:6px}.dpsum{grid-template-columns:1fr 1fr 1fr}.dpsum b{font-size:20px}}
+.dpstamm{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dpstamm .nutzer{max-width:none}
+.dpz{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+@media(max-width:800px){.dpstamm{grid-template-columns:minmax(0,1fr)}.dpz{grid-template-columns:minmax(0,1fr)}}
+.dkarten{display:none}
+@media print{
+  body>*:not(.druck){display:none!important}
+  .druck{display:block!important}
+  .dkarte{break-inside:avoid;border:1px solid #000;border-radius:8px;padding:12px 14px;margin:0 0 12px;font:12px/1.4 Inter,sans-serif;color:#000}
+  .dkarte h3{font-size:16px;margin:0 0 6px}.dkarte table{width:100%;border-collapse:collapse}.dkarte td,.dkarte th{text-align:left;padding:3px 4px;border-bottom:1px solid #ccc}
+}
 </style>
 
 <section id="v-meldungen" hidden>
@@ -1378,10 +1452,10 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = !(an && admin.rolle === "admin");
-  $("navLeit").hidden = !an;
+  $("navLeit").hidden = !an; $("navDienst").hidden = !an;
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
-  if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle") location.hash = "#karte"; }
+  if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle" || location.hash === "#dienstplan") location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
@@ -1843,6 +1917,183 @@ $("mAdd").onclick = () => {
   manSenden({ neu: { linie: $("mLinie").value, fahrten, ab: $("mAb").value, bis: $("mBis").value, art: $("mArt").value, min, grund: $("mGrund").value.trim(), ende: Date.now() + +$("mDauer").value * 60000 } });
 };
 
+// ===================== Dienstplan (Shiftplan) =====================
+// 1) Fahrten im Zeitraum -> 2) Umläufe (ein Bus fährt Fahrten nacheinander, Linienwechsel erlaubt, Wende- und Leerfahrzeit)
+// -> 3) Dienste: jeden Umlauf an Wendepunkten in Stücke von min..max Minuten schneiden (Ablösung am Halt)
+let DP = { busse: [], fahrer: [], discordFahrer: [], plaene: {} }, PLAN = null, dpGeladen = false, dpUngespeichert = false;
+const heuteISO = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
+const halteName = id => ST[id]?.kurz || ST[id]?.lang || id;
+const hmx = m => hm(((m % 1440) + 1440) % 1440);
+const dauerText = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")} h`;
+function dpOptionen() {
+  const [minS, maxS] = $("dpLaenge").value.split("-").map(Number);
+  const von = toMin($("dpVon").value) ?? 0; let bis = toMin($("dpBis").value) ?? 1440;
+  if (bis <= von) bis += 1440; // über Mitternacht
+  return { von, bis, minS, maxS, wende: +$("dpWende").value, leer: +$("dpLeer").value, art: $("dpArt").value, ruest: 5 };
+}
+function planBilden(o) {
+  const fahrten = [];
+  for (const f of FAHRTEN) {
+    if (stoerung(f).ausfall) continue;
+    for (const tag of [0, 1440]) {
+      const ab = f.start + tag; if (ab < o.von || ab >= o.bis) continue;
+      fahrten.push({ id: f.id, linie: f.linie, kurs: f.kurs, ab, an: ab + (f.ende - f.start), von: f.halte[0].st, nach: f.halte.at(-1).st });
+    }
+  }
+  fahrten.sort((a, b) => a.ab - b.ab || a.an - b.an);
+  const uml = [];
+  if (o.art === "kurs") {
+    const nachKurs = {};
+    for (const t of fahrten) (nachKurs[t.linie + "/" + t.kurs] ||= []).push({ ...t });
+    for (const liste of Object.values(nachKurs)) uml.push({ fahrten: liste });
+  } else {
+    for (const t of fahrten) {
+      let best = null, leer = false;
+      for (const u of uml) { // gleicher Halt und frei: der Bus mit der kürzesten Standzeit (so mischen sich die Linien)
+        const l = u.fahrten.at(-1);
+        if (l.nach === t.von && l.an + o.wende <= t.ab && (!best || l.an > best.fahrten.at(-1).an)) best = u;
+      }
+      if (!best && o.leer) for (const u of uml) { // sonst Leerfahrt von einem anderen Halt
+        const l = u.fahrten.at(-1);
+        if (l.an + o.leer + o.wende <= t.ab && (!best || l.an > best.fahrten.at(-1).an)) { best = u; leer = true; }
+      }
+      if (best) best.fahrten.push({ ...t, leer }); else uml.push({ fahrten: [{ ...t }] });
+    }
+  }
+  uml.sort((a, b) => a.fahrten[0].ab - b.fahrten[0].ab);
+  uml.forEach((u, i) => { u.id = "U" + String(i + 1).padStart(2, "0"); u.bus = ""; });
+  const dienste = [];
+  for (const u of uml) {
+    const eigene = []; let stueck = [];
+    const fertig = () => { if (stueck.length) eigene.push(stueck); stueck = []; };
+    for (const t of u.fahrten) {
+      if (stueck.length) {
+        const beginn = stueck[0].ab - o.ruest, bisher = stueck.at(-1).an - beginn;
+        if (t.an - beginn > o.maxS || (bisher >= o.minS && t.ab - stueck.at(-1).an >= 20)) fertig(); // zu lang oder lange Wende nach genug Zeit
+      }
+      stueck.push(t);
+    }
+    fertig();
+    // sehr kurzes letztes Stück an das vorige hängen, wenn es dann nicht viel zu lang wird
+    if (eigene.length >= 2) {
+      const a = eigene.at(-2), b = eigene.at(-1);
+      if (b.at(-1).an - b[0].ab < 45 && b.at(-1).an - a[0].ab + o.ruest <= o.maxS + 30) { a.push(...b); eigene.pop(); }
+    }
+    for (const st of eigene) dienste.push({ umlauf: u.id, fahrten: st.map(t => t.id + "@" + t.ab), ab: st[0].ab });
+  }
+  dienste.sort((a, b) => a.ab - b.ab);
+  dienste.forEach((d, i) => { d.id = "D" + String(i + 1).padStart(2, "0"); d.fahrer = ""; delete d.ab; });
+  return { datum: $("dpDatum").value, opt: o, umlaeufe: uml, dienste, fahrtenAnzahl: fahrten.length };
+}
+function fahrtVon(schl) { for (const u of PLAN.umlaeufe) { const t = u.fahrten.find(x => x.id + "@" + x.ab === schl); if (t) return t; } return null; }
+function dienstInfo(d) {
+  const ts = d.fahrten.map(fahrtVon).filter(Boolean);
+  const beginn = ts[0].ab - PLAN.opt.ruest, ende = ts.at(-1).an;
+  return { ts, beginn, ende, dauer: ende - beginn, linien: [...new Set(ts.map(t => t.linie))], abOrt: ts[0].von, endOrt: ts.at(-1).nach, leer: ts.filter(t => t.leer).length };
+}
+function alleFahrer() { return [...new Set([...(DP.discordFahrer || []), ...(DP.fahrer || [])])].sort((a, b) => a.localeCompare(b, "de")); }
+const linBadge = l => linieBadge(DB.Linien[l] || { LineText: l, LineColor: "#555", TextColor: "#fff" });
+function dpZeigen() {
+  const ziel = $("dpErgebnis");
+  $("dpSpeichern").hidden = $("dpDrucken").hidden = !PLAN || !PLAN.dienste.length;
+  if (!PLAN) { ziel.innerHTML = `<div class="empty"><h3>Noch kein Plan für diesen Tag</h3>Zeitraum wählen und „Plan erstellen“ tippen.</div>`; return; }
+  if (!PLAN.dienste.length) { ziel.innerHTML = `<div class="empty"><h3>Keine Fahrten</h3>Im gewählten Zeitraum fährt keine Linie.</div>`; return; }
+  const o = PLAN.opt, span = o.bis - o.von, pct = t => ((t - o.von) / span * 100).toFixed(3) + "%", br = (a, b) => Math.max(0.35, (b - a) / span * 100).toFixed(3) + "%";
+  const infos = PLAN.dienste.map(d => ({ d, ...dienstInfo(d) }));
+  const konflikt = new Set();
+  for (const a of infos) for (const b of infos) if (a !== b && a.d.fahrer && a.d.fahrer === b.d.fahrer && a.beginn < b.ende && b.beginn < a.ende) konflikt.add(a.d.id);
+  const busKonflikt = new Set(), gesehen = {};
+  for (const u of PLAN.umlaeufe) if (u.bus) { if (gesehen[u.bus]) { busKonflikt.add(u.id); busKonflikt.add(gesehen[u.bus]); } gesehen[u.bus] = u.id; }
+  const leerAnz = PLAN.umlaeufe.reduce((a, u) => a + u.fahrten.filter(t => t.leer).length, 0);
+  const wechsel = PLAN.umlaeufe.filter(u => new Set(u.fahrten.map(t => t.linie)).size > 1).length;
+  const offenF = PLAN.dienste.filter(d => !d.fahrer).length, offenB = PLAN.umlaeufe.filter(u => !u.bus).length;
+  const busOpt = sel => `<option value="">– Bus –</option>` + (DP.busse || []).map(b => `<option value="${esc(b.nr)}"${b.nr === sel ? " selected" : ""}>${esc(b.nr)}${b.typ ? " · " + esc(b.typ) : ""}</option>`).join("") + (sel && !(DP.busse || []).some(b => b.nr === sel) ? `<option selected>${esc(sel)}</option>` : "");
+  const fahrerOpt = sel => `<option value="">– Fahrer –</option>` + alleFahrer().map(n => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("") + (sel && !alleFahrer().includes(sel) ? `<option selected>${esc(sel)}</option>` : "");
+  let achse = ""; for (let h = Math.ceil(o.von / 60) * 60; h <= o.bis; h += 60) achse += `<i style="left:${pct(h)}">${hmx(h)}</i>`;
+  const breite = Math.max(900, Math.round(span * 4.5));
+  ziel.innerHTML = `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${wechsel}</b><span>Umläufe mit Linienwechsel</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste (${o.minS / 60}–${o.maxS / 60} h)</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
+  <h2 class="dph">Umläufe</h2>
+  <div class="gantt" style="--gb:${breite}px"><div class="grow"><div class="glab"><b>Umlauf · Bus</b></div><div class="gkopf">${achse}</div></div>
+  ${PLAN.umlaeufe.map(u => {
+    const ds = infos.filter(i => i.d.umlauf === u.id);
+    let leer = "";
+    u.fahrten.forEach((t, k) => { if (t.leer && k > 0) leer += `<div class="gleer" style="left:${pct(u.fahrten[k - 1].an)};width:${br(u.fahrten[k - 1].an, t.ab)}" title="Leerfahrt ${esc(halteName(u.fahrten[k - 1].nach))} → ${esc(halteName(t.von))}"></div>`; });
+    return `<div class="grow"><div class="glab"><b>${u.id}</b><select data-ubus="${u.id}" class="${busKonflikt.has(u.id) ? "konflikt" : ""}" aria-label="Bus für ${u.id}">${busOpt(u.bus)}</select></div><div class="gbahn">
+      ${ds.map(i => `<div class="gdienst" style="left:${pct(i.beginn)};width:${br(i.beginn, i.ende)}"><span>${i.d.id}${i.d.fahrer ? " · " + esc(i.d.fahrer) : ""}</span></div>`).join("")}${leer}
+      ${u.fahrten.map(t => { const L = DB.Linien[t.linie]; return `<div class="gfahrt" data-fahrt="${esc(t.id)}" style="left:${pct(t.ab)};width:${br(t.ab, t.an)};background:${esc(L?.LineColor || "#555")};color:${esc(L?.TextColor || "#fff")}" title="${hmx(t.ab)}–${hmx(t.an)} · Linie ${esc(L?.LineText || t.linie)} · ${esc(halteName(t.von))} → ${esc(halteName(t.nach))} · Fahrt ${esc(t.id)}">${esc(L?.LineText || t.linie)}</div>`; }).join("")}
+    </div></div>`;
+  }).join("")}</div>
+  <h2 class="dph">Dienste</h2>
+  <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Umlauf · Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
+  ${infos.map(i => {
+    const u = PLAN.umlaeufe.find(x => x.id === i.d.umlauf);
+    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${u.bus ? " · Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" ")}</span><span>${esc(halteName(i.abOrt))} → ${esc(halteName(i.endOrt))}${i.leer ? ` · ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
+      <select data-dfahrer="${i.d.id}" class="${konflikt.has(i.d.id) ? "konflikt" : ""}" aria-label="Fahrer für ${i.d.id}">${fahrerOpt(i.d.fahrer)}</select>
+      <button type="button" class="auf" data-dauf="${i.d.id}" aria-label="Fahrten von ${i.d.id} anzeigen">▾</button>
+      <div class="ddet" hidden id="det-${i.d.id}">${i.ts.map(t => `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>Fahrt ${esc(t.id)}</span></div>`).join("")}</div></div>`;
+  }).join("")}</div>
+  ${konflikt.size ? `<p class="weg" style="margin-top:8px">Rot: Fahrer ist zur selben Zeit in zwei Diensten.</p>` : ""}${busKonflikt.size ? `<p class="weg">Rot: Bus ist mehreren Umläufen zugeteilt.</p>` : ""}`;
+  ziel.querySelectorAll("[data-ubus]").forEach(s => s.onchange = () => { PLAN.umlaeufe.find(u => u.id === s.dataset.ubus).bus = s.value; dpGeaendert(); });
+  ziel.querySelectorAll("[data-dfahrer]").forEach(s => s.onchange = () => { PLAN.dienste.find(d => d.id === s.dataset.dfahrer).fahrer = s.value; dpGeaendert(); });
+  ziel.querySelectorAll("[data-dauf]").forEach(b => b.onclick = () => { const el = $("det-" + b.dataset.dauf); el.hidden = !el.hidden; b.textContent = el.hidden ? "▾" : "▴"; });
+  ziel.querySelectorAll("[data-fahrt]").forEach(el => el.onclick = () => { const f = fahrt(el.dataset.fahrt); if (f) zeigeFahrt(f); });
+}
+function dpGeaendert() { dpUngespeichert = true; $("dpStatus").textContent = "Nicht gespeichert"; const y = scrollY; dpZeigen(); scrollTo(0, y); }
+async function dpAnfrage(body) {
+  const r = await fetch(QUELLE + "/dienstplan", body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  DP = d; dpStamm(); return d;
+}
+function dpStamm() {
+  $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>🚌 ${esc(b.nr)}${b.typ ? " · " + esc(b.typ) : ""} <button type="button" data-busweg="${esc(b.nr)}" aria-label="${esc(b.nr)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Busse eingetragen.</span>`;
+  $("dpFahrer").innerHTML = (DP.discordFahrer || []).map(n => `<label title="mit Discord verknüpft">🎧 ${esc(n)}</label>`).join("") + (DP.fahrer || []).map(n => `<label>👤 ${esc(n)} <button type="button" data-fweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Fahrer.</span>`;
+  $("dpBusse").querySelectorAll("[data-busweg]").forEach(b => b.onclick = () => dpAnfrage({ busse: DP.busse.filter(x => x.nr !== b.dataset.busweg) }).then(dpZeigen));
+  $("dpFahrer").querySelectorAll("[data-fweg]").forEach(b => b.onclick = () => dpAnfrage({ fahrer: DP.fahrer.filter(x => x !== b.dataset.fweg) }).then(dpZeigen));
+}
+async function dpOeffnen() {
+  if (!$("dpDatum").value) $("dpDatum").value = heuteISO();
+  if (!dpGeladen && admin && quelleOk) {
+    dpGeladen = true;
+    try { await dpAnfrage(); dpTagLaden(); } catch (e) { dpGeladen = false; $("dpStatus").textContent = e.message; dpZeigen(); }
+  } else dpZeigen();
+}
+function dpTagLaden() {
+  const p = DP.plaene?.[$("dpDatum").value];
+  PLAN = p ? JSON.parse(JSON.stringify(p)) : null; dpUngespeichert = false;
+  if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpStatus").textContent = `Gespeichert von ${p.von} · ${uhrVon(p.gespeichert)}`; }
+  else $("dpStatus").textContent = "";
+  dpZeigen();
+}
+$("dpDatum").onchange = () => { if (dpUngespeichert && !confirm("Ungespeicherte Änderungen verwerfen?")) return; dpTagLaden(); };
+$("dpErstellen").onclick = () => {
+  if (PLAN && PLAN.dienste.some(d => d.fahrer) && !confirm("Plan neu erstellen? Zugeteilte Fahrer und Busse gehen verloren.")) return;
+  PLAN = planBilden(dpOptionen());
+  dpUngespeichert = true; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
+  dpZeigen();
+};
+$("dpSpeichern").onclick = async () => {
+  try { await dpAnfrage({ plan: PLAN }); dpUngespeichert = false; $("dpStatus").textContent = "Gespeichert · für alle Disponenten sichtbar"; } catch (e) { $("dpStatus").textContent = e.message; }
+};
+$("dpBusAdd").onclick = async () => {
+  const nr = $("dpBusNr").value.trim(); if (!nr) return;
+  try { await dpAnfrage({ busse: [...(DP.busse || []).filter(b => b.nr !== nr), { nr, typ: $("dpBusTyp").value.trim() }] }); $("dpBusNr").value = $("dpBusTyp").value = ""; dpZeigen(); } catch (e) { alert(e.message); }
+};
+$("dpFahrerAdd").onclick = async () => {
+  const n = $("dpFahrerName").value.trim(); if (!n) return;
+  try { await dpAnfrage({ fahrer: [...new Set([...(DP.fahrer || []), n])] }); $("dpFahrerName").value = ""; dpZeigen(); } catch (e) { alert(e.message); }
+};
+// Dienstkarten zum Ausdrucken (oder im Druckdialog als PDF speichern)
+$("dpDrucken").onclick = () => {
+  document.querySelector(".druck")?.remove();
+  const div = document.createElement("div"); div.className = "druck dkarten";
+  div.innerHTML = PLAN.dienste.map(d => { const i = dienstInfo(d), u = PLAN.umlaeufe.find(x => x.id === d.umlauf);
+    return `<div class="dkarte"><h3>Dienst ${d.id} · ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} · Fahrer: <b>${esc(d.fahrer || "–")}</b> · Umlauf ${d.umlauf} · Bus <b>${esc(u.bus || "–")}</b> · Dienstbeginn ${hmx(i.beginn)} in ${esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
+    <table><tr><th>Zeit</th><th>Linie</th><th>Kurs</th><th>Fahrt</th><th>von → nach</th></tr>${i.ts.map(t => `<tr><td>${hmx(t.ab)}–${hmx(t.an)}</td><td>${esc(DB.Linien[t.linie]?.LineText || t.linie)}</td><td>${esc(t.kurs || "")}</td><td>${esc(t.id)}</td><td>${t.leer ? "(Leerfahrt) " : ""}${esc(ST[t.von]?.lang || t.von)} → ${esc(ST[t.nach]?.lang || t.nach)}</td></tr>`).join("")}</table>
+    <p>Dienstende ${hmx(i.ende)} in ${esc(ST[i.endOrt]?.lang || i.endOrt)}</p></div>`; }).join("");
+  document.body.appendChild(div); print();
+};
+
 // Discord-Verknüpfungen (jeder angemeldete Disponent; die Liste gilt für alle Accounts)
 let DCL = null;
 function dcBekannt() {
@@ -1901,10 +2152,10 @@ const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden || !$("v-lei
 roKarte.observe($("karte"));
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "abfahrten", "linien", "karte", "meldungen", "leitstelle"];
+const VIEWS = ["suche", "abfahrten", "linien", "karte", "meldungen", "leitstelle", "dienstplan"];
 function route() {
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
-  if (v === "leitstelle" && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  if ((v === "leitstelle" || v === "dienstplan") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
   const mw = document.querySelector(".mapwrap");
   if (v === "leitstelle" && mw.parentElement !== $("leitKarteHier")) { $("leitKarteHier").appendChild(mw); ansicht = null; }
@@ -1913,6 +2164,7 @@ function route() {
   document.querySelectorAll("#nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v) || a.removeAttribute("aria-current"));
   document.querySelectorAll("#nav a").forEach(a => { if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); });
   aktualisieren();
+  if (v === "dienstplan") dpOeffnen();
 }
 function aktualisieren() {
   if (demo) demoEchtzeit();
