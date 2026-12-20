@@ -6,7 +6,7 @@
 // POST /strassen  (Roblox, mit Token)  -> Straßennetz aus dem Spiel (einmal pro Serverstart)
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
-// POST /meldungen (Website, Passwort)  -> { neu: {...} } eintragen oder { loeschen: id } entfernen
+// POST /meldungen (Website, Passwort)  -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Passwort für Meldungen; fehlt es, gilt TOKEN)
 
 import { DurableObject } from "cloudflare:workers";
@@ -69,6 +69,11 @@ export class Speicher extends DurableObject {
           if (!art) return json({ fehler: "Art fehlt" }, 400);
           const m = { ...d.neu, Art: art, id: crypto.randomUUID().slice(0, 8), erstellt: Date.now() };
           liste.push(m);
+        } else if (d.aendern && d.meldung && typeof d.meldung === "object") {
+          const i = liste.findIndex(m => m.id === String(d.aendern));
+          if (i < 0) return json({ fehler: "Meldung nicht gefunden" }, 404);
+          const art = ["Baustellen", "Stoerungen", "Steigaenderungen"].includes(d.meldung.Art) ? d.meldung.Art : liste[i].Art;
+          liste[i] = { ...d.meldung, Art: art, id: liste[i].id, erstellt: liste[i].erstellt, geaendert: Date.now() };
         } else if (d.loeschen) {
           liste = liste.filter(m => m.id !== String(d.loeschen));
         } else return json({ fehler: "neu oder loeschen fehlt" }, 400);
