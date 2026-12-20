@@ -227,7 +227,7 @@ async function detail(id) {
     <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} · ${esc(l.action)} · ${esc(l.actor)}${l.detail ? " · " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
 
   $("zur").onclick = () => { sel = null; $("wrap").classList.remove("detail"); liste(); start(); };
-  const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` · Discord-Rolle ${r.role}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
+  const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` · Discord-Rolle ${r.role}` : "") + (r.dm ? ` · ${r.dm}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
   $("main").querySelectorAll(".rate button").forEach(b => b.onclick = async () => {
     const p = +b.dataset.p, on = b.getAttribute("aria-pressed") === "true";
     await act({ action: "rate", qid: b.dataset.q, points: on ? null : p });
