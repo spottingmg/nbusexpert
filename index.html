@@ -1788,10 +1788,11 @@ function piep(muster = [880, 660]) {
   } catch (e) {}
 }
 function benachrichtigen(al) {
-  const neu = al.filter(x => !alarmeAlt.has(x.key) && x.stufe !== "sw-zu" && !quittiert.has(x.key));
+  // Ton und Browser-Hinweis nur bei neuen Sprechwünschen und Notrufen (Verspätungen stehen nur still in der Liste)
+  const neu = al.filter(x => !alarmeAlt.has(x.key) && x.art === "sw" && x.stufe !== "sw-zu" && !quittiert.has(x.key));
   alarmeAlt = new Set(al.map(x => x.key));
   if (!neu.length) return;
-  piep(neu.some(x => x.not) ? [1200, 800, 1200, 800, 1200, 800] : neu.some(x => x.art === "sw") ? [988, 784, 988] : [660, 520]);
+  piep(neu.some(x => x.not) ? [1200, 800, 1200, 800, 1200, 800] : [988, 784, 988]);
   if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
     const x = neu[0];
     try { new Notification("N-Bus Leitstelle", { body: alarmText(x).titel + " – " + alarmText(x).text, tag: x.key }); } catch (e) {}
