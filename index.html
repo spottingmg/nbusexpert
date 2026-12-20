@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>N-Bus Auskunft</title>
-<meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche, Abfahrtstafel je Haltestelle, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
+<meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche, Abfahrtstafel je Haltestelle, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Unten steht eine Stellenanzeige, über die man sich als Busfahrer bewerben kann. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -40,6 +40,8 @@ header{display:flex;align-items:center;gap:16px;padding:14px max(4vw,16px);borde
 nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
 nav a{padding:10px 14px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:500;white-space:nowrap;min-height:44px;display:flex;align-items:center}
 nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
+nav a.job{color:var(--acc);font-weight:600}
+nav a.job:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .anm{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;white-space:nowrap}
 .anm.an{background:var(--acc);color:#fff;border-color:var(--acc)}
 .anmdlg{max-width:420px}.anmdlg form{display:grid;gap:12px;padding:22px}.anmdlg h2{font-size:22px}
@@ -64,6 +66,7 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel)}
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
     <a href="#meldungen">Meldungen</a>
+    <a class="job" href="bewerbung.html">Fahrer werden</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
   </nav>
@@ -503,6 +506,62 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .mk .k2{color:var(--mut);font-size:14px}
 .mk button{justify-self:start;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;margin-top:4px}
 </style>
+
+<style>
+.ad{margin-top:48px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:22px;overflow:hidden;border:1px solid var(--line)}
+.ad .pic{background:var(--acc);display:grid;place-items:center;padding:28px;position:relative;min-height:220px}
+.ad .pic svg{width:100%;max-width:360px;height:auto}
+.ad .pic .lab{position:absolute;top:16px;left:16px;background:#fff;color:#0b0e14;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px}
+.ad .txt{padding:clamp(22px,3.5vw,40px);background:var(--panel)}
+.ad h2{font-size:clamp(28px,4vw,42px);letter-spacing:-.02em;margin-bottom:10px}
+.ad p{color:var(--mut);margin:0 0 18px;max-width:60ch}
+.ad ul{list-style:none;margin:0 0 24px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px}
+.ad li{display:flex;gap:10px;align-items:flex-start;font-weight:500}
+.ad li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);margin-top:8px;flex:none}
+.ad .cta{display:flex;gap:10px;flex-wrap:wrap}
+.ad .cta a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:12px;font-weight:600;text-decoration:none}
+.ad .go1{background:var(--acc);color:#fff}.ad .go1:hover{filter:brightness(1.1)}
+.ad .go2{border:1px solid var(--line);color:var(--ink);background:var(--bg)}
+.ad small{display:block;color:var(--mut);margin-top:14px;font-size:13px}
+main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad{display:none}
+@media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:180px}}
+</style>
+<aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
+  <div class="pic">
+    <span class="lab">Stellenanzeige</span>
+    <svg viewBox="0 0 260 110" role="img" aria-label="Citaro-Linienbus von der Seite">
+      <rect x="6" y="14" width="246" height="72" rx="12" fill="#fff"/>
+      <rect x="6" y="70" width="246" height="16" rx="4" fill="#e9ecf1"/>
+      <rect x="14" y="22" width="34" height="36" rx="5" fill="#0b0e14"/>
+      <rect x="52" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
+      <rect x="76" y="22" width="40" height="30" rx="4" fill="#0b0e14"/>
+      <rect x="120" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
+      <rect x="144" y="22" width="40" height="30" rx="4" fill="#0b0e14"/>
+      <rect x="188" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
+      <rect x="212" y="22" width="34" height="30" rx="4" fill="#0b0e14"/>
+      <rect x="16" y="26" width="30" height="9" rx="2" fill="#ffb000"/>
+      <text x="31" y="33" text-anchor="middle" font-size="7" font-weight="700" fill="#0b0e14" font-family="Inter,sans-serif">349</text>
+      <circle cx="44" cy="88" r="13" fill="#0b0e14"/><circle cx="44" cy="88" r="5" fill="#9aa3b2"/>
+      <circle cx="204" cy="88" r="13" fill="#0b0e14"/><circle cx="204" cy="88" r="5" fill="#9aa3b2"/>
+      <rect x="6" y="60" width="246" height="4" fill="#ff1950"/>
+    </svg>
+  </div>
+  <div class="txt">
+    <h2>Busfahrer gesucht</h2>
+    <p>Die Neustädter Busgesellschaft sucht Fahrerinnen und Fahrer für Linie 349 zwischen Neustadt und Hohenbrück. Du fährst nach echtem Fahrplan, mit Bordrechner und Leitstelle.</p>
+    <ul>
+      <li>Citaro C2 Solo mit 2 oder 3 Türen und C2 LE</li>
+      <li>Linie und Kurs am IBIS anmelden, Echtzeit auf dieser Seite</li>
+      <li>Leitstelle per Sprechwunsch, Team auf Discord</li>
+      <li>Rollenspiel mit festen Abläufen, aber ohne Stress</li>
+    </ul>
+    <div class="cta">
+      <a class="go1" href="bewerbung.html">Jetzt bewerben</a>
+      <a class="go2" href="https://discord.gg/jGZebHBjCJ" target="_blank" rel="noopener">Zum Discord</a>
+    </div>
+    <small>Die Bewerbung dauert etwa 60 Minuten. Du brauchst einen Discord-Account auf unserem Server und deinen Roblox-Account.</small>
+  </div>
+</aside>
 
 <style>
 .foot{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;align-items:center;color:var(--mut);font-size:14px}
