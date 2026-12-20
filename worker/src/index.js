@@ -38,11 +38,13 @@ export class Speicher extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.echtzeit = {}; // [Umlauf] = { ...Daten, server, empfangen }
+    this.fahrzeuge = {}; // [Fahrzeug] = { Linie, Route, Ziel, Front, Position, ..., server, empfangen }
     this.letzteMeldung = null;
     // Cloudflare legt den Speicher nach kurzer Ruhe schlafen: Stand aus dem Speicher zurückholen
     ctx.blockConcurrencyWhile(async () => {
-      const d = await ctx.storage.get(["echtzeit", "letzteMeldung"]);
+      const d = await ctx.storage.get(["echtzeit", "letzteMeldung", "fahrzeuge"]);
       this.echtzeit = d.get("echtzeit") || {};
+      this.fahrzeuge = d.get("fahrzeuge") || {};
       this.letzteMeldung = d.get("letzteMeldung") || null;
     });
   }
@@ -160,8 +162,10 @@ export class Speicher extends DurableObject {
         // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind beendet: Ist-Zeiten bleiben gespeichert
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {}))) e.beendet = true;
         for (const [u, e] of Object.entries(d.fahrten || {})) this.echtzeit[u] = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
+        for (const [n, f] of Object.entries(this.fahrzeuge)) if (f.server === server && !(n in (d.fahrzeuge || {}))) delete this.fahrzeuge[n];
+        for (const [n, f] of Object.entries(d.fahrzeuge || {})) this.fahrzeuge[n] = { ...f, server, empfangen: jetzt };
         this.letzteMeldung = jetzt;
-        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt });
+        await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
       }
       const fahrten = {};
@@ -171,7 +175,13 @@ export class Speicher extends DurableObject {
         const { server, empfangen, ...rest } = e;
         fahrten[u] = { ...rest, Alter: Math.round((jetzt - empfangen) / 1000) };
       }
-      return json({ stand: Math.floor(jetzt / 1000), letzteMeldung: this.letzteMeldung ? Math.floor(this.letzteMeldung / 1000) : null, fahrten });
+      const fahrzeuge = {};
+      for (const [n, f] of Object.entries(this.fahrzeuge)) {
+        if (jetzt - f.empfangen > GUELTIG_MS) { delete this.fahrzeuge[n]; continue; }
+        const { server, empfangen, ...rest } = f;
+        fahrzeuge[n] = rest;
+      }
+      return json({ stand: Math.floor(jetzt / 1000), letzteMeldung: this.letzteMeldung ? Math.floor(this.letzteMeldung / 1000) : null, fahrten, fahrzeuge });
     }
     return json({ fehler: "unbekannt" }, 404);
   }
