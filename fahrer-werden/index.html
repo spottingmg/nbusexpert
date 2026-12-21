@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#e8083f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="../logo/n-rot.png">
 <title>Fahrer werden – N-Bus</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3ddc84);--rot:light-dark(#cf1030,#ff5a6b);--gelb:light-dark(#9a6700,#f5c542);--ease:cubic-bezier(.22,1,.36,1)}
@@ -107,11 +108,17 @@ header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);-
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
+
+/* Logo in der Kopfzeile: breit „N-Bus“, auf schmalen Bildschirmen nur das „N“ */
+header .lg-gross,header .lg-klein{display:block;height:24px;width:auto}
+header .lg-klein{display:none}
+@media(max-width:480px){header .lg-gross{display:none}header .lg-klein{display:block}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <div class="mark"><i>N</i>N-Bus</div>
+  <div class="mark"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"></div>
   <div class="who" id="who" hidden><span id="whoName"></span><button class="btn sec small" id="logout">Abmelden</button></div>
 </header>
 <main id="app"><p class="mut"><span class="spin"></span> Lädt …</p></main>

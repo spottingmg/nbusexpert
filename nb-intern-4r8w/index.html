@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#e8083f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../logo/n-rot.png">
 <title>N-Bus Auskunft</title>
 <meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche und Abfahrtstafel auf einer Seite, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Unten steht eine Stellenanzeige, über die man sich als Busfahrer bewerben kann. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
 <style>
@@ -43,6 +44,12 @@ header .anm.an::before{background:#fff}
 header .livedot{background:rgb(255 255 255 / .4)}header .livedot.an{background:#fff}
 header nav a:hover{background:var(--panel)}
 @media(max-width:860px){header nav{border-bottom:0;box-shadow:0 8px 24px #00000033}}
+
+/* Logo in der Kopfzeile: breit „N-Bus“, auf schmalen Bildschirmen nur das „N“ */
+header .lg-gross,header .lg-klein{display:block;height:24px;width:auto}
+header .lg-klein{display:none}
+@media(max-width:480px){header .lg-gross{display:none}header .lg-klein{display:block}}
+header .lg-text{font-weight:400;font-size:17px;padding-left:12px;border-left:1px solid rgb(255 255 255 / .45);line-height:24px}
 </style>
 </head>
 <body>
@@ -87,7 +94,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
 }
 </style>
 <header>
-  <a class="mark" href="#suche"><i>N</i><span>N-Bus Auskunft</span></a>
+  <a class="mark" href="#suche" aria-label="N-Bus Auskunft, Startseite"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Auskunft</span></a>
   <nav id="nav">
     <a href="#suche">Verbindung</a>
     <a href="#linien">Linien</a>
