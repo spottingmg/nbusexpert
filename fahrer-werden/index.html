@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#e8083f">
+<meta name="theme-color" content="#d71920">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" href="../logo/n-rot.png">
@@ -104,7 +104,7 @@ dialog::backdrop{background:#0009}
 @media(max-width:600px){.qbar{top:59px}.nav .btn{flex:1}}
 
 /* Kopfzeile in N-Bus-Rot */
-header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header{--kopf:#d71920;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
@@ -120,7 +120,7 @@ header .lg-klein{display:none}
  --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
  --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
  --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
- --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#d71920;--signal:light-dark(#cd0036,#ff7897);
  --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
 }
 body{background:var(--paper);-webkit-font-smoothing:antialiased}
@@ -151,7 +151,7 @@ body:has(.intro){background:var(--bg)}
 main:has(.intro){max-width:none;padding:0}
 .shell{width:min(90%,1180px);margin:auto}
 .intro{position:relative;isolation:isolate;background:light-dark(#edf7ff,#142339);overflow:hidden}
-.city{position:absolute;inset:0 0 0 35%;background:url(../logo/neustadt.svg) center center/cover no-repeat;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+.city{position:absolute;inset:0 0 0 35%;background:none center center/cover no-repeat;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 22%)}
 .copy{width:44%;padding-block:clamp(50px,5vw,86px)}
 .eyebrow{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.115em;font-weight:700;text-transform:uppercase;color:var(--mut)}
 .eyebrow i{width:28px;height:3px;background:var(--brand)}
@@ -209,7 +209,7 @@ footer .priv{border-top:1px solid var(--line);margin:0;padding:24px 0 40px;line-
  .city{left:calc(50% - 135px);background-size:auto 100%;background-position:left center;mask-image:linear-gradient(to right,transparent,#000 108px,#000 min(92%,860px),transparent min(100%,1010px))}
  .copy{padding-block:90px}
 }
-@media(prefers-color-scheme:dark){.city{background-image:url(../logo/neustadt-nacht.svg);filter:none}}
+@media(prefers-color-scheme:dark){.city{background-image:none;filter:none}}
 @media(min-width:741px) and (max-width:1280px){
  .city{background-size:100% auto;background-position:center bottom;background-color:light-dark(#cde9fc,#101c35);mask-image:linear-gradient(90deg,transparent,#000 11%)}
 }
@@ -224,7 +224,7 @@ footer .priv{border-top:1px solid var(--line);margin:0;padding:24px 0 40px;line-
 <header>
   <div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"></div>
   <div class="who" id="who" hidden><span id="whoName"></span><button class="btn sec small" id="logout">Abmelden</button></div>
-<nav class="jump" aria-label="Bewerbung"><a href="#ablauf">Ablauf</a><a href="#datenschutz">Datenschutz</a></nav></header>
+<nav class="jump" aria-label="Bewerbung"><a href="#ablauf">Ablauf</a><a href="#datenschutz">Datenschutz</a></nav><button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button></header>
 <main id="app"><p class="mut"><span class="spin"></span> Lädt …</p></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><div class="dlg"><h2 id="dlgT"></h2><div id="dlgB"></div><div class="row"><button class="btn sec" id="dlgNo">Abbrechen</button><button class="btn" id="dlgYes">OK</button></div></div></dialog>
@@ -589,6 +589,40 @@ function route() {
   try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler]); } else route(); }
   catch (e) { if (tok) $("app").innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Neu laden</button>`; }
 })();
+</script>
+<style>
+html:root{color-scheme:dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--paper:var(--bg);--mut:light-dark(#555,#bababa);--panel:light-dark(#f4f4f4,#151515);--panel2:light-dark(#e8e8e8,#242424);--line:light-dark(#d5d5d5,#343434);--acc:#d71920;--brand:#d71920;--acc-tief:#bd1117;--signal:light-dark(#bf1219,#ff555a);--acc2:var(--ink);--lift:none}
+html:root[data-theme=light]{color-scheme:light}
+header{--kopf:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--mut:light-dark(#444,#ccc);--line:light-dark(#dedede,#333);--panel:light-dark(#eee,#181818);background:var(--kopf);padding:14px max(4vw,(100vw - 1200px)/2);gap:16px}
+html:root header img{filter:none;height:30px}
+header .lg-text{display:none}
+header nav a,header .anm,#themeLocal{border-radius:3px;font-size:15px;color:var(--mut);padding:0 10px}
+header nav a[aria-current=page]{box-shadow:inset 0 -3px var(--brand);color:var(--ink);background:none;border-radius:0}
+header .anm,#themeLocal{height:36px;border:1px solid var(--line);background:transparent;cursor:pointer}
+header .anm:hover,#themeLocal:hover{background:var(--panel)}
+
+body{background:var(--bg)}
+header{gap:14px}
+header #themeLocal{margin-left:0;color:var(--ink);flex:none}
+.card,.login,.btn,.opt,.fld input,textarea,.check,.dlg,dialog,.err,.ok{border-radius:4px;box-shadow:none}
+.btn.discord{background:var(--brand);color:white}
+header .who[hidden]~#themeLocal{margin-left:auto}
+@media(max-width:600px){header{gap:9px;padding-inline:14px}header .who span{max-width:20vw}header #themeLocal{padding:0 6px;font-size:13px}.jump{gap:10px;font-size:13px}}
+@media(max-width:380px){header .who span{display:none}.jump{font-size:12px}}
+
+.intro{background:var(--bg);display:grid;grid-template-columns:1.2fr 1fr;align-items:center;width:min(90%,1180px);margin:clamp(28px,5vw,68px) auto;gap:7%}
+.intro .city{position:static;order:2;width:100%;aspect-ratio:1;mask-image:none;filter:none;background:url(../logo/platzhalter.png) center/contain no-repeat;margin:0;max-width:none;z-index:auto}
+.intro .shell,.intro .copy{width:100%;padding:0}
+.copy em{color:inherit}.start.btn{background:var(--brand);border-radius:4px;box-shadow:none}
+.route{border-top:1px solid var(--line)}.pause{border-radius:4px}
+header:has(.intro) #themeLocal,body:has(.intro) header #themeLocal{margin-left:0}
+@media(max-width:740px){.intro{grid-template-columns:1fr;gap:26px}.intro .city{max-width:310px}.intro .copy h1{font-size:clamp(38px,11vw,54px)}}
+</style>
+<script>
+(()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
+function theme(t){root.dataset.theme=t;b.textContent=t==="light"?"Dunkel":"Hell";document.querySelector('meta[name="theme-color"]').content=t==="light"?"#ffffff":"#000000"}
+let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch{}
+theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
 </script>
 </body>
 </html>

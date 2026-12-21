@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#e8083f">
+<meta name="theme-color" content="#d71920">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -89,7 +89,7 @@ textarea{width:100%;min-height:80px;border:1px solid var(--line);background:var(
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);height:auto}.side{border-right:0;max-height:none}.wrap.detail .side{display:none}.wrap:not(.detail) .main{display:none}.back{display:inline-flex;margin-bottom:12px}}
 
 /* Kopfzeile in N-Bus-Rot */
-header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header{--kopf:#d71920;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
@@ -106,7 +106,7 @@ header .lg-text{font-weight:400;font-size:17px;padding-left:12px;border-left:1px
  --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
  --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
  --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
- --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#d71920;--signal:light-dark(#cd0036,#ff7897);
  --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
 }
 body{background:var(--paper);-webkit-font-smoothing:antialiased}
@@ -131,8 +131,8 @@ dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
  .login{width:min(92%,460px);margin:10vh auto;padding:clamp(22px,4vw,36px);text-align:left}
- .login:before{content:"";display:block;width:calc(100% + 2 * clamp(22px,4vw,36px));aspect-ratio:2.55;background:url(../logo/neustadt.svg) center 72%/cover;border-radius:16px 16px 0 0;margin:calc(-1 * clamp(22px,4vw,36px)) calc(-1 * clamp(22px,4vw,36px)) 26px}
- @media(prefers-color-scheme:dark){.login:before{background-image:url(../logo/neustadt-nacht.svg)}} .login h1{font-size:28px}.login .hint{font-size:16px;margin:12px 0 24px}.login .btn{width:100%;min-height:50px}
+ .login:before{content:"";display:block;width:calc(100% + 2 * clamp(22px,4vw,36px));aspect-ratio:2.55;background:none center 72%/cover;border-radius:16px 16px 0 0;margin:calc(-1 * clamp(22px,4vw,36px)) calc(-1 * clamp(22px,4vw,36px)) 26px}
+ @media(prefers-color-scheme:dark){.login:before{background-image:none}} .login h1{font-size:28px}.login .hint{font-size:16px;margin:12px 0 24px}.login .btn{width:100%;min-height:50px}
  .wrap{height:calc(100dvh - 64px)}.side{background:var(--bg)}.filters{gap:14px;padding:20px}
  .tabs button{min-height:38px;font-weight:bold}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
  .r{padding:16px 20px}.r[aria-current=true]{box-shadow:inset 4px 0 var(--brand);background:var(--panel)}
@@ -143,7 +143,7 @@ dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
 </style>
 </head>
 <body>
-<header><div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Bewerbungen</span></div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div></header>
+<header><div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Bewerbungen</span></div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div><button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button></header>
 <div id="root"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -347,6 +347,35 @@ async function detail(id) {
   try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
   catch (e) { if (tok) login(); }
 })();
+</script>
+<style>
+html:root{color-scheme:dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--paper:var(--bg);--mut:light-dark(#555,#bababa);--panel:light-dark(#f4f4f4,#151515);--panel2:light-dark(#e8e8e8,#242424);--line:light-dark(#d5d5d5,#343434);--acc:#d71920;--brand:#d71920;--acc-tief:#bd1117;--signal:light-dark(#bf1219,#ff555a);--acc2:var(--ink);--lift:none}
+html:root[data-theme=light]{color-scheme:light}
+header{--kopf:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--mut:light-dark(#444,#ccc);--line:light-dark(#dedede,#333);--panel:light-dark(#eee,#181818);background:var(--kopf);padding:14px max(4vw,(100vw - 1200px)/2);gap:16px}
+html:root header img{filter:none;height:30px}
+header .lg-text{display:none}
+header nav a,header .anm,#themeLocal{border-radius:3px;font-size:15px;color:var(--mut);padding:0 10px}
+header nav a[aria-current=page]{box-shadow:inset 0 -3px var(--brand);color:var(--ink);background:none;border-radius:0}
+header .anm,#themeLocal{height:36px;border:1px solid var(--line);background:transparent;cursor:pointer}
+header .anm:hover,#themeLocal:hover{background:var(--panel)}
+
+body{background:var(--bg)}
+header{gap:14px}
+header #themeLocal{margin-left:0;color:var(--ink);flex:none}
+.card,.login,.btn,.opt,.fld input,textarea,.check,.dlg,dialog,.err,.ok{border-radius:4px;box-shadow:none}
+.btn.discord{background:var(--brand);color:white}
+header .who[hidden]~#themeLocal{margin-left:auto}
+@media(max-width:600px){header{gap:9px;padding-inline:14px}header .who span{max-width:20vw}header #themeLocal{padding:0 6px;font-size:13px}.jump{gap:10px;font-size:13px}}
+@media(max-width:380px){header .who span{display:none}.jump{font-size:12px}}
+
+.login:before{aspect-ratio:1;width:min(100%,240px);background:url(../logo/platzhalter.png) center/contain no-repeat;margin:0 auto 22px;border-radius:0}
+.login{margin:5vh auto}.side,.main{background:var(--bg)}.tabs button{border-radius:3px}
+</style>
+<script>
+(()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
+function theme(t){root.dataset.theme=t;b.textContent=t==="light"?"Dunkel":"Hell";document.querySelector('meta[name="theme-color"]').content=t==="light"?"#ffffff":"#000000"}
+let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch{}
+theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
 </script>
 </body>
 </html>

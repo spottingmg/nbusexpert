@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#e8083f">
+<meta name="theme-color" content="#d71920">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="../logo/n-rot.png">
 <title>N-Bus Auskunft</title>
@@ -36,7 +36,7 @@ button,input,select{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Kopfzeile in N-Bus-Rot */
-header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header{--kopf:#d71920;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
@@ -96,7 +96,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
 <header>
   <a class="mark" href="#suche" aria-label="N-Bus Auskunft, Startseite"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Auskunft</span></a>
   <nav id="nav">
-    <a href="#suche">Verbindung</a>
+    <a href="#suche">Fahrplanauskunft</a>
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
     <a href="#meldungen">Meldungen</a>
@@ -109,7 +109,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#" class="nuranm" id="navAnm">Anmelden</a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
-  <div class="clock" id="uhr">--:--</div>
+  <button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button><div class="clock" id="uhr">--:--</div>
   <button type="button" class="menu" id="menuKnopf" aria-label="Menü" aria-expanded="false" aria-controls="nav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </header>
 <dialog id="anmDlg" class="anmdlg"><form id="anmForm" method="dialog">
@@ -160,7 +160,7 @@ section[hidden]{display:none}
 <section id="v-suche">
   <div class="grid">
     <div>
-      <h1 class="title" data-t="suche.titel" data-tl="Verbindung: Überschrift">Wohin geht's?</h1>
+      <h1 class="title" data-t="suche.titel" data-tl="Verbindung: Überschrift">Verbindung suchen</h1>
       <p class="sub" data-t="suche.text" data-tl="Verbindung: Einleitung">Verbindungen und Abfahrten im Netz der Neustädter Busgesellschaft</p>
       <form class="form" id="suchform" autocomplete="off">
         <div class="fld cb"><label for="von">Von</label><input id="von" role="combobox" aria-expanded="false" aria-controls="von-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="von-liste" role="listbox" hidden></ul></div>
@@ -687,26 +687,7 @@ main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) 
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
 <aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
-  <div class="pic">
-    <img class="foto" alt="" hidden>
-    <svg class="hst" viewBox="0 0 40 170" aria-hidden="true"><rect x="18" y="30" width="4" height="140" fill="light-dark(#8a93a1,#3a414c)" style="fill:#8a93a1"/><circle cx="20" cy="22" r="18" fill="#f5c400"/><text x="20" y="30" text-anchor="middle" font-size="22" font-weight="600" fill="#127a3c" font-family="Arial,Helvetica,sans-serif">H</text></svg>
-    <svg class="bus" viewBox="0 0 260 110" role="img" aria-label="Citaro-Linienbus von der Seite">
-      <rect x="6" y="14" width="246" height="72" rx="12" fill="#fff" stroke="#c9ced6"/>
-      <rect x="6" y="70" width="246" height="16" rx="4" fill="#e9ecf1"/>
-      <rect x="14" y="22" width="34" height="36" rx="5" fill="#0b0e14"/>
-      <rect x="52" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
-      <rect x="76" y="22" width="40" height="30" rx="4" fill="#0b0e14"/>
-      <rect x="120" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
-      <rect x="144" y="22" width="40" height="30" rx="4" fill="#0b0e14"/>
-      <rect x="188" y="22" width="20" height="56" rx="3" fill="#2a3140"/>
-      <rect x="212" y="22" width="34" height="30" rx="4" fill="#0b0e14"/>
-      <rect x="16" y="26" width="30" height="9" rx="2" fill="#ffb000"/>
-      <text x="31" y="33" text-anchor="middle" font-size="7" font-weight="700" fill="#0b0e14" font-family="Arial,Helvetica,sans-serif">349</text>
-      <circle cx="44" cy="88" r="13" fill="#0b0e14"/><circle cx="44" cy="88" r="5" fill="#9aa3b2"/>
-      <circle cx="204" cy="88" r="13" fill="#0b0e14"/><circle cx="204" cy="88" r="5" fill="#9aa3b2"/>
-      <rect x="6" y="60" width="246" height="4" fill="#ff1950"/>
-    </svg>
-  </div>
+  <div class="pic"><img class="placeholder" src="../logo/platzhalter.png" alt="Bildplatzhalter"><img class="foto" hidden alt=""></div>
   <div class="txt">
     <span class="lab" data-t="ad.label" data-tl="Stellenanzeige: kleine Zeile oben">Stellenanzeige</span>
     <h2 data-t="ad.titel" data-tl="Stellenanzeige: Überschrift">Busfahrer gesucht</h2>
@@ -793,7 +774,7 @@ dialog::backdrop{background:#0009}
  --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
  --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
  --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
- --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#d71920;--signal:light-dark(#cd0036,#ff7897);
  --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
 }
 body{background:var(--paper);-webkit-font-smoothing:antialiased}
@@ -847,14 +828,14 @@ main{max-width:1320px;padding-top:clamp(22px,3vw,42px)}
 .brow:focus-visible{outline-offset:-3px}
 .mk,.mapwrap,.ad,.news,.lcard,.trip{background:var(--bg);box-shadow:var(--lift)}
 .mk{padding:20px}.mk .k1{font-size:18px}.news .nt{padding:clamp(18px,3vw,32px)}.news h2{font-size:26px}
-.ad .pic{background:url(../logo/neustadt.svg) center/cover no-repeat;min-height:200px}
+.ad .pic{background:none center/cover no-repeat;min-height:200px}
 .ad .pic>*:is(.hst,.bus),.ad .pic:before,.ad .pic:after{display:none}
 .ad .cta .go1{background:var(--brand);color:white;font-weight:bold}
 .trip:hover{border-color:var(--signal)}.lb{box-shadow:0 8px 26px #0e233026}
 @media(min-width:901px) and (max-width:1080px){.grid{grid-template-columns:minmax(335px,4fr) minmax(0,6fr)}.brow{gap:6px;padding-inline:12px;grid-template-columns:52px 44px minmax(0,1fr) 40px 72px}.abform{margin-inline:14px}}
 @media(max-width:640px){.abform{margin:0 16px 18px;grid-template-columns:minmax(72px,1fr) minmax(176px,2fr)}.abform .fld:first-child{grid-column:1/-1}.tafel-title{margin:18px 16px 14px}.brow{padding-inline:12px;gap:6px}.brow .tm{font-size:16px}.brow .z{font-size:14px}.brow .in .cd{font-size:15px}#v-suche .title{font-size:28px}.abform .fld select{font-size:16px}}
 @media(max-width:360px){.abform{margin-inline:10px;gap:4px;grid-template-columns:minmax(68px,1fr) minmax(160px,2fr)}.abform .fld input,.abform .jetzt{padding-inline:5px}.brow{padding-inline:8px;grid-template-columns:44px 40px minmax(0,1fr) auto}.brow .tm{font-size:15px}}
-@media(prefers-color-scheme:dark){.ad .pic,.login:before{background-image:url(../logo/neustadt-nacht.svg)}}
+@media(prefers-color-scheme:dark){.ad .pic,.login:before{background-image:none}}
 
 </style>
 <script>
@@ -1406,7 +1387,7 @@ $("suchform").onsubmit = e => {
   if (!a || !b) { $("hinweis").textContent = "Haltestelle nicht gefunden. Bitte aus der Liste wählen."; return; }
   $("von").value = a.lang; $("von").dataset.id = a.id; $("nach").value = b.lang; $("nach").dataset.id = b.id; $("hinweis").textContent = "";
   letzteSuche = { a, b, t: toMin($("zeit").value) ?? Math.floor(jetzt()), an: modusAn };
-  tab("vb");
+  tab("vb"); if(innerWidth<=900)$("vbKopf").scrollIntoView({block:"start"});
 };
 
 // ===================== Fahrtverlauf =====================
@@ -1542,7 +1523,7 @@ const lastStufe = a => a == null ? 0 : a < 0.34 ? 1 : a < 0.67 ? 2 : 3;
 const LASTF = ["#c9ced6", "#16a34a", "#e0a100", "#dc2638"];
 // Fahrzeug auf der Karte: weißer Kreis mit rotem Ring, Bus mit drei Fahrgästen (Auslastung), Linienschild darunter
 function busMarker(x, y, a, farbe, tf, nr, gross, rel) {
-  const st = lastStufe(a), k = gross ? 1.4 : 1.15, rot = "#e8083f";
+  const st = lastStufe(a), k = gross ? 1.4 : 1.15, rot = "#d71920";
   const leute = [-4.6, 0, 4.6].map((dx, i) => { const c = st > i ? LASTF[st] : LASTF[0]; return `<circle cx="${dx}" cy="-4.2" r="1.7" fill="${c}"/><rect x="${dx - 1.9}" y="-2.2" width="3.8" height="5.6" rx="1.6" fill="${c}"/>`; }).join("");
   const t = String(nr || ""), w = Math.max(18, 8 + t.length * 6.2);
   return `<g transform="translate(${x},${y}) scale(${k})"><circle r="15" fill="#fff" stroke="${rot}" stroke-width="3" stroke-dasharray="${rel ? "5 3" : ""}"/>
@@ -1604,7 +1585,7 @@ function zeigeKarte() {
     const alt = letztePos[id];
     if (alt && Math.hypot(p.x - alt.x, p.z - alt.z) > 3) richtung[id] = Math.atan2(p.z - alt.z, p.x - alt.x) * 180 / Math.PI;
     letztePos[id] = p;
-    const v = aktuell(f, e), pfeil = richtung[id] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#e8083f" transform="translate(${x},${y}) rotate(${richtung[id].toFixed(0)})"/>` : "";
+    const v = aktuell(f, e), pfeil = richtung[id] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#d71920" transform="translate(${x},${y}) rotate(${richtung[id].toFixed(0)})"/>` : "";
     g += `<g class="fzk" data-id="${esc(id)}" style="cursor:pointer">${pfeil}${busMarker(x, y, e.Auslastung != null ? +e.Auslastung : null, f.L.LineColor, f.L.TextColor, f.L.LineText, folgen === id, false)}
       <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${vKl(v)}" style="fill:currentColor">${vZahl(v)}</tspan></text>${leit ? leitSchild(e.Fahrzeug, x, y) : ""}</g>`;
   }
@@ -1614,7 +1595,7 @@ function zeigeKarte() {
     if (alt && Math.hypot(p.x - alt.x, p.z - alt.z) > 3) richtung["fz:" + n] = Math.atan2(p.z - alt.z, p.x - alt.x) * 180 / Math.PI;
     letztePos["fz:" + n] = p;
     const farbe = L ? L.LineColor : "#6b7280", tf = L ? L.TextColor : "#fff", nr = f.Linie || frontText(f.ZielLinie) || "–";
-    const pfeil = richtung["fz:" + n] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#e8083f" transform="translate(${x},${y}) rotate(${richtung["fz:" + n].toFixed(0)})"/>` : "";
+    const pfeil = richtung["fz:" + n] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#d71920" transform="translate(${x},${y}) rotate(${richtung["fz:" + n].toFixed(0)})"/>` : "";
     g += `<g>${pfeil}${busMarker(x, y, f.Auslastung != null ? +f.Auslastung : null, farbe, tf, nr, false, !!f.Relativ)}
       <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text>${leit ? leitSchild(n, x, y) : ""}</g>`;
   }
@@ -2762,6 +2743,73 @@ if (quelleOk) {
 }
 setInterval(aktualisieren, 10000);
 }
+</script>
+<style>
+html:root{color-scheme:dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--paper:var(--bg);--mut:light-dark(#555,#bababa);--panel:light-dark(#f4f4f4,#151515);--panel2:light-dark(#e8e8e8,#242424);--line:light-dark(#d5d5d5,#343434);--acc:#d71920;--brand:#d71920;--acc-tief:#bd1117;--signal:light-dark(#bf1219,#ff555a);--acc2:var(--ink);--lift:none}
+html:root[data-theme=light]{color-scheme:light}
+header{--kopf:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--mut:light-dark(#444,#ccc);--line:light-dark(#dedede,#333);--panel:light-dark(#eee,#181818);background:var(--kopf);padding:14px max(4vw,(100vw - 1200px)/2);gap:16px}
+html:root header img{filter:none;height:30px}
+header .lg-text{display:none}
+header nav a,header .anm,#themeLocal{border-radius:3px;font-size:15px;color:var(--mut);padding:0 10px}
+header nav a[aria-current=page]{box-shadow:inset 0 -3px var(--brand);color:var(--ink);background:none;border-radius:0}
+header .anm,#themeLocal{height:36px;border:1px solid var(--line);background:transparent;cursor:pointer}
+header .anm:hover,#themeLocal:hover{background:var(--panel)}
+header nav{margin-right:auto;margin-left:24px}
+.clock{font-size:16px}
+header.offen nav{margin:0;background:var(--kopf);border-bottom:1px solid var(--line);max-height:80vh;overflow:auto}
+main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
+.grid{gap:clamp(30px,5vw,76px);grid-template-columns:minmax(0,4fr) minmax(0,6fr)}
+#v-suche .grid>div:first-child,#panelAb,.board,.ad,.news,.lcard,.trip,.mk{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;overflow:visible}
+#v-suche .title,.title,.tafel-title{margin:0 0 24px;font-size:clamp(28px,3vw,40px);line-height:1.12;letter-spacing:-.045em}
+#v-suche .sub,.tafel-title svg{display:none}
+#suchform{gap:17px}
+.fld label{font-size:14px;font-weight:400;color:var(--mut)}
+.fld input,.fld select,.abform .fld input,.abform .fld select,.seg,.jetzt,.go,.lb,.opt,.empty,.trip,.mapwrap,dialog,.controls>*{border-radius:4px;box-shadow:none}
+.fld input,.fld select,.abform .fld input,.abform .fld select,.seg,.jetzt,.abform .jetzt{background-color:var(--panel);border-color:var(--line);height:50px;color:var(--ink);font-size:16px}
+#suchform .swap{top:77px;right:44px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.seg button{height:40px;border-radius:2px}.seg button[aria-pressed=true],.jetzt[aria-pressed=true]{color:var(--bg);background:var(--ink)}
+.go,#suchform .go,.ad .cta .go1{background:var(--brand);color:white;border-radius:4px;font-weight:bold;padding-inline:20px}
+.go:hover{background:var(--acc-tief)}
+#suchform .go{margin-top:7px}
+.abform{margin:0 0 24px;gap:12px}
+.board{color-scheme:inherit;--ink:light-dark(black,white);--mut:light-dark(#555,#bbb);--line:light-dark(#ddd,#333);--panel2:light-dark(#eee,#222);color:var(--ink)}
+.bkopf{padding:0 0 16px}.bkopf h2{font-size:22px}
+.brow,.brow.head{padding-inline:0}.brow.head{background:transparent;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.brow .st .stb,.lchip{background:none;border:none;padding:0}
+.brow .tm{font-size:19px}.brow .z{font-weight:500}
+.brow .in .cd{font-size:16px}
+.brow:not(.head):hover,.trip:hover{background:var(--panel)}
+.brow:not(.head){min-height:54px}
+#vbKopf{scroll-margin:90px}
+.trip,.lcard,.mk,.news{padding:22px 0;margin:0;border-top:1px solid var(--line)}
+.empty{border:0;border-left:3px solid var(--line);padding:22px}
+.ad{border-top:1px solid var(--line);padding:36px 0;grid-template-columns:minmax(0,280px) 1fr;gap:5%;align-items:center}
+.ad .pic{background:none;min-height:auto;padding:0}
+.ad .pic img,.career img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.ad .txt{padding:0}.ad .lab{display:none}.ad .txt h2{font-size:30px}
+.ad .txt p{max-width:62ch}
+.news{display:grid;grid-template-columns:min(32%,240px) 1fr;gap:24px}.news img{aspect-ratio:1;object-fit:contain}.news .nt{padding:0}
+.foot{border-top:1px solid var(--line);margin:38px 0 0;padding-top:18px}
+.foot a{color:var(--mut)}
+:focus-visible,header :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+@media(min-width:901px) and (max-width:1120px){.grid{gap:3vw}.abform{grid-template-columns:1fr 85px 168px;gap:6px}.abform .jetzt{padding-inline:7px}}
+@media(max-width:900px){.grid{grid-template-columns:1fr;gap:40px}header{gap:10px;padding:10px 16px}header nav{margin:0}header .mark{margin-right:auto}.ad{grid-template-columns:32% 1fr}.abform{gap:8px}}
+@media(max-width:660px){.career,.ad{grid-template-columns:1fr;gap:24px}.career img,.ad .pic{max-width:260px}.ad .pic{order:2}.career dl{font-size:14px}.news{gap:14px}.news h2{font-size:20px}.brow .tm{font-size:16px}.brow .in .cd{font-size:14px}.abform{grid-template-columns:minmax(72px,1fr) minmax(165px,2fr)}.abform .fld:first-child{grid-column:1/-1}.abform .fld input,.abform .jetzt{padding-inline:7px}.abform .fld select{padding-left:9px}.brow .z{font-size:14px}.foot{flex-wrap:wrap}.go{font-size:15px}.read summary{font-size:16px}}
+@media(max-width:380px){header{gap:7px}.career dt{padding-right:8px}.brow .tm{font-size:15px}}
+
+.ad .pic .foto{position:static;width:100%;height:auto;object-fit:contain}
+.ad .pic.hatfoto{min-height:0}
+.ad .pic.hatfoto .placeholder,.ad .pic .foto[hidden]{display:none}
+.news:not(:has(img)){grid-template-columns:1fr}
+#vbKopf{scroll-margin-top:90px}
+@media(max-width:860px){header nav{background:var(--kopf)}}
+</style>
+<script>
+(()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
+function theme(t){root.dataset.theme=t;b.textContent=t==="light"?"Dunkel":"Hell";document.querySelector('meta[name="theme-color"]').content=t==="light"?"#ffffff":"#000000"}
+let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch{}
+theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#e8083f">
+<meta name="theme-color" content="#d71920">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="../logo/n-rot.png">
 <title>Nutzungsbedingungen – N-Bus</title>
@@ -17,7 +17,7 @@ h1,h2{font-family:Arial,Helvetica,sans-serif;font-weight:600}h1{font-size:clamp(
 p,li{color:var(--ink)}.mut{color:var(--mut)}a{color:light-dark(#1d5fd8,#6ea2ff)}hr{border:0;border-top:1px solid var(--line);margin:40px 0}
 
 /* Kopfzeile in N-Bus-Rot */
-header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header{--kopf:#d71920;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
@@ -32,7 +32,7 @@ header .lg-klein{display:none}
  --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
  --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
  --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
- --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#d71920;--signal:light-dark(#cd0036,#ff7897);
  --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
 }
 body{background:var(--paper);-webkit-font-smoothing:antialiased}
@@ -65,7 +65,7 @@ dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
 </style>
 </head>
 <body>
-<header><a href="../fahrer-werden/" aria-label="N-Bus, zur Bewerbung"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"></a><a class="back" href="../fahrer-werden/">← Zur Bewerbung</a></header>
+<header><a href="../fahrer-werden/" aria-label="N-Bus, zur Bewerbung"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"></a><a class="back" href="../fahrer-werden/">← Zur Bewerbung</a><button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button></header>
 <main>
 <h1>Nutzungsbedingungen</h1>
 <p class="mut">Für die Fahrer-Bewerbung und die Account-Verknüpfung bei N-Bus. Stand: Dezember 2026</p>
@@ -94,5 +94,31 @@ dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
 <h1 style="font-size:26px">Terms of Service (English)</h1>
 <p>N-Bus is a free, volunteer-run roleplay community for a bus game on Roblox. By applying or linking your accounts you agree to: use only your own accounts and apply only once, write your answers yourself and not circumvent protections, and only link a Roblox account you own. Discord's and Roblox's terms and our Discord server rules also apply. The N-Bus team decides on applications; there is no right to be accepted, and applications, links or roles may be removed for rule violations. The service is provided as is, without guarantee of availability. Contact: our <a href="https://discord.gg/jGZebHBjCJ">Discord server</a>. See also our <a href="datenschutz.html">Privacy Policy</a>.</p>
 </main>
+<style>
+html:root{color-scheme:dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--paper:var(--bg);--mut:light-dark(#555,#bababa);--panel:light-dark(#f4f4f4,#151515);--panel2:light-dark(#e8e8e8,#242424);--line:light-dark(#d5d5d5,#343434);--acc:#d71920;--brand:#d71920;--acc-tief:#bd1117;--signal:light-dark(#bf1219,#ff555a);--acc2:var(--ink);--lift:none}
+html:root[data-theme=light]{color-scheme:light}
+header{--kopf:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--mut:light-dark(#444,#ccc);--line:light-dark(#dedede,#333);--panel:light-dark(#eee,#181818);background:var(--kopf);padding:14px max(4vw,(100vw - 1200px)/2);gap:16px}
+html:root header img{filter:none;height:30px}
+header .lg-text{display:none}
+header nav a,header .anm,#themeLocal{border-radius:3px;font-size:15px;color:var(--mut);padding:0 10px}
+header nav a[aria-current=page]{box-shadow:inset 0 -3px var(--brand);color:var(--ink);background:none;border-radius:0}
+header .anm,#themeLocal{height:36px;border:1px solid var(--line);background:transparent;cursor:pointer}
+header .anm:hover,#themeLocal:hover{background:var(--panel)}
+
+body{background:var(--bg)}
+header{gap:14px}
+header #themeLocal{margin-left:0;color:var(--ink);flex:none}
+.card,.login,.btn,.opt,.fld input,textarea,.check,.dlg,dialog,.err,.ok{border-radius:4px;box-shadow:none}
+.btn.discord{background:var(--brand);color:white}
+header .who[hidden]~#themeLocal{margin-left:auto}
+@media(max-width:600px){header{gap:9px;padding-inline:14px}header .who span{max-width:20vw}header #themeLocal{padding:0 6px;font-size:13px}.jump{gap:10px;font-size:13px}}
+@media(max-width:380px){header .who span{display:none}.jump{font-size:12px}}
+main{box-shadow:none;border:0;border-radius:0} header a.back{font-size:14px}</style>
+<script>
+(()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
+function theme(t){root.dataset.theme=t;b.textContent=t==="light"?"Dunkel":"Hell";document.querySelector('meta[name="theme-color"]').content=t==="light"?"#ffffff":"#000000"}
+let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch{}
+theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
+</script>
 </body>
 </html>
