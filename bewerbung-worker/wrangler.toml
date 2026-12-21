@@ -9,8 +9,8 @@ keep_vars = true
 [[d1_databases]]
 binding = "DB"
 database_name = "nbus-bewerbung"
-# Nur nötig, wenn Cloudflare den Worker automatisch aus GitHub baut: hier die Database ID aus Cloudflare → D1 eintragen
-database_id = "HIER-DATABASE-ID-EINTRAGEN"
+# Database ID der D1-Datenbank (aus Cloudflare → D1)
+database_id = "6f7536fb-1765-415b-8130-98d1d474ad8f"
 
 [triggers]
 crons = ["17 3 * * *"]
