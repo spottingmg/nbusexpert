@@ -26,6 +26,11 @@
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
 //   Beim Annehmen verschiebt der Worker den Fahrer (und den Disponenten) mit dem Bot-Token in den Leitstellen-Kanal,
 //   beim Beenden zurück in seinen vorherigen Kanal. Der Bot braucht dafür das Recht "Mitglieder verschieben".
+// GET  /inhalte (alle)                 -> { texte, bilder, news }: geänderte Texte, Fotos je Platz, Neuigkeiten
+// POST /inhalte (angemeldet)           -> { texte: {schlüssel: text|null} } | { bilder: {platz: bildId|null} }
+//                                         | { news: { neu: {...} } | { aendern: id, eintrag: {...} } | { loeschen: id } }
+// POST /bild    (angemeldet, Rohdaten) -> Foto speichern (JPEG/PNG/WebP, max. 3 MB) -> { id }
+// GET  /bild/<id> (alle)               -> Foto
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
 import { DurableObject } from "cloudflare:workers";
@@ -39,6 +44,11 @@ const json = (daten, status = 200) =>
   new Response(typeof daten === "string" ? daten : JSON.stringify(daten), {
     status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
+
+// ---------- Inhalte (Texte, Fotos, Neuigkeiten)
+const BILD_MAX = 3 * 1024 * 1024, BILD_TEIL = 96 * 1024, BILD_TYPEN = ["image/jpeg", "image/png", "image/webp"];
+const TEXT_MAX = 4000, NEWS_MAX = 60;
+const textOk = (t, max) => typeof t === "string" ? t.replace(/\r\n?/g, "\n").slice(0, max) : "";
 
 // ---------- Anmeldung
 const SITZUNG_MS = 30 * 24 * 60 * 60 * 1000; // Anmeldung bleibt 30 Tage gültig
@@ -444,8 +454,73 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     return json({ ok: true, nutzer: rollen });
   }
 
+  // ---------- Inhalte
+  async inhalteLesen() { return (await this.ctx.storage.get("inhalte")) || { texte: {}, bilder: {}, news: [] }; }
+  // Fotos löschen, die nirgends mehr benutzt werden
+  async bilderAufraeumen(I) {
+    const benutzt = new Set([...Object.values(I.bilder || {}), ...(I.news || []).map(n => n.bild).filter(Boolean)]);
+    const alle = (await this.ctx.storage.get("bilderListe")) || [];
+    const weg = alle.filter(id => !benutzt.has(id) && Date.now() - (+id.split("-")[0] || 0) > 24 * 3600 * 1000); // neue Fotos einen Tag schonen
+    for (const id of weg) {
+      const m = await this.ctx.storage.get("bild:" + id);
+      if (m) await this.ctx.storage.delete(["bild:" + id, ...Array.from({ length: m.teile }, (_, i) => `bild:${id}:${i}`)]);
+    }
+    if (weg.length) await this.ctx.storage.put("bilderListe", alle.filter(id => !weg.includes(id)));
+  }
+  async inhalte(req, pfad) {
+    if (pfad.startsWith("/bild/") && req.method === "GET") {
+      const id = pfad.slice(6), m = /^[0-9a-z-]{8,60}$/.test(id) ? await this.ctx.storage.get("bild:" + id) : null;
+      if (!m) return new Response("nicht gefunden", { status: 404, headers: CORS });
+      const teile = await this.ctx.storage.get(Array.from({ length: m.teile }, (_, i) => `bild:${id}:${i}`));
+      const daten = new Uint8Array(m.groesse); let o = 0;
+      for (let i = 0; i < m.teile; i++) { const t = new Uint8Array(teile.get(`bild:${id}:${i}`)); daten.set(t, o); o += t.length; }
+      return new Response(daten, { headers: { ...CORS, "Content-Type": m.typ, "Cache-Control": "public, max-age=31536000, immutable" } });
+    }
+    if (pfad === "/inhalte" && req.method === "GET") return json(await this.inhalteLesen());
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    if (pfad === "/bild" && req.method === "POST") {
+      const typ = (req.headers.get("Content-Type") || "").split(";")[0].trim();
+      if (!BILD_TYPEN.includes(typ)) return json({ fehler: "nur JPEG, PNG oder WebP" }, 400);
+      const daten = new Uint8Array(await req.arrayBuffer());
+      if (!daten.length || daten.length > BILD_MAX) return json({ fehler: "Foto ist zu groß (max. 3 MB)" }, 400);
+      const id = Date.now() + "-" + crypto.randomUUID().slice(0, 8), teile = Math.ceil(daten.length / BILD_TEIL), werte = { ["bild:" + id]: { typ, groesse: daten.length, teile, von: s.name } };
+      for (let i = 0; i < teile; i++) werte[`bild:${id}:${i}`] = daten.slice(i * BILD_TEIL, (i + 1) * BILD_TEIL).buffer;
+      const liste = (await this.ctx.storage.get("bilderListe")) || [];
+      for (const [k, v] of Object.entries(werte)) await this.ctx.storage.put(k, v);
+      await this.ctx.storage.put("bilderListe", [...liste, id]);
+      return json({ id });
+    }
+    if (pfad !== "/inhalte" || req.method !== "POST") return json({ fehler: "unbekannt" }, 404);
+    let d; try { d = await req.json(); } catch (e) { return json({ fehler: "ungültige Daten" }, 400); }
+    const I = await this.inhalteLesen(), bildOk = id => id == null || (typeof id === "string" && /^[0-9a-z-]{8,60}$/.test(id));
+    if (d.texte && typeof d.texte === "object") for (const [k, v] of Object.entries(d.texte)) {
+      if (!/^[a-z0-9._-]{2,40}$/i.test(k)) continue;
+      if (v == null || v === "") delete I.texte[k]; else I.texte[k] = textOk(v, TEXT_MAX);
+    }
+    if (d.bilder && typeof d.bilder === "object") for (const [k, v] of Object.entries(d.bilder)) {
+      if (!/^[a-z0-9._-]{2,40}$/i.test(k) || !bildOk(v)) continue;
+      if (v == null) delete I.bilder[k]; else I.bilder[k] = v;
+    }
+    if (d.news && typeof d.news === "object") {
+      const eintrag = e => ({ titel: textOk(e?.titel, 150).trim(), text: textOk(e?.text, 8000), bild: bildOk(e?.bild) ? e?.bild || null : null });
+      if (d.news.neu) {
+        const e = eintrag(d.news.neu); if (!e.titel) return json({ fehler: "Bitte eine Überschrift eintragen" }, 400);
+        I.news = [{ id: crypto.randomUUID().slice(0, 12), ...e, datum: Date.now(), autor: s.name }, ...(I.news || [])].slice(0, NEWS_MAX);
+      } else if (d.news.aendern) {
+        const n = (I.news || []).find(x => x.id === d.news.aendern); if (!n) return json({ fehler: "Beitrag nicht gefunden" }, 404);
+        const e = eintrag(d.news.eintrag); if (!e.titel) return json({ fehler: "Bitte eine Überschrift eintragen" }, 400);
+        Object.assign(n, e, { geaendertVon: s.name, geaendert: Date.now() });
+      } else if (d.news.loeschen) I.news = (I.news || []).filter(x => x.id !== d.news.loeschen);
+    }
+    await this.ctx.storage.put("inhalte", I);
+    await this.bilderAufraeumen(I);
+    return json(I);
+  }
+
   async fetch(req) {
     const pfad = new URL(req.url).pathname;
+    if (pfad === "/inhalte" || pfad === "/bild" || pfad.startsWith("/bild/")) return this.inhalte(req, pfad);
     if (pfad === "/fahrplan") {
       if (req.method === "POST") {
         const text = await req.text();
@@ -555,7 +630,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose"].includes(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);

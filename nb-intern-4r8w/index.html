@@ -93,8 +93,10 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#linien">Linien</a>
     <a href="#karte">Livekarte</a>
     <a href="#meldungen">Meldungen</a>
+    <a href="#neuigkeiten">Neuigkeiten</a>
     <a href="../fahrer-werden/">Fahrer werden</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
+    <a href="#inhalte" id="navInh" hidden>Inhalte</a>
     <a href="../web/bewerbung-admin.html" id="navBew" target="_blank" rel="noopener" hidden>Bewerbungen</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
     <a href="#" class="nuranm" id="navAnm">Anmelden</a>
@@ -151,8 +153,8 @@ section[hidden]{display:none}
 <section id="v-suche">
   <div class="grid">
     <div>
-      <h1 class="title">Wohin geht's?</h1>
-      <p class="sub">Verbindungen und Abfahrten im Netz der Neustädter Busgesellschaft</p>
+      <h1 class="title" data-t="suche.titel" data-tl="Verbindung: Überschrift">Wohin geht's?</h1>
+      <p class="sub" data-t="suche.text" data-tl="Verbindung: Einleitung">Verbindungen und Abfahrten im Netz der Neustädter Busgesellschaft</p>
       <form class="form" id="suchform" autocomplete="off">
         <div class="fld cb"><label for="von">Von</label><input id="von" role="combobox" aria-expanded="false" aria-controls="von-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="von-liste" role="listbox" hidden></ul></div>
         <button type="button" class="swap" id="tausch" aria-label="Start und Ziel tauschen"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg></button>
@@ -255,7 +257,7 @@ section[hidden]{display:none}
 
 <section id="v-linien" hidden>
   <h1 class="title">Linien</h1>
-  <p class="sub">Alle Linien mit ihrem Fahrweg</p>
+  <p class="sub" data-t="linien.text" data-tl="Linien: Einleitung">Alle Linien mit ihrem Fahrweg</p>
   <div id="linienliste"></div>
 </section>
 
@@ -281,7 +283,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 
 <section id="v-karte" hidden>
   <h1 class="title">Livekarte</h1>
-  <p class="sub">Alle Busse im Kurs mit Position, Tempo und Auslastung, alle 10 Sekunden neu. Tippe oben links auf eine Linie, um ihren Verlauf zu sehen.</p>
+  <p class="sub" data-t="karte.text" data-tl="Livekarte: Einleitung">Alle Busse im Kurs mit Position, Tempo und Auslastung, alle 10 Sekunden neu. Tippe oben links auf eine Linie, um ihren Verlauf zu sehen.</p>
   <div class="live">
     <div class="mapwrap">
       <canvas id="strassen" aria-hidden="true"></canvas>
@@ -579,6 +581,79 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .mk button{justify-self:start;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;margin-top:4px}
 </style>
 
+<section id="v-neuigkeiten" hidden>
+  <h1 class="title" data-t="neu.titel" data-tl="Neuigkeiten: Überschrift">Neuigkeiten</h1>
+  <p class="sub" data-t="neu.text" data-tl="Neuigkeiten: Einleitung">Was sich bei N-Bus gerade tut</p>
+  <div id="newsliste"></div>
+</section>
+
+<section id="v-inhalte" hidden>
+  <h1 class="title">Inhalte</h1>
+  <p class="sub">Neuigkeiten schreiben, Texte und Fotos der Website ändern. Was du speicherst, sehen alle sofort.</p>
+  <div class="inh">
+    <div class="ibox">
+      <h2 id="nKopf">Neuigkeit schreiben</h2>
+      <form id="nForm" autocomplete="off">
+        <div class="fld"><label for="nTitel">Überschrift</label><input id="nTitel" maxlength="150" placeholder="z. B. Neue Linie 31 ab Montag"></div>
+        <div class="fld"><label for="nText">Text</label><textarea id="nText" rows="6" maxlength="8000" placeholder="Was gibt es Neues?"></textarea></div>
+        <div class="fld"><label>Foto (optional)</label>
+          <div class="fwahl"><img id="nVorschau" alt="" hidden><span class="hint" id="nKeinFoto">Kein Foto</span>
+            <label class="jetzt dateiknopf">Foto wählen<input type="file" id="nFoto" accept="image/*" hidden></label>
+            <button type="button" class="klein" id="nFotoWeg" hidden>Foto entfernen</button></div></div>
+        <div class="knopfzeile"><button type="submit" class="go" id="nSenden">Veröffentlichen</button><button type="button" class="jetzt" id="nAbbr" hidden>Abbrechen</button><span class="hint" id="nStatus"></span></div>
+      </form>
+      <h3 class="ih3">Bisherige Neuigkeiten</h3>
+      <div id="nListe"></div>
+    </div>
+    <div class="ibox">
+      <h2>Texte der Website</h2>
+      <p class="hint">Ändere die Texte direkt hier. „Standard“ holt den ursprünglichen Text zurück.</p>
+      <div id="tListe"></div>
+      <div class="knopfzeile"><button type="button" class="go" id="tSpeichern">Texte speichern</button><span class="hint" id="tStatus"></span></div>
+    </div>
+    <div class="ibox">
+      <h2>Fotos der Website</h2>
+      <p class="hint">Fotos werden beim Hochladen automatisch verkleinert. Ohne Foto zeigt die Seite die Zeichnung wie bisher.</p>
+      <div class="fgrid" id="fListe"></div>
+      <p class="hint" id="fStatus"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.news{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px;max-width:820px;background:var(--bg)}
+.news img{display:block;width:100%;max-height:420px;object-fit:cover;background:var(--panel)}
+.news .nt{padding:20px 24px}
+.news time{font-size:13px;color:var(--mut)}
+.news h2{font-size:22px;margin:4px 0 8px}
+.news p{margin:0;white-space:pre-line}
+.inh{display:grid;gap:20px;max-width:900px}
+.ibox{border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
+.ibox h2{font-size:20px}.ih3{font-size:16px;margin-top:8px}
+#nForm{display:grid;gap:12px}
+.ibox textarea{width:100%;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:var(--bg);border-radius:8px;padding:12px 16px;font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.ibox textarea:focus{border-color:var(--acc2);outline:none}
+.fwahl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fwahl img{width:160px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.dateiknopf{display:inline-flex;align-items:center;cursor:pointer}
+.fwahl .dateiknopf{height:40px}
+.nitem{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.nitem img,.nitem .ohne{width:72px;height:48px;object-fit:cover;border-radius:6px;background:var(--panel)}
+.nitem .k2{font-size:13px;color:var(--mut)}
+.nitem .kn{display:flex;gap:6px}
+@media(max-width:600px){.nitem{grid-template-columns:56px minmax(0,1fr)}.nitem img,.nitem .ohne{width:56px}.nitem .kn{grid-column:1/-1}}
+.titem{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.titem .tk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.titem .tk .sp{flex:1}
+.titem .geaendert{color:var(--acc2);font-weight:600}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fslot{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid}
+.fslot .fb{height:130px;background:var(--panel);display:grid;place-items:center;color:var(--mut);font-size:13px;overflow:hidden}
+.fslot .fb img{width:100%;height:100%;object-fit:cover}
+.fslot .fu{padding:10px 12px;display:grid;gap:8px}.fslot b{font-size:14px}
+.fslot .kn{display:flex;gap:6px;flex-wrap:wrap}
+.lfoto{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:8px;margin:0 0 18px}
+</style>
+
 <style>
 .ad{margin-top:64px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
 .ad .pic{background:linear-gradient(light-dark(#e6e9ee,#161a20),light-dark(#dde1e7,#12151a));display:grid;place-items:end center;padding:32px 28px 0;position:relative;min-height:220px;overflow:hidden}
@@ -598,11 +673,15 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .go1{background:var(--acc-tief);color:#fff}.ad .go1:hover{opacity:.9}
 .ad .go2{border:1px solid var(--line);color:var(--ink);background:var(--bg)}.ad .go2:hover{background:var(--panel2)}
 .ad small{display:block;color:var(--mut);margin-top:16px;font-size:13px}
-main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad{display:none}
+.ad .pic.hatfoto{padding:0;min-height:260px}.ad .pic.hatfoto::before,.ad .pic.hatfoto::after,.ad .pic.hatfoto svg{display:none}
+.ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ad p[data-t]{white-space:pre-line}
+main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
 <aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
   <div class="pic">
+    <img class="foto" alt="" hidden>
     <svg class="hst" viewBox="0 0 40 170" aria-hidden="true"><rect x="18" y="30" width="4" height="140" fill="light-dark(#8a93a1,#3a414c)" style="fill:#8a93a1"/><circle cx="20" cy="22" r="18" fill="#f5c400"/><text x="20" y="30" text-anchor="middle" font-size="22" font-weight="600" fill="#127a3c" font-family="Arial,Helvetica,sans-serif">H</text></svg>
     <svg class="bus" viewBox="0 0 260 110" role="img" aria-label="Citaro-Linienbus von der Seite">
       <rect x="6" y="14" width="246" height="72" rx="12" fill="#fff" stroke="#c9ced6"/>
@@ -622,20 +701,20 @@ main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) 
     </svg>
   </div>
   <div class="txt">
-    <span class="lab">Stellenanzeige</span>
-    <h2>Busfahrer gesucht</h2>
-    <p>Die Neustädter Busgesellschaft N-Bus sucht Fahrerinnen und Fahrer für den Linienverkehr für die Region Neustadt. Du fährst nach echtem Fahrplan, mit funktionierendem Bordrechner und einer Leitstelle. So realitätsnah wie möglich.</p>
-    <ul>
+    <span class="lab" data-t="ad.label" data-tl="Stellenanzeige: kleine Zeile oben">Stellenanzeige</span>
+    <h2 data-t="ad.titel" data-tl="Stellenanzeige: Überschrift">Busfahrer gesucht</h2>
+    <p data-t="ad.text" data-tl="Stellenanzeige: Text">Die Neustädter Busgesellschaft N-Bus sucht Fahrerinnen und Fahrer für den Linienverkehr für die Region Neustadt. Du fährst nach echtem Fahrplan, mit funktionierendem Bordrechner und einer Leitstelle. So realitätsnah wie möglich.</p>
+    <ul data-t="ad.punkte" data-liste data-tl="Stellenanzeige: Aufzählung (ein Punkt pro Zeile)">
       <li>Citaro C2 Solo mit 2 oder 3 Türen und C2 LE</li>
       <li>Linie und Kurs am IBIS anmelden, Echtzeit auf dieser Seite</li>
       <li>Leitstelle per Sprechwunsch, Team auf Discord</li>
       <li>Rollenspiel mit festen Abläufen, aber ohne Stress</li>
     </ul>
     <div class="cta">
-      <a class="go1" href="../fahrer-werden/">Jetzt bewerben</a>
+      <a class="go1" href="../fahrer-werden/" data-t="ad.knopf" data-tl="Stellenanzeige: Knopf">Jetzt bewerben</a>
       <a class="go2" href="https://discord.gg/jGZebHBjCJ" target="_blank" rel="noopener">Zum Discord</a>
     </div>
-    <small>Die Bewerbung dauert etwa 60 Minuten. Du brauchst einen Discord-Account auf unserem Server und deinen Roblox-Account.</small>
+    <small data-t="ad.hinweis" data-tl="Stellenanzeige: Hinweis unten">Die Bewerbung dauert etwa 60 Minuten. Du brauchst einen Discord-Account auf unserem Server und deinen Roblox-Account.</small>
   </div>
 </aside>
 
@@ -1373,6 +1452,7 @@ function zeigeLinien() {
       return `<div class="dir"><h3>Route ${esc(rn)} · Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
     }).join("");
     return `<article class="lcard"><div class="lhead"><span class="lnum" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(L.LineText)}</span><div><h2 style="font-size:20px">${esc(kopfText(L))}</h2><div class="lmeta">${esc(L.LineType)} · ${esc(op?.OperatorName || "")}</div></div></div>
+      ${INH.bilder["linie." + lid] ? `<img class="lfoto" src="${bildUrl(INH.bilder["linie." + lid])}" alt="Linie ${esc(L.LineText)}" loading="lazy">` : ""}
       <div class="dirs">${dirs}</div></article>`;
   }).join("");
 }
@@ -1609,10 +1689,10 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = !(an && admin.rolle === "admin");
-  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
+  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
-  if (an) leitStarten(); else { leitStoppen(); if (location.hash === "#leitstelle" || location.hash === "#dienstplan") location.hash = "#karte"; }
+  if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte"].includes(location.hash)) location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
@@ -2336,8 +2416,161 @@ $("dcAdd").onclick = async () => {
 const roKarte = new ResizeObserver(() => { if (!$("v-karte").hidden || !$("v-leitstelle").hidden) zeigeKarte(); });
 roKarte.observe($("karte"));
 
+// ===================== Inhalte: Texte, Fotos, Neuigkeiten (vom Team im Adminmenü gepflegt) =====================
+let INH = { texte: {}, bilder: {}, news: [] };
+const bildUrl = id => QUELLE + "/bild/" + encodeURIComponent(id);
+// ursprüngliche Texte merken, bevor etwas ersetzt wird
+const TDEF = {}, TLAB = {};
+document.querySelectorAll("[data-t]").forEach(el => {
+  const k = el.dataset.t;
+  if (k in TDEF) return;
+  TDEF[k] = el.hasAttribute("data-liste") ? [...el.children].map(li => li.textContent.trim()).join("\n") : el.textContent.trim().replace(/\s*\n\s*/g, " ");
+  TLAB[k] = el.dataset.tl || k;
+});
+const textVon = k => INH.texte[k] ?? TDEF[k];
+function texteAnwenden() {
+  document.querySelectorAll("[data-t]").forEach(el => {
+    const v = textVon(el.dataset.t) || "";
+    if (el.hasAttribute("data-liste")) el.innerHTML = v.split("\n").map(x => x.trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("");
+    else el.textContent = v;
+  });
+  const pic = document.querySelector(".ad .pic"), id = INH.bilder["ad.bild"], img = pic.querySelector(".foto");
+  pic.classList.toggle("hatfoto", !!id); img.hidden = !id;
+  if (id) { if (img.dataset.id !== id) { img.src = bildUrl(id); img.dataset.id = id; } } else { img.removeAttribute("src"); img.dataset.id = ""; }
+}
+let inhStand = "";
+async function inhalteLaden() {
+  try {
+    const d = await holen("/inhalte");
+    const neu = JSON.stringify(d); if (neu === inhStand) return;
+    inhStand = neu; INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] };
+    texteAnwenden();
+    $("linienliste").innerHTML = "";
+    const v = location.hash.slice(1);
+    if (v === "linien") zeigeLinien();
+    if (v === "neuigkeiten") zeigeNews();
+  } catch (e) { /* ohne Inhalte: Standardtexte */ }
+}
+const datumText = ms => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
+function zeigeNews() {
+  $("newsliste").innerHTML = INH.news.length ? INH.news.map(n => `<article class="news">${n.bild ? `<img src="${bildUrl(n.bild)}" alt="" loading="lazy">` : ""}
+    <div class="nt"><time>${datumText(n.datum)}</time><h2>${esc(n.titel)}</h2>${n.text ? `<p>${esc(n.text)}</p>` : ""}</div></article>`).join("")
+    : `<div class="empty"><h3>Noch keine Neuigkeiten</h3>Hier erscheinen Neuigkeiten vom N-Bus-Team.</div>`;
+}
+
+// Foto im Browser verkleinern (längste Seite 1600 px), dann als WebP bzw. JPEG hochladen
+async function fotoVerkleinern(datei) {
+  let quelle;
+  try { quelle = await createImageBitmap(datei); }
+  catch (e) {
+    quelle = await new Promise((ok, fehler) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fehler(new Error("Dieses Foto kann der Browser nicht öffnen. Bitte JPEG oder PNG nehmen.")); i.src = URL.createObjectURL(datei); });
+  }
+  const w = quelle.width, h = quelle.height, f = Math.min(1, 1600 / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * f); c.height = Math.round(h * f);
+  c.getContext("2d").drawImage(quelle, 0, 0, c.width, c.height);
+  let blob = await new Promise(r => c.toBlob(r, "image/webp", 0.82));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Foto konnte nicht umgewandelt werden.");
+  return blob;
+}
+async function fotoHochladen(datei) {
+  const blob = await fotoVerkleinern(datei);
+  const r = await fetch(QUELLE + "/bild", { method: "POST", headers: { Authorization: "Bearer " + admin.token, "Content-Type": blob.type }, body: blob });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); throw new Error("Anmeldung abgelaufen – bitte neu anmelden."); }
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  return d.id;
+}
+async function inhaltSenden(body) {
+  const r = await fetch(QUELLE + "/inhalte", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); throw new Error("Anmeldung abgelaufen – bitte neu anmelden."); }
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  inhStand = JSON.stringify(d); INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] };
+  texteAnwenden(); $("linienliste").innerHTML = "";
+  return d;
+}
+
+// ----- Adminbereich „Inhalte“
+let nBearb = null, nBild = null, nDatei = null;
+function nFormular(n) {
+  nBearb = n ? n.id : null; nBild = n ? n.bild : null; nDatei = null;
+  $("nTitel").value = n ? n.titel : ""; $("nText").value = n ? n.text : ""; $("nFoto").value = "";
+  $("nKopf").textContent = n ? "Neuigkeit bearbeiten" : "Neuigkeit schreiben";
+  $("nSenden").textContent = n ? "Änderung speichern" : "Veröffentlichen"; $("nAbbr").hidden = !n;
+  nVorschau();
+}
+function nVorschau() {
+  const url = nDatei ? URL.createObjectURL(nDatei) : nBild ? bildUrl(nBild) : "";
+  $("nVorschau").hidden = !url; if (url) $("nVorschau").src = url;
+  $("nKeinFoto").hidden = !!url; $("nFotoWeg").hidden = !url;
+}
+$("nFoto").onchange = () => { nDatei = $("nFoto").files[0] || null; nVorschau(); };
+$("nFotoWeg").onclick = () => { nDatei = null; nBild = null; $("nFoto").value = ""; nVorschau(); };
+$("nAbbr").onclick = () => { nFormular(null); $("nStatus").textContent = ""; };
+$("nForm").onsubmit = async ev => {
+  ev.preventDefault();
+  const titel = $("nTitel").value.trim();
+  if (!titel) { $("nStatus").textContent = "Bitte eine Überschrift eintragen."; return; }
+  $("nSenden").disabled = true;
+  try {
+    if (nDatei) { $("nStatus").textContent = "Foto wird hochgeladen …"; nBild = await fotoHochladen(nDatei); nDatei = null; }
+    $("nStatus").textContent = "Wird gespeichert …";
+    const e = { titel, text: $("nText").value.trim(), bild: nBild };
+    await inhaltSenden({ news: nBearb ? { aendern: nBearb, eintrag: e } : { neu: e } });
+    $("nStatus").textContent = nBearb ? "Änderung gespeichert." : "Veröffentlicht – steht jetzt unter Neuigkeiten.";
+    nFormular(null); nListeZeigen();
+  } catch (e) { $("nStatus").textContent = e.message; }
+  $("nSenden").disabled = false;
+};
+function nListeZeigen() {
+  $("nListe").innerHTML = INH.news.length ? INH.news.map(n => `<div class="nitem">${n.bild ? `<img src="${bildUrl(n.bild)}" alt="" loading="lazy">` : `<span class="ohne"></span>`}
+    <div><b>${esc(n.titel)}</b><div class="k2">${datumText(n.datum)} · von ${esc(n.autor || "?")}${n.geaendertVon ? ` · geändert von ${esc(n.geaendertVon)}` : ""}</div></div>
+    <div class="kn"><button type="button" class="klein" data-nbearb="${esc(n.id)}">Bearbeiten</button><button type="button" class="klein" data-nweg="${esc(n.id)}">Löschen</button></div></div>`).join("")
+    : `<p class="hint">Noch keine Neuigkeiten.</p>`;
+  $("nListe").querySelectorAll("[data-nbearb]").forEach(b => b.onclick = () => { nFormular(INH.news.find(n => n.id === b.dataset.nbearb)); $("nForm").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("nListe").querySelectorAll("[data-nweg]").forEach(b => b.onclick = async () => {
+    const n = INH.news.find(x => x.id === b.dataset.nweg);
+    if (!n || !confirm(`„${n.titel}“ wirklich löschen?`)) return;
+    try { await inhaltSenden({ news: { loeschen: n.id } }); if (nBearb === n.id) nFormular(null); nListeZeigen(); $("nStatus").textContent = "Gelöscht."; } catch (e) { $("nStatus").textContent = e.message; }
+  });
+}
+function tListeZeigen() {
+  $("tListe").innerHTML = Object.keys(TDEF).map(k => {
+    const v = textVon(k), zeilen = Math.min(8, Math.max(1, Math.ceil(v.length / 70) + (v.match(/\n/g) || []).length));
+    return `<div class="titem"><div class="tk"><label for="t-${esc(k)}">${esc(TLAB[k])}</label>${k in INH.texte ? '<span class="geaendert">geändert</span>' : ""}<span class="sp"></span><button type="button" class="klein" data-tstd="${esc(k)}">Standard</button></div>
+      <textarea id="t-${esc(k)}" data-tk="${esc(k)}" rows="${zeilen}">${esc(v)}</textarea></div>`;
+  }).join("");
+  $("tListe").querySelectorAll("[data-tstd]").forEach(b => b.onclick = () => { document.querySelector(`[data-tk="${b.dataset.tstd}"]`).value = TDEF[b.dataset.tstd]; });
+}
+$("tSpeichern").onclick = async () => {
+  const texte = {};
+  $("tListe").querySelectorAll("[data-tk]").forEach(t => { const k = t.dataset.tk, v = t.value.trim(); texte[k] = !v || v === TDEF[k] ? null : v; });
+  $("tStatus").textContent = "Wird gespeichert …";
+  try { await inhaltSenden({ texte }); $("tStatus").textContent = "Gespeichert – alle sehen die neuen Texte."; tListeZeigen(); } catch (e) { $("tStatus").textContent = e.message; }
+};
+function fotoPlaetze() {
+  return [["ad.bild", "Stellenanzeige"], ...Object.keys(DB.Linien).sort((a, b) => a.localeCompare(b, "de", { numeric: true })).map(l => ["linie." + l, "Linie " + DB.Linien[l].LineText])];
+}
+function fListeZeigen() {
+  $("fListe").innerHTML = fotoPlaetze().map(([k, name]) => { const id = INH.bilder[k];
+    return `<div class="fslot"><div class="fb">${id ? `<img src="${bildUrl(id)}" alt="">` : "kein Foto"}</div><div class="fu"><b>${esc(name)}</b>
+      <div class="kn"><label class="klein dateiknopf">${id ? "Foto ersetzen" : "Foto wählen"}<input type="file" accept="image/*" data-fplatz="${esc(k)}" hidden></label>${id ? `<button type="button" class="klein" data-fweg="${esc(k)}">Entfernen</button>` : ""}</div></div></div>`;
+  }).join("");
+  $("fListe").querySelectorAll("[data-fplatz]").forEach(inp => inp.onchange = async () => {
+    const datei = inp.files[0]; if (!datei) return;
+    $("fStatus").textContent = "Foto wird hochgeladen …";
+    try { const id = await fotoHochladen(datei); await inhaltSenden({ bilder: { [inp.dataset.fplatz]: id } }); $("fStatus").textContent = "Foto gespeichert."; fListeZeigen(); }
+    catch (e) { $("fStatus").textContent = e.message; }
+  });
+  $("fListe").querySelectorAll("[data-fweg]").forEach(b => b.onclick = async () => {
+    try { await inhaltSenden({ bilder: { [b.dataset.fweg]: null } }); $("fStatus").textContent = "Foto entfernt."; fListeZeigen(); } catch (e) { $("fStatus").textContent = e.message; }
+  });
+}
+function inhAdminZeigen() { nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
+
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "linien", "karte", "meldungen", "leitstelle", "dienstplan"];
+const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte"];
 // rechte Spalte: Abfahrtsmonitor, nach einer Suche die Verbindungen
 function tab(n) {
   const ab = n === "ab";
@@ -2359,7 +2592,7 @@ addEventListener("resize", kopfPruefen);
 function route() {
   if (location.hash === "#abfahrten") { history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
-  if ((v === "leitstelle" || v === "dienstplan") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
   const mw = document.querySelector(".mapwrap");
   if (v === "leitstelle" && mw.parentElement !== $("leitKarteHier")) { $("leitKarteHier").appendChild(mw); ansicht = null; }
@@ -2369,6 +2602,7 @@ function route() {
   document.querySelectorAll("#nav a").forEach(a => { if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); });
   aktualisieren();
   if (v === "dienstplan") dpOeffnen();
+  if (v === "inhalte") inhAdminZeigen();
 }
 function aktualisieren() {
   $("uhr").innerHTML = `<i class="livedot${liveAn ? " an" : ""}" title="${liveAn ? "Echtzeit live" : "keine Echtzeit"}"></i>${hm(jetzt())}`;
@@ -2378,6 +2612,7 @@ function aktualisieren() {
   if (v === "linien" && !$("linienliste").innerHTML) zeigeLinien();
   if (v === "karte" || v === "leitstelle") zeigeKarte();
   if (v === "leitstelle") { zeigeLeitstelle(); manFormular(); manListe(); }
+  if (v === "neuigkeiten") zeigeNews();
   if (v === "meldungen") { if (!$("mEntfall").children.length) mFormFuellen(); zeigeMeldungen(); }
   if (v === "suche" && letzteSuche && !$("ergebnis").hidden) zeigeErgebnis();
   if (offen && $("dlg").open) { const f = fahrt(offen.id); if (f) zeigeFahrt(f, offen.von, Math.min(offen.bis, f.halte.length - 1), offen.lauf); }
@@ -2441,7 +2676,8 @@ zeigeErgebnis();
 vektorLaden();
 adminAnzeigen();
 if (quelleOk) {
-  fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden(); prognoseLaden();
+  fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden(); prognoseLaden(); inhalteLaden();
+  setInterval(inhalteLaden, 60 * 1000);
   setInterval(prognoseLaden, 10 * 60 * 1000);
   setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
   setInterval(meldungenLaden, 30 * 1000);
