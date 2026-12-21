@@ -1,0 +1,16 @@
+# Cloudflare Worker für die Fahrer-Bewerbungen (nbus-bewerbung)
+# Die Fragen und Lösungen stehen NICHT hier, sondern in der D1-Datenbank (Adminseite → „Fragen-Datei hochladen“).
+name = "nbus-bewerbung"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+# Variablen aus dem Cloudflare-Dashboard behalten (DISCORD_CLIENT_ID, FRONTEND_URL, …)
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nbus-bewerbung"
+# Nur nötig, wenn Cloudflare den Worker automatisch aus GitHub baut: hier die Database ID aus Cloudflare → D1 eintragen
+database_id = "HIER-DATABASE-ID-EINTRAGEN"
+
+[triggers]
+crons = ["17 3 * * *"]

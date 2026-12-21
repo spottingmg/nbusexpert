@@ -164,6 +164,8 @@ function start() {
     <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
     <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
     <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
+    <div class="flag ${s.fragen ? "" : "rot"}"><i style="background:${s.fragen ? "var(--gruen)" : "var(--rot)"}"></i><span>Fragen: ${s.fragen ? `${s.fragen} Fragen geladen` : "noch keine Fragen hochgeladen – Bewerben ist so nicht möglich"}</span></div>
+    <div class="act"><label class="btn sec mini" style="cursor:pointer">Fragen-Datei hochladen<input type="file" id="fragenDatei" accept=".json,application/json" hidden></label></div>
     <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
     <div class="act"><button class="btn sec mini" id="cmdSetup" ${s.bot ? "" : "disabled"}>Befehl /verknuepfen auf dem Server einrichten</button></div></div>` : "");
   if ($("annSend")) $("annSend").onclick = async () => {
@@ -173,6 +175,11 @@ function start() {
     try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` · ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); }
     catch (e) { toast(e.message); $("annSend").disabled = false; }
   };
+  if ($("fragenDatei")) $("fragenDatei").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const fragen = JSON.parse(await f.text()); const r = await api("/api/admin/fragen", { fragen }); toast(`${r.fragen} Fragen gespeichert`); await meNeu(); start(); }
+    catch (x) { toast(x instanceof SyntaxError ? "Das ist keine gültige Fragen-Datei." : x.message); }
+  };
   if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
 }
 async function laden() {
@@ -180,7 +187,7 @@ async function laden() {
 }
 function liste() {
   const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? r.status === "in_progress" : r.status === k)).length;
-  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["laufend", "Laufend"], ["expired", "Abgelaufen"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
+  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["expired", "Abgelaufen"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
     .map(([k, l]) => `<button data-k="${k}" aria-pressed="${filter === k}">${l}<b>${n(k)}</b></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.k; liste(); });
   const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? r.status === "in_progress" : r.status === filter))
@@ -258,7 +265,7 @@ async function detail(id) {
       <div class="act" style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
         <button class="btn sec mini" id="reopen" ${["submitted", "in_progress", "expired"].includes(a.status) ? "" : "disabled"}>Wieder öffnen / Zeit geben</button>
         <button class="btn sec mini" id="recheck" ${Q.length ? "" : "disabled"}>KI-Prüfung neu starten</button>
-        <button class="btn sec mini" id="del">Löschen (darf sich neu bewerben)</button>
+        <button class="btn sec mini" id="del">Löschen (darf sich neu bewerben)</button><label class="hint" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="delLink"> auch Discord↔Roblox-Verknüpfung löschen</label>
       </div>
     </div>
     <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} · ${esc(l.action)} · ${esc(l.actor)}${l.detail ? " · " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
@@ -286,10 +293,7 @@ async function detail(id) {
   };
   $("recheck").onclick = async () => { await act({ action: "recheck" }, "KI-Prüfung fertig"); detail(id); };
   $("del").onclick = async () => {
-    const c = prompt(`Bewerbung von ${a.discord} endgültig löschen? Die Person kann sich danach neu bewerben.\n\nZum Bestätigen LÖSCHEN eintippen:`);
-    if (c == null) return;
-    const unlink = confirm("Auch die Verknüpfung Discord ↔ Roblox dieser Person löschen?\n\nOK = ja (z. B. falscher Roblox-Account)\nAbbrechen = nein, Verknüpfung behalten");
-    await act({ action: "reset", confirm: c.trim().toUpperCase(), unlink }, "Gelöscht");
+    await act({ action: "reset", confirm: "LÖSCHEN", unlink: $("delLink").checked }, "Gelöscht");
     sel = null; $("wrap").classList.remove("detail"); $("main").innerHTML = '<p class="empty">Gelöscht.</p>'; laden();
   };
 }
