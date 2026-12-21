@@ -26,7 +26,8 @@ button,input,select{font:inherit;color:inherit}
 .ib.rotb{background:var(--rot)}
 .pop{position:fixed;z-index:50;max-width:min(360px,calc(100vw - 24px));background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0000001f;padding:12px 14px}
 .mz{display:grid;gap:2px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.mz:first-child{border-top:0}
-.mz span{color:var(--mut)}.mz.ausfall b,.mz.wechsel b{color:var(--rot)}
+.mz span{color:var(--mut)}
+.sonder{color:var(--signal);font-weight:700}.mz.ausfall b,.mz.wechsel b{color:var(--rot)}
 .weg{color:var(--rot);font-weight:600;font-size:14px}
 .zt s{color:var(--mut)}
 .stneu{color:var(--rot);font-weight:600}.stalt{color:var(--mut);text-decoration:line-through;font-size:.85em;margin-left:4px}
@@ -1122,7 +1123,7 @@ function meldungen(f) {
       text: [b.Text, halte.length ? `Halt entfällt: ${halte.join(", ")}` : "", b.Bis ? `bis ${b.Bis}` : ""].filter(Boolean).join(" – ") });
   }
   f.halte.forEach((h, i) => { const s = steigHeute(f, i); if (s.alt != null) m.push({ art: "steig", titel: `${ST[h.st]?.lang}: heute Steig ${s.steig} statt ${s.alt}` }); });
-  if (e && e.Ersetzt) m.push({ art: "wechsel", titel: `Wagenwechsel in ${ST[f.halte[Math.min(+e.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang}`, text: `Wagen ${e.Ersetzt.Fahrzeug || "?"} → Wagen ${e.Fahrzeug || "?"}. Beim bisherigen Fahrzeug entfallen die Halte ab dort.` });
+  // doppelte Anmeldung: keine eigene Meldung; der neue Wagen fährt als Sonderfahrt, beim bisherigen entfallen die Halte
   return m;
 }
 const iKnopf = f => meldungen(f).length ? `<button type="button" class="ib${meldungen(f).some(x => x.art === "ausfall") ? " rotb" : ""}" data-mf="${esc(f.id)}" aria-label="Meldungen zu dieser Fahrt">i</button>` : "";
@@ -1418,13 +1419,14 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
   $("dInfo").innerHTML = (e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)}${zielVon(e.Fahrzeug) ? ` – Ziel: ${esc(zielVon(e.Fahrzeug))}` : ""} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (standZeit ? ` – Stand ${standZeit}` : "");
-  if (alt) $("dInfo").innerHTML = `Abgelöstes Fahrzeug: Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
+  if (haupt?.Ersetzt && !alt) $("dInfo").innerHTML = `<b class="sonder">Sonderfahrt</b> ab ${esc(ST[f.halte[Math.min(+haupt.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang || "")} – ` + $("dInfo").innerHTML;
+  if (alt) $("dInfo").innerHTML = `Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
   const man = manuellFuer(f);
   // Leitstelle: Hinweis auf die manuelle Prognose; Fahrgäste: nur der Grund als normale Verspätungsursache
   $("dMeld").innerHTML = meldHtml(meldungen(f)) + man.map(m => leitAnsicht()
     ? `<div class="mz man"><b>Manuelle Prognose: ${m.art === "fest" ? `mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min`}${m.von > 0 ? ` ab ${esc(ST[f.halte[m.von].st]?.lang || "")}` : ""}</b><span>${esc(m.grund || "ohne Grund")}, von ${esc(m.autor)} – bis ${uhrVon(m.ende)}</span></div>`
     : m.grund ? `<div class="mz"><b>Verzögerung</b><span>${esc(m.grund)}</span></div>` : "").join("");
-  $("dLauf").innerHTML = haupt?.Ersetzt ? `<button type="button" id="dLaufBtn">${alt ? `Wagen ${esc(haupt.Fahrzeug || "")} anzeigen (übernimmt die Fahrt)` : `Wagen ${esc(haupt.Ersetzt.Fahrzeug || "")} anzeigen (abgelöst)`}</button>` : "";
+  $("dLauf").innerHTML = haupt?.Ersetzt ? `<button type="button" id="dLaufBtn">${alt ? `Wagen ${esc(haupt.Fahrzeug || "")} anzeigen (Sonderfahrt)` : `Wagen ${esc(haupt.Ersetzt.Fahrzeug || "")} anzeigen (Halt entfällt)`}</button>` : "";
   if ($("dLaufBtn")) $("dLaufBtn").onclick = () => zeigeFahrt(f, von, bis, alt ? "neu" : "alt");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
   $("dListe").innerHTML = `<li class="kopf"><span class="tt"><span class="ta">an</span><span class="ta">ab</span></span><span></span><span></span><span class="stg"><b>fett</b> = Echtzeit – dünn = Prognose</span></li>` + f.halte.map((h, i) => {
@@ -1491,8 +1493,9 @@ function zeigeTafel() {
     if (ab + v < t - 0.5) return;
     // Echtzeit auch für schon abgefahrene Fahrten (Ist-Zeit), wenn eine frühere Uhrzeit gewählt ist
     const entfaellt = (!tag && stoerung(f).ausfall) ? "fällt aus" : haltStatus(f, i) === "Entfall" ? "! Halt entfällt" : null;
-    rows.push({ f, i, h, ab, v: entfaellt ? 0 : v, pv: entfaellt ? null : pv, tag, rt: !!e && pv != null && !entfaellt, weg: !!e && !entfaellt && (e.beendet || i < e.Station), entfaellt });
-    // Wagenwechsel: das abgelöste Fahrzeug fährt diesen Halt nicht mehr an
+    rows.push({ f, i, h, ab, v: entfaellt ? 0 : v, pv: entfaellt ? null : pv, tag, rt: !!e && pv != null && !entfaellt, weg: !!e && !entfaellt && (e.beendet || i < e.Station), entfaellt,
+      sonder: !entfaellt && !!(e && e.Ersetzt && i >= (+e.Ersetzt.EntfallAb || 0)), sonderWagen: e?.Ersetzt ? e.Fahrzeug : null });
+    // doppelt angemeldet: beim Wagen, der länger unterwegs war, entfällt der Halt (der neue fährt als Sonderfahrt)
     if (e && e.Ersetzt && i >= (+e.Ersetzt.EntfallAb || 0)) rows.push({ f, i, h, ab, v: 0, pv: null, tag, rt: false, weg: false, entfaellt: "! Halt entfällt", wagen: e.Ersetzt.Fahrzeug });
   });
   rows.sort((a, b) => a.ab + a.v - (b.ab + b.v));
@@ -1502,7 +1505,7 @@ function zeigeTafel() {
   $("tafel").innerHTML = `<div class="brow head"><span>Abfahrt</span><span>Linie</span><span>Ziel</span><span class="st">Steig</span><span class="in"></span></div>` +
     top.map((r, k) => {
       const min = Math.round(r.ab + r.v - nun), sg = steigHeute(r.f, r.i), echt = r.rt && !!RT[r.f.id];
-      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.tag ? "morgen" : "", r.wagen ? `Wagen ${esc(r.wagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
+      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.tag ? "morgen" : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
       const rechts = r.entfaellt ? `<span class="weg">${esc(r.entfaellt.replace(/^! /, ""))}</span>`
         : r.weg ? "abgefahren"
         : (echt ? lastIcon(RT[r.f.id]) : "") + (min < 0 ? "" : min === 0 ? `<span class="rt">sofort</span>` : min < 60 ? `<span class="cd">${min}</span> Min` : `<span class="cd">${hm(r.ab + r.v)}</span>`);
@@ -2203,7 +2206,7 @@ function arTabelle(u) {
   return `<table class="artab"><thead><tr><th>Haltestelle</th><th class="z">Plan an</th><th class="z">Ist an</th><th class="z"></th><th class="z">Plan ab</th><th class="z">Ist ab</th><th class="z"></th></tr></thead><tbody>
     ${f.halte.map((h, k) => { const an = istVon(r.IstAn, k), ab = istVon(r.Ist, k);
       return `<tr class="${an == null && ab == null ? "nicht" : ""}"><td>${esc(ST[h.st]?.lang || h.st)}</td><td class="z">${h.an == null ? "" : hm(h.an)}</td>${zelle(an, h.an)}<td class="z">${h.ab == null ? "" : hm(h.ab)}</td>${zelle(ab, h.ab)}</tr>`; }).join("")}
-  </tbody></table>${r.Ersetzt ? `<p class="hint">Unterwegs abgelöst: vorher Wagen ${esc(r.Ersetzt.Fahrzeug || "?")}.</p>` : ""}`;
+  </tbody></table>${r.Ersetzt ? `<p class="hint">Doppelt angemeldet: Wagen ${esc(r.Fahrzeug || "?")} ab ${esc(ST[f.halte[Math.min(+r.Ersetzt.EntfallAb || 0, f.halte.length - 1)]?.st]?.lang || "?")} als Sonderfahrt, bei Wagen ${esc(r.Ersetzt.Fahrzeug || "?")} entfallen die Halte ab dort.</p>` : ""}`;
 }
 $("arLaden").onclick = arZeigen;
 $("arTag").onchange = arZeigen;
