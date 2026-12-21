@@ -7,12 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Fahrer werden – N-Bus</title>
 <style>
-:root{color-scheme:light 
-dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3dd
-c84);--rot:light-dark(#cf1030,#ff5a6b);--gelb:light-dark(#9a6700,#f5c542);--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3ddc84);--rot:light-dark(#cf1030,#ff5a6b);--gelb:light-dark(#9a6700,#f5c542);--ease:cubic-bezier(.22,1,.36,1)}
 .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
-button,.btn{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),opacity .15s 
-var(--ease)}
+button,.btn{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),opacity .15s var(--ease)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
@@ -21,17 +18,14 @@ button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 a{color:var(--acc2)}
 header{display:flex;align-items:center;gap:16px;padding:12px max(4vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-.mark{display:flex;align-items:center;gap:12px;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:18px;white-space:nowrap;
-color:inherit;text-decoration:none}
+.mark{display:flex;align-items:center;gap:12px;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:18px;white-space:nowrap;color:inherit;text-decoration:none}
 .mark i{width:28px;height:28px;border-radius:4px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
 .who{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}
-.who 
-span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
 main{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
 .title{font-size:clamp(26px,3.4vw,34px);margin-bottom:8px}
 .sub{color:var(--mut);margin:0 0 24px;font-size:17px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-he
-ight:48px;padding:0 24px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer;text-decoration:none;font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer;text-decoration:none;font-size:16px}
 .btn:hover:not(:disabled){opacity:.88}
 .btn:active:not(:disabled){transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
@@ -39,30 +33,23 @@ ight:48px;padding:0 24px;border-radius:8px;border:0;background:var(--ink);color:
 .btn.sec:hover:not(:disabled){border-color:var(--mut);opacity:1}
 .btn.discord{background:#5865f2;color:#fff}.btn.discord:hover:not(:disabled){opacity:.9}
 .btn.small{min-height:40px;padding:0 16px;font-size:14px}
-.card{border:1px solid 
-var(--line);border-radius:12px;padding:clamp(20px,3vw,28px);margin-bottom:20px;background:var(--bg)}
+.card{border:1px solid var(--line);border-radius:12px;padding:clamp(20px,3vw,28px);margin-bottom:20px;background:var(--bg)}
 .card.panel{background:var(--panel)}
 .list{margin:0;padding:0;list-style:none;display:grid;gap:12px}
 .list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
-.list 
-.n{width:32px;height:32px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-weight:500;font-size:14px;color:var(--mut)}
+.list .n{width:32px;height:32px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-weight:500;font-size:14px;color:var(--mut)}
 .list .n .ico{width:16px;height:16px}
-.err{border:1px solid color-mix(in srgb,var(--rot) 40%,transparent);background:color-mix(in srgb,var(--rot) 
-8%,transparent);border-radius:12px;padding:16px;margin-bottom:20px}
+.err{border:1px solid color-mix(in srgb,var(--rot) 40%,transparent);background:color-mix(in srgb,var(--rot) 8%,transparent);border-radius:12px;padding:16px;margin-bottom:20px}
 .ok{border:1px solid color-mix(in srgb,var(--gruen) 40%,transparent);background:color-mix(in srgb,var(--gruen) 8%,transparent);border-radius:12px;padding:16px;margin-bottom:20px}
 .steps{display:flex;gap:8px;margin-bottom:28px;flex-wrap:wrap}
-.steps 
-span{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);padding:4px 12px 4px 4px;border-radius:6px;border:1px solid var(--line)}
+.steps span{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);padding:4px 12px 4px 4px;border-radius:6px;border:1px solid var(--line)}
 .steps b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--panel);font-size:12px;font-weight:500}
-.steps b 
-.ico{width:14px;height:14px;stroke-width:2}
+.steps b .ico{width:14px;height:14px;stroke-width:2}
 .steps .done b{background:color-mix(in srgb,var(--gruen) 18%,transparent);color:var(--gruen)}.steps .now{color:var(--ink);border-color:var(--ink)}.steps .now b{background:var(--ink);color:var(--bg)}
 .fld{display:grid;gap:6px;margin-bottom:14px}
-.fld 
-label{font-size:14px;color:var(--mut);font-weight:500}
+.fld label{font-size:14px;color:var(--mut);font-weight:500}
 .fld input{height:48px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:var(--bg);border-radius:8px;padding:0 16px;font-size:17px;width:100%}
-.fld 
-input:focus,textarea:focus{border-color:var(--acc2);outline:none}
+.fld input:focus,textarea:focus{border-color:var(--acc2);outline:none}
 .code{font-family:Arial,Helvetica,sans-serif;font-size:clamp(22px,4vw,30px);font-weight:600;letter-spacing:.01em;padding:18px;border-radius:12px;border:1px dashed var(--mut);text-align:center;margin:14px 0;user-select:all;-webkit-user-select:all}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .check{display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);margin:20px 0}
@@ -75,29 +62,23 @@ input:focus,textarea:focus{border-color:var(--acc2);outline:none}
 .timer::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gruen)}
 .timer.knapp::before{background:var(--rot)}
 .timer.knapp{color:var(--rot)}
-.timer small{font:500 12px 
-Arial,Helvetica,sans-serif;color:var(--mut);display:block;letter-spacing:0}
+.timer small{font:500 12px Arial,Helvetica,sans-serif;color:var(--mut);display:block;letter-spacing:0}
 .save{font-size:13px;color:var(--mut);margin-left:auto;display:flex;align-items:center;gap:8px}
 .save .ico{width:14px;height:14px}
 .save.warn{color:var(--rot)}
 .dots{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}
-.dots 
-button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px;font-weight:600;color:var(--mut)}
+.dots button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px;font-weight:600;color:var(--mut)}
 .dots button.half{border-color:var(--gelb);color:var(--gelb)}
 .dots button.fertig{background:var(--panel);color:var(--ink);border-color:var(--mut)}
-.dots button[aria-current=true]{outline:2px 
-solid var(--ink);outline-offset:1px;color:var(--ink)}
+.dots button[aria-current=true]{outline:2px solid var(--ink);outline-offset:1px;color:var(--ink)}
 .dots button.ov{width:auto;padding:0 12px}
 .cat{font-size:14px;font-weight:500;color:var(--mut);margin-bottom:8px}
-.qtext{font-family:Arial,Helvetica,sans-serif;font-size:clamp(19px,2.4vw,22px);font-weight:700;line-height:1.3;margin-bottom:20px;user-select:none;-webkit-user-select:none;-webk
-it-touch-callout:none}
+.qtext{font-family:Arial,Helvetica,sans-serif;font-size:clamp(19px,2.4vw,22px);font-weight:700;line-height:1.3;margin-bottom:20px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 textarea{width:100%;min-height:200px;resize:vertical;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:var(--bg);border-radius:12px;padding:16px;font-size:17px;line-height:1.5}
 .tinfo{display:flex;gap:12px;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:8px;flex-wrap:wrap}
-.tinfo 
-.zu{color:var(--gelb);font-weight:600}.tinfo .gut{color:var(--gruen);font-weight:600}
+.tinfo .zu{color:var(--gelb);font-weight:600}.tinfo .gut{color:var(--gruen);font-weight:600}
 .opts{display:grid;gap:10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.opt{display:flex;gap:12px;align-items:center;min-height:56px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--bg);transition:border-color 
-.15s var(--ease),background-color .15s var(--ease)}
+.opt{display:flex;gap:12px;align-items:center;min-height:56px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--bg);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
 .opt:hover{border-color:var(--mut)}
 .opt input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
 .opt:has(input:checked){border-color:var(--ink);background:var(--panel);font-weight:500}
@@ -105,30 +86,24 @@ textarea{width:100%;min-height:200px;resize:vertical;border:1px solid color-mix(
 .ovlist{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:6px}
 .ovlist li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .ovlist li:hover{background:var(--panel)}
-.ovlist 
-.s{font-size:13px;font-weight:600}
+.ovlist .s{font-size:13px;font-weight:600}
 .s.ja{color:var(--gruen)}.s.nein{color:var(--rot)}.s.kurz{color:var(--gelb)}
 .ovlist .qq{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.big{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;margin-bottom:20px;background:var(--panel);border:1px solid 
-var(--line);color:var(--mut)}
+.big{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;margin-bottom:20px;background:var(--panel);border:1px solid var(--line);color:var(--mut)}
 .big .ico{width:28px;height:28px}
 .big.ja{color:var(--gruen);background:color-mix(in srgb,var(--gruen) 12%,transparent);border-color:color-mix(in srgb,var(--gruen) 30%,transparent)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:12px 
-18px;border-radius:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:50;max-width:calc(100% - 32px);text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:50;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
-dialog{border:0;padding:0;border-radius:12px;max-width:480px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 8px 24px 
-#0000001f}
+dialog{border:0;padding:0;border-radius:12px;max-width:480px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 8px 24px #0000001f}
 dialog::backdrop{background:#0009}
 .dlg{padding:24px}.dlg h2{font-size:22px;margin-bottom:10px}.dlg .row{margin-top:20px;justify-content:flex-end}
 .spin{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp 0.8s linear infinite;display:inline-block}
-@keyframes 
-sp{to{transform:rotate(360deg)}}
+@keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:600px){.qbar{top:59px}.nav .btn{flex:1}}
 
 /* Kopfzeile in N-Bus-Rot */
-header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / 
-.14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
 header .mark,header a.mark,header>a{color:#fff}
 header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
 header :focus-visible{outline-color:#fff}
@@ -140,45 +115,36 @@ header :focus-visible{outline-color:#fff}
   <div class="who" id="who" hidden><span id="whoName"></span><button class="btn sec small" id="logout">Abmelden</button></div>
 </header>
 <main id="app"><p class="mut"><span class="spin"></span> Lädt …</p></main>
-<div class="toast" id="toast" role="status" 
-aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><div class="dlg"><h2 id="dlgT"></h2><div id="dlgB"></div><div class="row"><button class="btn sec" id="dlgNo">Abbrechen</button><button class="btn" id="dlgYes">OK</button></div></div></dialog>
 
 <script>
 "use strict";
-// ======================= EINSTELLUNGEN 
-=======================
+// ======================= EINSTELLUNGEN =======================
 // Adresse deines Cloudflare Workers (ohne / am Ende):
 const API = "https://nbus-bewerbung.spottingmg.workers.dev";
 const DISCORD_INVITE = "https://discord.gg/jGZebHBjCJ";
 // =============================================================
 
-// Rückkehr von „Mit Roblox anmelden“: sofort an den 
-Worker weiterreichen
+// Rückkehr von „Mit Roblox anmelden“: sofort an den Worker weiterreichen
 { const q = new URLSearchParams(location.search);
-  if (q.has("state") && (q.has("code") || q.has("error"))) { document.getElementById("app").innerHTML = '<p class="mut"><span class="spin"></span> Roblox-Anmeldung wird geprüft …</p>'; location.replace(API + "/auth/roblox/callback" + location.search); throw new Error("weiter"); } 
-}
+  if (q.has("state") && (q.has("code") || q.has("error"))) { document.getElementById("app").innerHTML = '<p class="mut"><span class="spin"></span> Roblox-Anmeldung wird geprüft …</p>'; location.replace(API + "/auth/roblox/callback" + location.search); throw new Error("weiter"); } }
 
 const $ = id => document.getElementById(id);
 const ic = p => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const IC = { uhr: ic('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'), save: ic('<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 
-0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>'), tast: ic('<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>'), lupe: ic('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'), warn: ic('<path d="m21.7 18-8-14a2 2 0 0 
-0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'), eins: ic('<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>'), check: ic('<path d="M20 6 9 17l-5-5"/>'), x: ic('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'), post: ic('<path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/>') };
-const esc = s => String(s ?? 
-"").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const IC = { uhr: ic('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'), save: ic('<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>'), tast: ic('<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>'), lupe: ic('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'), warn: ic('<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'), eins: ic('<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>'), check: ic('<path d="M20 6 9 17l-5-5"/>'), x: ic('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'), post: ic('<path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/>') };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CAT = { person: "Zu deiner Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" };
 const TKEY = "nbus_bew_token";
 let tok = null, S = null, cur = 0;
 
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); 
-clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 3200); }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 3200); }
 function ask(title, html, yes = "OK", no = "Abbrechen") {
   return new Promise(res => {
     $("dlgT").textContent = title; $("dlgB").innerHTML = html; $("dlgYes").textContent = yes; $("dlgNo").textContent = no;
     $("dlgNo").hidden = !no;
     const done = v => { $("dlg").close(); res(v); };
-    $("dlgYes").onclick = () => done(true); 
-$("dlgNo").onclick = () => done(false);
+    $("dlgYes").onclick = () => done(true); $("dlgNo").onclick = () => done(false);
     $("dlg").oncancel = e => { e.preventDefault(); done(false); };
     $("dlg").showModal();
   });
@@ -188,23 +154,20 @@ async function api(path, body) {
   let r;
   try {
     r = await fetch(API + path, {
-      method: body ? "POST" : 
-"GET",
+      method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch { const e = new Error("Keine Verbindung. Prüfe dein Internet."); e.net = true; throw e; }
   let j = {}; try { j = await r.json(); } catch {}
-  if (r.status === 401) { 
-abmelden(false); throw new Error(j.error || "Bitte neu anmelden."); }
+  if (r.status === 401) { abmelden(false); throw new Error(j.error || "Bitte neu anmelden."); }
   if (!r.ok) { const e = new Error(j.error || "Fehler " + r.status); e.status = r.status; e.data = j; throw e; }
   return j;
 }
 
 function abmelden(server = true) {
   if (server && tok) api("/api/logout", {}).catch(() => {});
-  tok = null; try { 
-localStorage.removeItem(TKEY); } catch {}
+  tok = null; try { localStorage.removeItem(TKEY); } catch {}
   stopQuiz(); S = null; $("who").hidden = true; zeigeLogin();
 }
 $("logout").onclick = async () => {
@@ -216,52 +179,42 @@ const steps = n => `<div class="steps">${["Discord", "Roblox", "Fragen", "Fertig
 
 // ======================= Start / Login =======================
 function zeigeLogin(fehler) {
-  const msg = 
-{
+  const msg = {
     keinmitglied: `Du bist noch nicht auf unserem Discord-Server. Tritt zuerst bei und melde dich dann noch einmal an.<div class="row" style="margin-top:12px"><a class="btn discord small" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Discord-Server beitreten</a></div>`,
     login: "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
-    abgebrochen: "Du hast die 
-Anmeldung abgebrochen. Ohne Discord-Anmeldung geht es leider nicht.",
+    abgebrochen: "Du hast die Anmeldung abgebrochen. Ohne Discord-Anmeldung geht es leider nicht.",
   }[fehler] || (fehler ? esc(fehler) : "");
   $("app").innerHTML = `${steps(0)}
     <h1 class="title">Fahrer werden bei N-Bus</h1>
     <p class="sub">Bewirb dich als Busfahrer. Das dauert ungefähr eine Stunde.</p>
     ${msg ? `<div class="err">${msg}</div>` : ""}
-    <div class="card panel"><h3 
-style="margin-bottom:14px">Das brauchst du</h3>
+    <div class="card panel"><h3 style="margin-bottom:14px">Das brauchst du</h3>
       <ul class="list">
         <li><span class="n">1</span><span>Einen Discord-Account, der auf unserem <a href="${DISCORD_INVITE}" target="_blank" rel="noopener">N-Bus-Discord-Server</a> ist.</span></li>
-        <li><span class="n">2</span><span>Deinen 
-Roblox-Account. Du bestätigst ihn mit einem Klick auf „Mit Roblox anmelden“.</span></li>
+        <li><span class="n">2</span><span>Deinen Roblox-Account. Du bestätigst ihn mit einem Klick auf „Mit Roblox anmelden“.</span></li>
         <li><span class="n">3</span><span>Etwa 60 Minuten Zeit. Wenn du die Seite schließt, hält die Uhr an.</span></li>
         <li><span class="n">4</span><span>Lust, die Antworten selbst zu schreiben. Einfügen ist ausgeschaltet.</span></li>
       </ul>
-    
-</div>
+    </div>
     <a class="btn discord" href="${API}/auth/discord?mode=apply">Mit Discord anmelden</a>
-    <p class="priv"><b>Datenschutz:</b> Wir speichern deine Discord- und Roblox-ID und deine Namen dort, deine Antworten, wie lange du gebraucht hast, wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, Einfügeversuche, Tab-Wechsel) und einen verschlüsselten 
-Netzwerk-Hinweis gegen Doppelbewerbungen. Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst Sapling geschickt werden. Nach der Entscheidung werden die Daten nach spätestens 180 Tagen gelöscht bzw. die Antworten entfernt. Fragen dazu? Schreib dem Team auf Discord.</p>`;
+    <p class="priv"><b>Datenschutz:</b> Wir speichern deine Discord- und Roblox-ID und deine Namen dort, deine Antworten, wie lange du gebraucht hast, wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, Einfügeversuche, Tab-Wechsel) und einen verschlüsselten Netzwerk-Hinweis gegen Doppelbewerbungen. Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst Sapling geschickt werden. Nach der Entscheidung werden die Daten nach spätestens 180 Tagen gelöscht bzw. die Antworten entfernt. Fragen dazu? Schreib dem Team auf Discord.</p>`;
 }
 
-// ======================= Roblox 
-=======================
+// ======================= Roblox =======================
 function zeigeRoblox(fehler) {
   $("app").innerHTML = `${steps(1)}
     <h1 class="title">Roblox-Account bestätigen</h1>
     <p class="sub">So wissen wir, dass der Account wirklich dir gehört. Jeder Roblox-Account kann nur einmal benutzt werden.</p>
     ${fehler ? `<div class="err">${esc(fehler)}</div>` : ""}
     <div class="card">
-      ${S.robloxLogin ? `<p 
-style="margin-top:0">Melde dich einmal mit deinem Roblox-Account an. Wir sehen dabei nur deinen Roblox-Namen und deine Roblox-ID – nie dein Passwort.</p>
+      ${S.robloxLogin ? `<p style="margin-top:0">Melde dich einmal mit deinem Roblox-Account an. Wir sehen dabei nur deinen Roblox-Namen und deine Roblox-ID – nie dein Passwort.</p>
       <button class="btn" id="rlogin">Mit Roblox anmelden</button>
-      <p class="small mut" style="margin-bottom:0">Tipp: Auf unserem Discord kannst du mit <b>/verknuepfen</b> deinen Roblox-Account auch dauerhaft verknüpfen. Dann fällt dieser Schritt 
-weg.</p>`
+      <p class="small mut" style="margin-bottom:0">Tipp: Auf unserem Discord kannst du mit <b>/verknuepfen</b> deinen Roblox-Account auch dauerhaft verknüpfen. Dann fällt dieser Schritt weg.</p>`
       : `<p style="margin:0">Die Roblox-Anmeldung wird gerade eingerichtet. Bitte versuche es später noch einmal.</p>`}
     </div>`;
   if ($("rlogin")) $("rlogin").onclick = async e => {
     e.target.disabled = true; e.target.innerHTML = '<span class="spin"></span> Weiter zu Roblox …';
-    try { const j = await api("/api/roblox/oauth", {}); 
-location.href = j.url; }
+    try { const j = await api("/api/roblox/oauth", {}); location.href = j.url; }
     catch (x) { zeigeRoblox(x.message); }
   };
 }
@@ -270,24 +223,19 @@ location.href = j.url; }
 function zeigeRegeln(fehler) {
   $("app").innerHTML = `${steps(2)}
     <h1 class="title">Bevor es losgeht</h1>
-    <p class="sub">Lies die Regeln kurz durch. Die Uhr 
-startet erst, wenn du auf „Bewerbung starten“ drückst.</p>
+    <p class="sub">Lies die Regeln kurz durch. Die Uhr startet erst, wenn du auf „Bewerbung starten“ drückst.</p>
     ${fehler ? `<div class="err">${esc(fehler)}</div>` : ""}
     <div class="card"><ul class="list">
-      <li><span class="n">${IC.uhr}</span><span>Du hast <b>${S.limitMin} Minuten</b>. Schließt du die Seite, hält die Uhr an. In einen anderen Tab wechseln hält sie <b>nicht</b> 
-an.</span></li>
+      <li><span class="n">${IC.uhr}</span><span>Du hast <b>${S.limitMin} Minuten</b>. Schließt du die Seite, hält die Uhr an. In einen anderen Tab wechseln hält sie <b>nicht</b> an.</span></li>
       <li><span class="n">${IC.save}</span><span>Deine Antworten werden automatisch gespeichert. Du kannst zwischen den Fragen hin und her springen.</span></li>
       <li><span class="n">${IC.tast}</span><span><b>Einfügen und Kopieren sind ausgeschaltet.</b> Schreib alles selbst und in deinen eigenen Worten.</span></li>
-      <li><span 
-class="n">${IC.lupe}</span><span>Wir sehen, wie deine Antworten entstanden sind, und prüfen sie auf KI-Texte. Kurze, ehrliche Antworten sind besser als perfekte.</span></li>
+      <li><span class="n">${IC.lupe}</span><span>Wir sehen, wie deine Antworten entstanden sind, und prüfen sie auf KI-Texte. Kurze, ehrliche Antworten sind besser als perfekte.</span></li>
       <li><span class="n">${IC.warn}</span><span>Manche Fragen sind Fangfragen. Lies genau.</span></li>
-      <li><span class="n">${IC.eins}</span><span>Jede Person darf sich nur einmal bewerben. Nach 
-dem Abgeben kannst du nichts mehr ändern.</span></li>
+      <li><span class="n">${IC.eins}</span><span>Jede Person darf sich nur einmal bewerben. Nach dem Abgeben kannst du nichts mehr ändern.</span></li>
     </ul></div>
     <label class="check"><input type="checkbox" id="ok"><span>Ich habe die Regeln gelesen und schreibe meine Antworten selbst.</span></label>
     <button class="btn" id="go" disabled>Bewerbung starten</button>`;
-  $("ok").onchange = () => $("go").disabled = 
-!$("ok").checked;
+  $("ok").onchange = () => $("go").disabled = !$("ok").checked;
   $("go").onclick = async e => {
     e.target.disabled = true;
     try { S = await api("/api/start", { accept: true }); cur = 0; route(); }
@@ -297,64 +245,53 @@ dem Abgeben kannst du nichts mehr ändern.</span></li>
 
 // ======================= Fertig =======================
 function zeigeFertig() {
-  
-stopQuiz();
+  stopQuiz();
   const st = S.status;
   const kopf = st === "accepted" ? ["ja", IC.check, "Angenommen", "Willkommen im Team. Alles Weitere erfährst du auf Discord."]
     : st === "rejected" ? ["", IC.x, "Leider abgelehnt", "Diesmal hat es nicht geklappt. Danke, dass du dir die Zeit genommen hast."]
-    : ["", IC.post, "Bewerbung abgegeben", "Danke. Das Team schaut sich deine Bewerbung an. Du bekommst die 
-Antwort auf Discord und siehst sie auch hier."];
+    : ["", IC.post, "Bewerbung abgegeben", "Danke. Das Team schaut sich deine Bewerbung an. Du bekommst die Antwort auf Discord und siehst sie auch hier."];
   $("app").innerHTML = `${steps(st === "submitted" ? 3 : 4)}
     <div class="big ${kopf[0]}">${kopf[1]}</div><h1 class="title">${kopf[2]}</h1><p class="sub">${kopf[3]}</p>
-    ${S.timedOut && st === "submitted" ? `<div class="card panel small">Die Zeit war abgelaufen, deshalb wurde deine Bewerbung automatisch abgegeben. 
-Alles, was gespeichert war, ist dabei.</div>` : ""}
+    ${S.timedOut && st === "submitted" ? `<div class="card panel small">Die Zeit war abgelaufen, deshalb wurde deine Bewerbung automatisch abgegeben. Alles, was gespeichert war, ist dabei.</div>` : ""}
     ${S.reply ? `<div class="card"><h3 style="margin-bottom:8px">Nachricht vom Team</h3><p style="margin:0;white-space:pre-wrap">${esc(S.reply)}</p></div>` : ""}
-    <a class="btn sec" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Zum 
-Discord</a>`;
+    <a class="btn sec" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Zum Discord</a>`;
 }
 
 // ======================= Fragen =======================
 let remain = { ms: 0, t: 0 }, timerH = null, beatH = null, focusLost = 0, hiddenMs = 0, hiddenAt = null, ending = false;
 const stats = {};      // Änderungen seit der letzten Speicherung (pro Frage)
-const val = {};        // aktuelle 
-Antworten
+const val = {};        // aktuelle Antworten
 const pending = new Map(); let flushing = false, flushT = null, firstPending = 0, saveState = "ok";
 
 const leer = () => ({ keys: 0, ev: 0, del: 0, big: 0, maxIns: 0, paste: 0, activeMs: 0 });
 const st$ = q => stats[q] ||= leer();
 const qs = () => S.questions;
-const fertig = q => q.type === "mc" ? Number.isInteger(val[q.id]) : (val[q.id] || "").trim().length 
->= q.min;
+const fertig = q => q.type === "mc" ? Number.isInteger(val[q.id]) : (val[q.id] || "").trim().length >= q.min;
 const halb = q => q.type === "text" && (val[q.id] || "").trim().length > 0 && !fertig(q);
 
 function startQuiz() {
   for (const q of qs()) if (!(q.id in val)) val[q.id] = S.answers?.[q.id] ?? (q.type === "mc" ? null : "");
   remain = { ms: S.remainingMs, t: performance.now() };
-  clearInterval(timerH); timerH = setInterval(uhr, 
-250);
+  clearInterval(timerH); timerH = setInterval(uhr, 250);
   clearInterval(beatH); beatH = setInterval(beat, 15000);
   document.addEventListener("visibilitychange", sichtbar);
   window.addEventListener("blur", weg);
   document.addEventListener("copy", sperre, true); document.addEventListener("cut", sperre, true);
-  
-document.addEventListener("dragstart", sperre, true);
+  document.addEventListener("dragstart", sperre, true);
   window.addEventListener("beforeunload", warnung);
 }
 function stopQuiz() {
   clearInterval(timerH); clearInterval(beatH);
   document.removeEventListener("visibilitychange", sichtbar); window.removeEventListener("blur", weg);
-  
-document.removeEventListener("copy", sperre, true); document.removeEventListener("cut", sperre, true);
+  document.removeEventListener("copy", sperre, true); document.removeEventListener("cut", sperre, true);
   document.removeEventListener("dragstart", sperre, true); window.removeEventListener("beforeunload", warnung);
 }
-function sperre(e) { if (e.target.closest?.(".code")) return; e.preventDefault(); toast("Kopieren ist während der Bewerbung ausgeschaltet."); 
-}
+function sperre(e) { if (e.target.closest?.(".code")) return; e.preventDefault(); toast("Kopieren ist während der Bewerbung ausgeschaltet."); }
 function warnung(e) { if (pending.size) { e.preventDefault(); e.returnValue = ""; } }
 function weg() { if (!document.hidden) focusLost++; }
 function sichtbar() {
   if (document.hidden) { focusLost++; hiddenAt = performance.now(); }
-  else { if (hiddenAt) hiddenMs += performance.now() - hiddenAt; hiddenAt = null; beat(); 
-}
+  else { if (hiddenAt) hiddenMs += performance.now() - hiddenAt; hiddenAt = null; beat(); }
 }
 const restMs = () => remain.ms - (performance.now() - remain.t);
 function uhr() {
@@ -362,24 +299,21 @@ function uhr() {
   if (el) {
     const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
     el.innerHTML = `${m}:${String(s).padStart(2, "0")}<small>Restzeit</small>`;
-    
-el.classList.toggle("knapp", ms < 5 * 60000);
+    el.classList.toggle("knapp", ms < 5 * 60000);
   }
   if (ms < 5 * 60000 && !uhr.w5) { uhr.w5 = true; toast("Noch 5 Minuten"); }
   if (ms <= 0 && !ending) abgeben(true);
 }
 async function beat() {
   if (!S || S.status !== "in_progress") return;
-  const fl = focusLost, hm = Math.round(hiddenMs + (hiddenAt ? performance.now() - 
-hiddenAt : 0));
+  const fl = focusLost, hm = Math.round(hiddenMs + (hiddenAt ? performance.now() - hiddenAt : 0));
   if (hiddenAt) hiddenAt = performance.now();
   focusLost = 0; hiddenMs = 0;
   try {
     const r = await api("/api/beat", { focusLost: fl, hiddenMs: hm });
     if (r.status !== "in_progress") { await neuLaden(); return; }
     if (Math.abs(r.remainingMs - restMs()) > 1500) remain = { ms: r.remainingMs, t: performance.now() };
-  } catch { focusLost += fl; hiddenMs += hm; 
-}
+  } catch { focusLost += fl; hiddenMs += hm; }
 }
 
 function speichernAnzeige(s) {
@@ -387,8 +321,7 @@ function speichernAnzeige(s) {
   el.className = "save" + (s === "fehler" ? " warn" : "");
   el.innerHTML = s === "läuft" ? '<span class="spin"></span> Speichert …' : s === "fehler" ? IC.warn + " Nicht gespeichert, neuer Versuch …" : IC.check + " Gespeichert";
 }
-function merken(qid) 
-{
+function merken(qid) {
   pending.set(qid, true);
   if (!firstPending) firstPending = Date.now();
   clearTimeout(flushT);
@@ -399,15 +332,13 @@ async function flush() {
   if (flushing) return; flushing = true;
   try {
     while (pending.size) {
-      const [qid] = 
-pending.keys(); pending.delete(qid);
+      const [qid] = pending.keys(); pending.delete(qid);
       const delta = stats[qid] || leer(); stats[qid] = leer();
       try { await api("/api/answer", { qid, value: val[qid], stats: delta }); }
       catch (e) {
         // Statistik zurücklegen, damit nichts verloren geht
         const s = st$(qid); for (const k in delta) s[k] = k === "maxIns" ? Math.max(s[k], delta[k]) : s[k] + delta[k];
-        if (e.status === 409) { pending.clear(); await 
-neuLaden(); return; }
+        if (e.status === 409) { pending.clear(); await neuLaden(); return; }
         if (e.status === 400) { toast(e.message); continue; }
         pending.set(qid, true); speichernAnzeige("fehler");
         flushing = false; setTimeout(flush, 3000); return;
@@ -416,44 +347,36 @@ neuLaden(); return; }
     firstPending = 0; speichernAnzeige("ok");
   } finally { flushing = false; }
 }
-async function flushAll() { clearTimeout(flushT); for (let 
-i = 0; i < 5 && (pending.size || flushing); i++) { await flush(); if (pending.size) await new Promise(r => setTimeout(r, 1500)); } }
+async function flushAll() { clearTimeout(flushT); for (let i = 0; i < 5 && (pending.size || flushing); i++) { await flush(); if (pending.size) await new Promise(r => setTimeout(r, 1500)); } }
 
 function zeigeFragen() {
   const Q = qs(), uebersicht = cur >= Q.length;
-  $("app").innerHTML = `<div class="qbar"><div class="timer" id="uhr"></div><div class="mut small">${uebersicht ? "Überblick" : `Frage ${cur + 1} von ${Q.length}`}</div><div 
-class="save" id="save"></div></div>
+  $("app").innerHTML = `<div class="qbar"><div class="timer" id="uhr"></div><div class="mut small">${uebersicht ? "Überblick" : `Frage ${cur + 1} von ${Q.length}`}</div><div class="save" id="save"></div></div>
     <div class="dots" role="navigation" aria-label="Fragen">${Q.map((q, i) => `<button data-i="${i}" class="${fertig(q) ? "fertig" : halb(q) ? "half" : ""}" aria-current="${i === cur}" aria-label="Frage ${i + 1}">${i + 1}</button>`).join("")}<button class="ov" data-i="${Q.length}" aria-current="${uebersicht}">Abgeben</button></div>
-    <div 
-id="q"></div>`;
+    <div id="q"></div>`;
   $("app").querySelectorAll(".dots button").forEach(b => b.onclick = () => { cur = +b.dataset.i; zeigeFragen(); });
   speichernAnzeige(pending.size ? "läuft" : saveState); uhr();
   if (uebersicht) return zeigeUebersicht();
   const q = Q[cur], box = $("q");
-  box.innerHTML = `<div class="card"><div class="cat">${esc(CAT[q.cat] || q.cat)}</div><div 
-class="qtext">${esc(q.q)}</div>
+  box.innerHTML = `<div class="card"><div class="cat">${esc(CAT[q.cat] || q.cat)}</div><div class="qtext">${esc(q.q)}</div>
     ${q.type === "mc"
       ? `<div class="opts" role="radiogroup">${q.o.map((o, i) => `<label class="opt"><input type="radio" name="mc" value="${i}" ${val[q.id] === i ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</div>`
-      : `<textarea id="ta" maxlength="${q.max}" autocomplete="off" autocorrect="on" spellcheck="true" placeholder="Schreib hier 
-deine Antwort …" aria-label="Deine Antwort"></textarea>
+      : `<textarea id="ta" maxlength="${q.max}" autocomplete="off" autocorrect="on" spellcheck="true" placeholder="Schreib hier deine Antwort …" aria-label="Deine Antwort"></textarea>
          <div class="tinfo"><span id="cnt"></span><span>Einfügen ist ausgeschaltet – bitte selbst tippen.</span></div>`}
     </div>
-    <div class="nav"><button class="btn sec" id="zur" ${cur === 0 ? "disabled" : ""}>Zurück</button><button class="btn" id="vor">${cur === Q.length - 1 ? "Zum Abgeben" : 
-"Weiter"}</button></div>`;
+    <div class="nav"><button class="btn sec" id="zur" ${cur === 0 ? "disabled" : ""}>Zurück</button><button class="btn" id="vor">${cur === Q.length - 1 ? "Zum Abgeben" : "Weiter"}</button></div>`;
   $("zur").onclick = () => { cur--; zeigeFragen(); scrollTo({ top: 0 }); };
   $("vor").onclick = () => { cur++; zeigeFragen(); scrollTo({ top: 0 }); };
   if (q.type === "mc") {
     box.querySelectorAll("input[name=mc]").forEach(r => r.onchange = () => { val[q.id] = +r.value; merken(q.id); markDot(); });
   } else {
-    const ta = $("ta"); ta.value 
-= val[q.id] || ""; schutz(ta, q); zaehler(q);
+    const ta = $("ta"); ta.value = val[q.id] || ""; schutz(ta, q); zaehler(q);
     if (matchMedia("(pointer:fine)").matches) ta.focus();
   }
 }
 function markDot() { const q = qs()[cur], b = $("app").querySelector(`.dots button[data-i="${cur}"]`); if (b) b.className = fertig(q) ? "fertig" : halb(q) ? "half" : ""; }
 function zaehler(q) {
-  const n = (val[q.id] || "").trim().length, el = 
-$("cnt");
+  const n = (val[q.id] || "").trim().length, el = $("cnt");
   el.innerHTML = n >= q.min ? `<span class="gut">${n} Zeichen</span>` : `<span class="zu">${n} / mindestens ${q.min} Zeichen</span>`;
 }
 
@@ -461,63 +384,53 @@ $("cnt");
 function schutz(ta, q) {
   const s = () => st$(q.id);
   let vorher = ta.value, fokusAb = null;
-  const block = (e, msg = "Einfügen ist hier 
-ausgeschaltet – bitte selbst tippen.") => { e.preventDefault(); s().paste++; toast(msg); };
+  const block = (e, msg = "Einfügen ist hier ausgeschaltet – bitte selbst tippen.") => { e.preventDefault(); s().paste++; toast(msg); };
   ta.addEventListener("paste", e => block(e));
   ta.addEventListener("drop", e => block(e));
   ta.addEventListener("dragover", e => e.preventDefault());
   ta.addEventListener("copy", e => { e.preventDefault(); toast("Kopieren ist ausgeschaltet."); });
-  ta.addEventListener("cut", e 
-=> { e.preventDefault(); toast("Ausschneiden ist ausgeschaltet."); });
+  ta.addEventListener("cut", e => { e.preventDefault(); toast("Ausschneiden ist ausgeschaltet."); });
   ta.addEventListener("contextmenu", e => e.preventDefault());
   ta.addEventListener("keydown", e => {
     s().keys++;
     const k = (e.key || "").toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && (k === "v" || k === "c" || k === "x")) { e.preventDefault(); 
-if (k === "v") { s().paste++; toast("Einfügen ist hier ausgeschaltet – bitte selbst tippen."); } }
+    if ((e.ctrlKey || e.metaKey) && (k === "v" || k === "c" || k === "x")) { e.preventDefault(); if (k === "v") { s().paste++; toast("Einfügen ist hier ausgeschaltet – bitte selbst tippen."); } }
     if (e.shiftKey && k === "insert") block(e);
   });
   ta.addEventListener("beforeinput", e => {
     const t = e.inputType || "";
     if (/^insertFrom(Paste|Drop|Yank|PasteAsQuotation)/.test(t)) return block(e);
-    if ((t === "insertText" || t 
-=== "insertReplacementText") && e.data && e.data.length > 40) return block(e, "So viel Text auf einmal geht nicht – bitte selbst tippen.");
+    if ((t === "insertText" || t === "insertReplacementText") && e.data && e.data.length > 40) return block(e, "So viel Text auf einmal geht nicht – bitte selbst tippen.");
   });
   ta.addEventListener("input", () => {
     const d = ta.value.length - vorher.length;
     if (d > 40) { ta.value = vorher; s().paste++; toast("So viel Text auf einmal geht nicht – bitte selbst tippen."); return; }  // Notbremse
-    
-s().ev++;
+    s().ev++;
     if (d > 0) { if (d > s().maxIns) s().maxIns = d; if (d > 8) s().big++; } else s().del += -d;
     vorher = ta.value; val[q.id] = ta.value; zaehler(q); markDot(); merken(q.id);
   });
   ta.addEventListener("focus", () => fokusAb = performance.now());
-  ta.addEventListener("blur", () => { if (fokusAb) { s().activeMs += Math.round(performance.now() - fokusAb); fokusAb = 
-null; merken(q.id); } });
+  ta.addEventListener("blur", () => { if (fokusAb) { s().activeMs += Math.round(performance.now() - fokusAb); fokusAb = null; merken(q.id); } });
 }
 
 function zeigeUebersicht() {
   const Q = qs(), offen = Q.filter(q => !fertig(q)).length;
   $("q").innerHTML = `<h1 class="title" style="font-size:32px">Überblick</h1>
-    <p class="sub">${offen ? `Noch <b>${offen}</b> ${offen === 1 ? "Frage ist" : "Fragen sind"} offen oder zu kurz. Tipp auf eine Frage, um sie zu bearbeiten.` : "Alle Fragen sind beantwortet. Du 
-kannst jetzt abgeben."}</p>
+    <p class="sub">${offen ? `Noch <b>${offen}</b> ${offen === 1 ? "Frage ist" : "Fragen sind"} offen oder zu kurz. Tipp auf eine Frage, um sie zu bearbeiten.` : "Alle Fragen sind beantwortet. Du kannst jetzt abgeben."}</p>
     <ul class="ovlist">${Q.map((q, i) => { const s = fertig(q) ? ["ja", "fertig"] : halb(q) ? ["kurz", "zu kurz"] : ["nein", "offen"]; return `<li data-i="${i}" tabindex="0"><b>${i + 1}</b><span class="qq">${esc(q.q)}</span><span class="s ${s[0]}">${s[1]}</span></li>`; }).join("")}</ul>
     <button class="btn" id="ab">Bewerbung abgeben</button>`;
-  
-$("q").querySelectorAll(".ovlist li").forEach(li => { const go = () => { cur = +li.dataset.i; zeigeFragen(); }; li.onclick = go; li.onkeydown = e => e.key === "Enter" && go(); });
+  $("q").querySelectorAll(".ovlist li").forEach(li => { const go = () => { cur = +li.dataset.i; zeigeFragen(); }; li.onclick = go; li.onkeydown = e => e.key === "Enter" && go(); });
   $("ab").onclick = () => abgeben(false);
 }
 
 async function abgeben(auto) {
   if (ending) return;
   if (!auto) {
-    const offen = qs().filter(q => 
-!fertig(q)).length;
+    const offen = qs().filter(q => !fertig(q)).length;
     if (!(await ask("Wirklich abgeben?", `<p>Danach kannst du nichts mehr ändern.${offen ? ` <b>${offen} ${offen === 1 ? "Frage ist" : "Fragen sind"} noch offen oder zu kurz.</b>` : ""}</p>`, "Ja, abgeben"))) return;
   }
   ending = true;
-  $("app").innerHTML = `<p class="mut"><span class="spin"></span> ${auto ? "Die Zeit ist um – deine 
-Antworten werden abgegeben …" : "Wird abgegeben …"}</p>`;
+  $("app").innerHTML = `<p class="mut"><span class="spin"></span> ${auto ? "Die Zeit ist um – deine Antworten werden abgegeben …" : "Wird abgegeben …"}</p>`;
   await flushAll();
   try { S = await api("/api/submit", {}); }
   catch { await neuLaden(); }
@@ -526,8 +439,7 @@ Antworten werden abgegeben …" : "Wird abgegeben …"}</p>`;
 
 async function neuLaden() { try { S = await api("/api/me"); } catch (e) { if (!tok) return; } route(); }
 
-// ======================= 
-Ablauf =======================
+// ======================= Ablauf =======================
 function route() {
   if (!S) return zeigeLogin();
   $("who").hidden = false; $("whoName").textContent = S.discord || "";
@@ -541,17 +453,14 @@ function route() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.has("token") || h.has("error")) history.replaceState(null, "", location.pathname + location.search);
   if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, tok); } catch {} }
-  else { try { tok = 
-localStorage.getItem(TKEY); } catch {} }
+  else { try { tok = localStorage.getItem(TKEY); } catch {} }
   const RFEHLER = { roblox: "Die Roblox-Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.", robloxabbruch: "Du hast die Roblox-Anmeldung abgebrochen.",
-    robloxdoppelt: "Dieser Roblox-Account ist schon mit einem anderen Discord-Account verknüpft oder wurde schon für eine Bewerbung benutzt. Wenn das ein Fehler ist, melde dich 
-beim Team auf Discord." };
+    robloxdoppelt: "Dieser Roblox-Account ist schon mit einem anderen Discord-Account verknüpft oder wurde schon für eine Bewerbung benutzt. Wenn das ein Fehler ist, melde dich beim Team auf Discord." };
   const fehler = h.get("error");
   if (fehler && !RFEHLER[fehler]) return zeigeLogin(fehler);
   if (!tok) return zeigeLogin();
   if (h.get("roblox") === "ok") setTimeout(() => toast("Roblox-Account bestätigt"), 300);
-  try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; 
-zeigeRoblox(RFEHLER[fehler]); } else route(); }
+  try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler]); } else route(); }
   catch (e) { if (tok) $("app").innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Neu laden</button>`; }
 })();
 </script>
