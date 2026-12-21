@@ -35,7 +35,7 @@
 // GET  /bild/<id> (alle)               -> Foto
 // GET  /archiv  (angemeldet)           -> { tage: ["2026-12-21", …] } Betriebstage mit gespeicherter Echtzeit (neueste zuerst)
 // GET  /archiv?tag=JJJJ-MM-TT (angem.) -> { tag, fahrten: { Umlauf: { Linie, Route, Fahrzeug, Fahrer, Ist, IstAn, Verspaetung, … } } }
-//      Betriebstag = Berliner Datum, Fahrten zwischen 0 und 3 Uhr zählen zum Vortag. Aufbewahrung ARCHIV_TAGE.
+//      Betriebstag = Berliner Datum, Fahrten zwischen 0 und 3 Uhr zählen zum Vortag. Aufbewahrung ARCHIV_TAGE (0 = unbegrenzt).
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
 import { DurableObject } from "cloudflare:workers";
@@ -63,7 +63,7 @@ const nameOk = n => typeof n === "string" && /^[A-Za-z0-9ÄÖÜäöüß _.-]{2,3
 
 const GUELTIG_MS = 90 * 1000;          // laufende Fahrt ohne neue Meldung gilt danach als beendet
 const AUFHEBEN_MS = 6 * 60 * 60 * 1000; // beendete Fahrten (mit ihren Ist-Zeiten) so lange aufheben
-const ARCHIV_TAGE = 60;                    // Echtzeit vergangener Tage so lange für die Leitstelle aufheben
+const ARCHIV_TAGE = 0;                     // Echtzeit vergangener Tage so viele Tage aufheben (0 = nie löschen)
 const ARCHIV_SPEICHERN_MS = 60 * 1000;     // laufende Fahrten höchstens so oft ins Archiv schreiben (beendete sofort)
 const tagFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
 const betriebstag = t => tagFmt.format(new Date(t - 3 * 60 * 60 * 1000)); // 0–3 Uhr gehört zum Vortag
@@ -133,7 +133,7 @@ export class Speicher extends DurableObject {
     if (neu.length) {
       for (const t of neu) tage.add(t);
       const liste = [...tage].sort();
-      const weg = liste.splice(0, Math.max(0, liste.length - ARCHIV_TAGE));
+      const weg = ARCHIV_TAGE > 0 ? liste.splice(0, Math.max(0, liste.length - ARCHIV_TAGE)) : [];
       await this.ctx.storage.put("archivtage", liste);
       for (const t of weg) { const m = await this.ctx.storage.list({ prefix: "archiv:" + t + ":" }); if (m.size) await this.ctx.storage.delete([...m.keys()]); }
       // Zwischenspeicher auf heute begrenzen
