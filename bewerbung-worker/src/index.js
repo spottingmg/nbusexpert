@@ -974,7 +974,7 @@ async function discordGrund(r) {
   }[j.code] || (r.status === 401 ? "Bot-Token ungültig – DISCORD_BOT_TOKEN prüfen" : null);
   return `${t || "Discord-Fehler"} (HTTP ${r.status}${j.code ? ", Code " + j.code : ""})`;
 }
-// Ergebnis an den Bewerber: erst Direktnachricht, sonst im Kanal NOTIFY_CHANNEL_ID mit Erwähnung
+// Ergebnis an den Bewerber: nur per Direktnachricht (NOTIFY_CHANNEL_ID wird nur manuell genutzt)
 async function benachrichtigen(env, discordId, entscheidung, reply) {
   if (!env.DISCORD_BOT_TOKEN) return "kein Bot-Token – nicht benachrichtigt";
   const ja = entscheidung === "accepted";
@@ -990,11 +990,7 @@ async function benachrichtigen(env, discordId, entscheidung, reply) {
     if (c.ok) { grund = await botSenden(env, (await c.json()).id, { content: text }); if (!grund) return "Direktnachricht gesendet"; }
     else grund = await discordGrund(c);
   } catch { grund = "Discord nicht erreichbar"; }
-  if (env.NOTIFY_CHANNEL_ID) {
-    const k = await botSenden(env, env.NOTIFY_CHANNEL_ID, { content: `<@${discordId}> ` + text, users: [discordId] });
-    if (!k) return `keine Direktnachricht möglich – im Kanal erwähnt (${grund})`;
-    return `nicht zugestellt: ${grund}; Kanal: ${k}`;
-  }
+  // Kein automatischer Post im Kanal: dort wird nur manuell über den Ankündigungs-Knopf gesendet
   return `nicht zugestellt: ${grund}`;
 }
 // Neue Bewerbung abgegeben: kurzer Hinweis ans Team (optional TEAM_CHANNEL_ID)
