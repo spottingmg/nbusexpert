@@ -101,9 +101,49 @@ header .lg-klein{display:none}
 header .lg-text{font-weight:400;font-size:17px;padding-left:12px;border-left:1px solid rgb(255 255 255 / .45);line-height:24px}
 [hidden]{display:none!important}
 </style>
+<style>
+:root{
+ --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
+ --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
+ --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
+}
+body{background:var(--paper);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.032em;text-wrap:balance}
+header{--kopf:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#fff);--mut:light-dark(#536276,#becadc);--line:light-dark(#dce3eb,#344156);--panel:light-dark(#f2f6fa,#202b3c);background:var(--kopf);color:var(--ink);border-bottom:1px solid var(--line);min-height:64px}
+header .lg-text{border-color:var(--line);font-size:15px;color:var(--mut)}
+header .mark,header a.mark,header>a{color:inherit}
+header :focus-visible,:focus-visible{outline:3px solid light-dark(#1766c9,#86bcff);outline-offset:3px}
+@media(prefers-color-scheme:dark){header img{filter:brightness(0) invert(1)}}
+:root[data-theme=light] header img{filter:none}
+:root[data-theme=dark] header img{filter:brightness(0) invert(1)}
+a{text-underline-offset:.18em}
+.btn,.go{font-weight:700}
+.btn:not(.sec,.gruen,.rot,.discord),.go{background:var(--brand);color:white}
+.btn.discord{background:#4b54db;color:white}
+.btn:not(:disabled):hover,.go:hover{filter:brightness(.93);opacity:1}
+.card,dialog,.login,.lcard,.news,.trip{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--lift)}
+.fld input:focus,.fld select:focus,textarea:focus,input.search:focus{outline:3px solid color-mix(in srgb,var(--acc2) 22%,transparent);border-color:var(--acc2)}
+input,textarea{accent-color:var(--brand)}
+.err,.priv,.hint,.card,.empty{overflow-wrap:anywhere}
+dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+ .login{width:min(92%,460px);margin:10vh auto;padding:clamp(22px,4vw,36px);text-align:left}
+ .login:before{content:"";display:block;width:calc(100% + 2 * clamp(22px,4vw,36px));aspect-ratio:2.55;background:url(../logo/neustadt.svg) center 72%/cover;border-radius:16px 16px 0 0;margin:calc(-1 * clamp(22px,4vw,36px)) calc(-1 * clamp(22px,4vw,36px)) 26px}
+ @media(prefers-color-scheme:dark){.login:before{background-image:url(../logo/neustadt-nacht.svg)}} .login h1{font-size:28px}.login .hint{font-size:16px;margin:12px 0 24px}.login .btn{width:100%;min-height:50px}
+ .wrap{height:calc(100dvh - 64px)}.side{background:var(--bg)}.filters{gap:14px;padding:20px}
+ .tabs button{min-height:38px;font-weight:bold}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+ .r{padding:16px 20px}.r[aria-current=true]{box-shadow:inset 4px 0 var(--brand);background:var(--panel)}
+ .main{background:var(--paper)}.search{font-size:16px}.rows .empty{text-align:left;padding:22px}
+ @media(max-width:860px){.wrap{height:auto}.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}}
+ @media(max-width:600px){header .lg-text{display:none}.filters{padding:14px}}
+ 
+</style>
 </head>
 <body>
-<header><div class="mark"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Bewerbungen</span></div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div></header>
+<header><div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Bewerbungen</span></div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div></header>
 <div id="root"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -134,13 +174,13 @@ $("out").onclick = () => logout();
 
 function login(fehler) {
   const m = { keinadmin: "Dein Discord-Account hat keine Admin-Berechtigung für die Bewerbungen.", login: "Die Anmeldung hat nicht geklappt.", abgebrochen: "Anmeldung abgebrochen." }[fehler];
-  $("root").innerHTML = `<div class="login"><h1>Bewerbungen auswerten</h1><p class="hint">Nur für das N-Bus-Team. Anmeldung mit Discord.</p>${m ? `<div class="err">${esc(m)}</div>` : ""}<a class="btn discord" href="${API}/auth/discord?mode=admin">Mit Discord anmelden</a></div>`;
+  $("root").innerHTML = `<div class="login"><h1>Bewerbungen auswerten</h1><p class="hint">Nur für das N-Bus-Team. Anmeldung mit Discord.</p>${m ? `<div class="err">${esc(m)}</div>` : ""}<a class="btn discord" href="${API}/auth/discord?mode=admin"><svg aria-hidden="true" width="23" height="20" viewBox="0 0 24 20" fill="currentColor"><path d="M5 2L9 1l1 2h4l1-2 4 1q4 5 4 13l-6 3-1.6-2.2 2.3-1.3q-5.7 2.3-11.4 0l2.3 1.3L7 18l-6-3Q1 7 5 2M8 8a2 2.5 0 1 0 .1 0m7.9 0a2 2.5 0 1 0 .1 0" fill-rule="evenodd"/></svg> Mit Discord anmelden</a></div>`;
 }
 
 function layout() {
   $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="filters">
-      <div class="tabs" id="tabs"></div><input class="search" id="such" placeholder="Name suchen …" value="${esc(suche)}"></div>
-      <div class="rows" id="rows"></div></aside><section class="main" id="main"></section></div>`;
+      <div class="tabs" id="tabs"></div><input class="search" id="such" aria-label="Discord- oder Roblox-Name suchen" placeholder="Name suchen …" value="${esc(suche)}"></div>
+      <div class="rows" id="rows"><p class="empty" role="status">Bewerbungen werden geladen …</p></div></aside><section class="main" id="main"></section></div>`;
   $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
   start();
 }
@@ -163,7 +203,7 @@ function start() {
   $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + ankuendigung() + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
     <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
     <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
-    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} · ${s.links} Accounts verknüpft</span></div>
+    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} – ${s.links} Accounts verknüpft</span></div>
     <div class="flag ${s.fragen ? "" : "rot"}"><i style="background:${s.fragen ? "var(--gruen)" : "var(--rot)"}"></i><span>Fragen: ${s.fragen ? `${s.fragen} Fragen geladen` : "noch keine Fragen hochgeladen – Bewerben ist so nicht möglich"}</span></div>
     <div class="act"><label class="btn sec mini" style="cursor:pointer">Fragen-Datei hochladen<input type="file" id="fragenDatei" accept=".json,application/json" hidden></label></div>
     <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
@@ -172,7 +212,7 @@ function start() {
     const all = $("annAll").checked, neu = $("annNeu").checked;
     if (!confirm(`Ankündigung jetzt im Kanal senden?${all ? "\n\nAchtung: @everyone benachrichtigt alle auf dem Server." : ""}`)) return;
     $("annSend").disabled = true;
-    try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` · ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); }
+    try { const r = await api("/api/admin/action", { action: "announce", text: $("annText").value, mentionNew: neu, everyone: all }); toast(`Gesendet${r.erwaehnt ? ` – ${r.erwaehnt} Fahrer erwähnt` : ""}`); await meNeu(); start(); }
     catch (e) { toast(e.message); $("annSend").disabled = false; }
   };
   if ($("fragenDatei")) $("fragenDatei").onchange = async e => {
@@ -183,7 +223,7 @@ function start() {
   if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
 }
 async function laden() {
-  try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { toast(e.message); }
+  try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { if (!$("rows")) return; if (rows?.length) return toast(e.message); $("rows").innerHTML = `<div class="empty" role="alert">${esc(e.message)}<p><button class="btn sec" id="retryList">Erneut laden</button></p></div>`; $("retryList").onclick = laden; }
 }
 function liste() {
   const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? r.status === "in_progress" : r.status === k)).length;
@@ -194,8 +234,8 @@ function liste() {
     && (!suche || (r.discord || "").toLowerCase().includes(suche) || (r.roblox || "").toLowerCase().includes(suche)));
   $("rows").innerHTML = vis.length ? vis.map(r => `<div class="r" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">
       <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
-      <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " · Wissen " + esc(r.mc) : ["in_progress", "expired"].includes(r.status) && r.answered ? ` · ${r.answered} Antwort${r.answered === 1 ? "" : "en"}` : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
-      <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">Keine Bewerbungen.</p>`;
+      <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " – Wissen " + esc(r.mc) : ["in_progress", "expired"].includes(r.status) && r.answered ? ` – ${r.answered} Antwort${r.answered === 1 ? "" : "en"}` : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
+      <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">${suche ? "Kein Treffer für „"+esc(suche)+"“. Ändere den Namen oder den Filter." : "Keine Bewerbungen in dieser Ansicht."}</p>`;
   $("rows").querySelectorAll(".r").forEach(el => { const o = () => detail(el.dataset.id); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
 }
 
@@ -228,7 +268,7 @@ async function detail(id) {
         ${(ai.hints || []).length ? `<span class="y">KI-Merkmale: ${ai.hints.map(esc).join(", ")}</span>` : ""}
         ${(q.similar || []).map(x => `<span class="${x.score >= 60 ? "w" : "y"}">ähnlich wie ${esc(x.name)} (${x.score} %)</span>`).join("")}
       </div>
-      <div class="rate">Bewertung: ${[0, 1, 2, 3].map(p => `<button data-q="${q.id}" data-p="${p}" aria-pressed="${q.rating === p}">${p}</button>`).join("")}<span class="hint">0 = schlecht · 3 = sehr gut</span></div></div>`;
+      <div class="rate">Bewertung: ${[0, 1, 2, 3].map(p => `<button data-q="${q.id}" data-p="${p}" aria-pressed="${q.rating === p}">${p}</button>`).join("")}<span class="hint">0 = schlecht – 3 = sehr gut</span></div></div>`;
   };
   const gruppe = cat => { const qs = Q.filter(q => q.cat === cat); return qs.length ? `<h2 class="sec">${CAT[cat]}</h2>${qs.map(qHtml).join("")}` : ""; };
 
@@ -244,7 +284,7 @@ async function detail(id) {
       <div class="kv"><span>Freitext bewertet</span><b>${rated.length ? `${pts} / ${rated.length * 3} Punkte` : "noch nicht"} (${rated.length}/${tQ.length})</b></div>
       <div class="kv"><span>Benötigte Zeit</span><b>${min(a.usedMs)} von ${min(a.limitMs)}${a.timedOut ? " (abgelaufen)" : ""}</b></div>
       <div class="kv"><span>Unterbrechungen</span><b>${a.pauses}× Seite geschlossen</b></div>
-      <div class="kv"><span>Tab/Fenster verlassen</span><b>${a.focusLost}× · ${min(a.hiddenMs)}</b></div>
+      <div class="kv"><span>Tab/Fenster verlassen</span><b>${a.focusLost}× – ${min(a.hiddenMs)}</b></div>
       <div class="kv"><span>Gestartet</span><b>${datum(a.started)}</b></div>
       <div class="kv"><span>Abgegeben</span><b>${datum(a.submitted)}</b></div>
     </div>
@@ -268,10 +308,10 @@ async function detail(id) {
         <button class="btn sec mini" id="del">Löschen (darf sich neu bewerben)</button><label class="hint" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="delLink"> auch Discord↔Roblox-Verknüpfung löschen</label>
       </div>
     </div>
-    <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} · ${esc(l.action)} · ${esc(l.actor)}${l.detail ? " · " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
+    <h2 class="sec">Verlauf</h2><div class="log">${d.log.map(l => `<div>${datum(l.at)} – ${esc(l.action)} – ${esc(l.actor)}${l.detail ? " – " + esc(l.detail) : ""}</div>`).join("") || "–"}</div>`;
 
   $("zur").onclick = () => { sel = null; $("wrap").classList.remove("detail"); liste(); start(); };
-  const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` · Discord-Rolle ${r.role}` : "") + (r.dm ? ` · ${r.dm}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
+  const act = async (body, msg) => { try { const r = await api("/api/admin/action", { id, ...body }); if (msg) toast(msg + (r.role ? ` – Discord-Rolle ${r.role}` : "") + (r.dm ? ` – ${r.dm}` : "")); return r; } catch (e) { toast(e.message); throw e; } };
   $("main").querySelectorAll(".rate button").forEach(b => b.onclick = async () => {
     const p = +b.dataset.p, on = b.getAttribute("aria-pressed") === "true";
     await act({ action: "rate", qid: b.dataset.q, points: on ? null : p });

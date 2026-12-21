@@ -115,12 +115,116 @@ header .lg-klein{display:none}
 @media(max-width:480px){header .lg-gross{display:none}header .lg-klein{display:block}}
 [hidden]{display:none!important}
 </style>
+<style>
+:root{
+ --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
+ --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
+ --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
+}
+body{background:var(--paper);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.032em;text-wrap:balance}
+header{--kopf:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#fff);--mut:light-dark(#536276,#becadc);--line:light-dark(#dce3eb,#344156);--panel:light-dark(#f2f6fa,#202b3c);background:var(--kopf);color:var(--ink);border-bottom:1px solid var(--line);min-height:64px}
+header .lg-text{border-color:var(--line);font-size:15px;color:var(--mut)}
+header .mark,header a.mark,header>a{color:inherit}
+header :focus-visible,:focus-visible{outline:3px solid light-dark(#1766c9,#86bcff);outline-offset:3px}
+@media(prefers-color-scheme:dark){header img{filter:brightness(0) invert(1)}}
+:root[data-theme=light] header img{filter:none}
+:root[data-theme=dark] header img{filter:brightness(0) invert(1)}
+a{text-underline-offset:.18em}
+.btn,.go{font-weight:700}
+.btn:not(.sec,.gruen,.rot,.discord),.go{background:var(--brand);color:white}
+.btn.discord{background:#4b54db;color:white}
+.btn:not(:disabled):hover,.go:hover{filter:brightness(.93);opacity:1}
+.card,dialog,.login,.lcard,.news,.trip{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--lift)}
+.fld input:focus,.fld select:focus,textarea:focus,input.search:focus{outline:3px solid color-mix(in srgb,var(--acc2) 22%,transparent);border-color:var(--acc2)}
+input,textarea{accent-color:var(--brand)}
+.err,.priv,.hint,.card,.empty{overflow-wrap:anywhere}
+dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+header{padding-inline:max(5vw,(100vw - 1180px)/2);min-height:68px}
+.jump{display:none;margin-left:auto;gap:26px;font-size:15px;font-weight:600;align-items:center}
+.jump a{color:var(--mut);text-decoration:none}.jump a:hover{color:var(--signal)}
+body:has(.intro) .jump{display:flex}
+body:has(.intro){background:var(--bg)}
+main:has(.intro){max-width:none;padding:0}
+.shell{width:min(90%,1180px);margin:auto}
+.intro{position:relative;isolation:isolate;background:light-dark(#edf7ff,#142339);overflow:hidden}
+.city{position:absolute;inset:0 0 0 35%;background:url(../logo/neustadt.svg) center center/cover no-repeat;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+.copy{width:44%;padding-block:clamp(50px,5vw,86px)}
+.eyebrow{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.115em;font-weight:700;text-transform:uppercase;color:var(--mut)}
+.eyebrow i{width:28px;height:3px;background:var(--brand)}
+.copy h1{font-size:clamp(48px,5.25vw,78px);letter-spacing:-.059em;line-height:1.02;margin:21px 0}
+.copy em{font-style:normal;color:var(--signal)}
+.copy p{font-size:clamp(17px,1.35vw,20px);line-height:1.5;max-width:37ch;color:var(--mut);margin:0 0 28px}
+.start.btn{background:var(--brand);height:54px;gap:12px;border-radius:10px;box-shadow:0 4px 10px #ba002227,inset 0 1px #ffffff38}
+.start .ico{margin-left:8px;stroke-width:2}
+.duration,.pause{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
+.duration{margin-top:16px}.duration .ico{width:16px}
+.route,footer{scroll-margin-top:78px}
+.route{padding-block:clamp(32px,4vw,60px) 28px}
+.route h2{font-size:clamp(25px,2.4vw,34px)}
+.route ol{display:grid;grid-template-columns:repeat(4,1fr);margin:30px 0 24px;padding:0;list-style:none}
+.route li{position:relative;color:var(--mut);padding-right:clamp(18px,3vw,48px);font-size:15px}
+.route li:last-child{padding-right:0}
+.route li:not(:last-child)::before{content:"";position:absolute;left:34px;right:0;top:17px;height:2px;background:var(--line)}
+.route b,.steps b{display:grid;place-items:center;border:2px solid var(--line);color:var(--mut);border-radius:50%;width:36px;height:36px;background:var(--bg);font-size:15px}
+.route li:first-child b,.steps .now b,.dots button[aria-current=true]{color:white;background:var(--brand);border-color:var(--brand);outline-color:var(--brand)}
+.route h3{margin:16px 0 7px;font-size:18px;color:var(--ink);letter-spacing:-.02em}
+.route a{color:var(--signal);font-weight:bold}
+.pause{background:var(--panel);padding:14px 18px;border-radius:10px}
+footer .priv{border-top:1px solid var(--line);margin:0;padding:24px 0 40px;line-height:1.7}
+.steps{gap:12px}.steps span,.steps .now{border:0;padding:0;font-weight:600}
+.steps span:not(:last-child)::after{content:"";width:32px;height:2px;background:var(--line);margin-left:4px}
+.qbar{top:68px;background:var(--paper)}
+.opt:has(input:checked){border-color:var(--signal);background:color-mix(in srgb,var(--signal) 6%,var(--bg))}
+.opt input,.check input{accent-color:var(--brand)}
+.nav{flex-wrap:wrap}.check,.card.panel{background:var(--bg)}
+@media(prefers-color-scheme:dark){.city{filter:brightness(.75) saturate(.85)}}
+@media(min-width:1650px){.city{left:40%}}
+@media(max-width:980px){.copy{width:48%}.copy h1{font-size:5.7vw}.city{left:40%;background-position:left bottom}.route ol{grid-template-columns:repeat(2,1fr);row-gap:24px}.route li:nth-child(2)::before{display:none}}
+@media(max-width:740px){
+ header{min-height:60px}.qbar{top:60px}.jump{gap:16px;font-size:14px}
+ .city{position:relative;inset:auto;order:2;width:100%;aspect-ratio:840/485;mask-image:linear-gradient(transparent,#000 23%);background-size:cover;background-position:center bottom;margin-top:-10px}
+ .intro{display:flex;flex-direction:column}.copy{padding:34px 0 0;width:100%}.copy h1{font-size:clamp(40px,11vw,56px);margin:16px 0}
+ .copy p{margin-bottom:20px}.eyebrow{font-size:10px}.duration{margin-top:12px}
+ .route ol{grid-template-columns:1fr;gap:0;margin:24px 0 0}
+ .route li,.route li:last-child{padding:0 0 24px 52px}
+ .route b{position:absolute;left:0;top:0}
+ .route h3{margin:6px 0}.route li:not(:last-child)::before{display:block;top:36px;bottom:0;left:17px;height:auto;width:2px}
+ .steps{justify-content:space-between;gap:4px}.steps span{flex-direction:column;gap:4px;font-size:12px}.steps span:not(:last-child)::after{display:none}
+ .who{gap:5px}.who span{max-width:26vw}.nav .btn{padding-inline:10px}
+}
+@media(max-width:420px){.start.btn{width:100%;padding:0 10px}.duration{justify-content:center}}
+@media(min-width:741px){
+ .city{left:40%;background-position:45% 55%;mask-image:linear-gradient(90deg,transparent,#000 17%)}
+ .copy{width:43%}
+}
+@media(min-width:741px) and (max-width:980px){
+ .city{left:44%;background-position:32% bottom}
+ .copy{width:44%}.copy p{font-size:16px}
+}
+@media(min-width:1500px){
+ .city{left:calc(50% - 135px);background-size:auto 100%;background-position:left center;mask-image:linear-gradient(to right,transparent,#000 108px,#000 min(92%,860px),transparent min(100%,1010px))}
+ .copy{padding-block:90px}
+}
+@media(prefers-color-scheme:dark){.city{background-image:url(../logo/neustadt-nacht.svg);filter:none}}
+@media(min-width:741px) and (max-width:1280px){
+ .city{background-size:100% auto;background-position:center bottom;background-color:light-dark(#cde9fc,#101c35);mask-image:linear-gradient(90deg,transparent,#000 11%)}
+}
+@media(min-width:1500px){
+ .city{width:935px;max-width:calc(50% + 135px);background-size:cover;background-position:center;mask-image:linear-gradient(90deg,transparent,#000 11%,#000 92%,transparent)}
+}
+@media(max-width:740px){body:has(.who:not([hidden])) .qbar{top:65px}}
+
+</style>
 </head>
 <body>
 <header>
-  <div class="mark"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"></div>
+  <div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"></div>
   <div class="who" id="who" hidden><span id="whoName"></span><button class="btn sec small" id="logout">Abmelden</button></div>
-</header>
+<nav class="jump" aria-label="Bewerbung"><a href="#ablauf">Ablauf</a><a href="#datenschutz">Datenschutz</a></nav></header>
 <main id="app"><p class="mut"><span class="spin"></span> Lädt …</p></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><div class="dlg"><h2 id="dlgT"></h2><div id="dlgB"></div><div class="row"><button class="btn sec" id="dlgNo">Abbrechen</button><button class="btn" id="dlgYes">OK</button></div></div></dialog>
@@ -191,20 +295,30 @@ function zeigeLogin(fehler) {
     login: "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
     abgebrochen: "Du hast die Anmeldung abgebrochen. Ohne Discord-Anmeldung geht es leider nicht.",
   }[fehler] || (fehler ? esc(fehler) : "");
-  $("app").innerHTML = `${steps(0)}
-    <h1 class="title">Fahrer werden bei N-Bus</h1>
-    <p class="sub">Bewirb dich als Busfahrer. Das dauert ungefähr eine Stunde.</p>
-    ${msg ? `<div class="err">${msg}</div>` : ""}
-    <div class="card panel"><h3 style="margin-bottom:14px">Das brauchst du</h3>
-      <ul class="list">
-        <li><span class="n">1</span><span>Einen Discord-Account, der auf unserem <a href="${DISCORD_INVITE}" target="_blank" rel="noopener">N-Bus-Discord-Server</a> ist.</span></li>
-        <li><span class="n">2</span><span>Deinen Roblox-Account. Du bestätigst ihn mit einem Klick auf „Mit Roblox anmelden“.</span></li>
-        <li><span class="n">3</span><span>Etwa 60 Minuten Zeit. Wenn du die Seite schließt, hält die Uhr an.</span></li>
-        <li><span class="n">4</span><span>Lust, die Antworten selbst zu schreiben. Einfügen ist ausgeschaltet.</span></li>
-      </ul>
+  $("app").innerHTML = `<section class="intro">
+  <div class="city" aria-hidden="true"></div>
+  <div class="shell">
+    <div class="copy">
+      <div class="eyebrow"><i></i> Neustädter Busgesellschaft</div>
+      <h1>Fahrer werden<br>bei <em>N-Bus</em></h1>
+      <p>Steig bei uns ein und fahre in Roblox auf den Buslinien von Neustadt.</p>
+      ${msg ? `<div class="err" role="alert">${msg}</div>` : ""}
+      <a class="btn discord start" href="${API}/auth/discord?mode=apply"><svg aria-hidden="true" width="23" height="20" viewBox="0 0 24 20" fill="currentColor"><path d="M5 2L9 1l1 2h4l1-2 4 1q4 5 4 13l-6 3-1.6-2.2 2.3-1.3q-5.7 2.3-11.4 0l2.3 1.3L7 18l-6-3Q1 7 5 2M8 8a2 2.5 0 1 0 .1 0m7.9 0a2 2.5 0 1 0 .1 0" fill-rule="evenodd"/></svg> Mit Discord anmelden <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <div class="duration">${IC.uhr} Etwa 60 Minuten <span></span> Pause möglich</div>
     </div>
-    <a class="btn discord" href="${API}/auth/discord?mode=apply">Mit Discord anmelden</a>
-    <p class="priv"><b>Datenschutz:</b> Wir speichern deine Discord- und Roblox-ID und deine Namen dort, deine Antworten, wie lange du gebraucht hast, wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, Einfügeversuche, Tab-Wechsel) und einen verschlüsselten Netzwerk-Hinweis gegen Doppelbewerbungen. Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst Sapling geschickt werden. Nach der Entscheidung werden die Daten nach spätestens 180 Tagen gelöscht bzw. die Antworten entfernt. Mehr dazu in der <a href="../web/datenschutz.html">Datenschutzerklärung</a> und den <a href="../web/nutzungsbedingungen.html">Nutzungsbedingungen</a>.</p>`;
+  </div>
+</section>
+<section class="shell route" id="ablauf">
+  <h2>So läuft deine Bewerbung ab</h2>
+  <ol>
+    <li><b>1</b><h3>Mit Discord anmelden</h3>Tritt dem <a href="${DISCORD_INVITE}" target="_blank" rel="noopener">N-Bus-Server</a> bei und melde dich mit Discord an.</li>
+    <li><b>2</b><h3>Roblox bestätigen</h3>Verknüpfe deinen Roblox-Account über die Roblox-Anmeldung.</li>
+    <li><b>3</b><h3>Fragen beantworten</h3>Schreibe deine Antworten selbst. Einfügen ist deaktiviert.</li>
+    <li><b>4</b><h3>Bewerbung abschicken</h3>Prüfe deine Antworten und sende sie an das N-Bus-Team.</li>
+  </ol>
+  <div class="pause">${IC.uhr} <span>Wenn du die Seite schließt, pausiert die Zeit für deine Bewerbung.</span></div>
+</section>
+<footer class="shell" id="datenschutz"><p class="priv"><b>Datenschutz:</b> Wir speichern deine Discord- und Roblox-ID und deine Namen dort, deine Antworten, wie lange du gebraucht hast, wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, Einfügeversuche, Tab-Wechsel) und einen verschlüsselten Netzwerk-Hinweis gegen Doppelbewerbungen. Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst Sapling geschickt werden. Nach der Entscheidung werden die Daten nach spätestens 180 Tagen gelöscht bzw. die Antworten entfernt. Mehr dazu in der <a href="../web/datenschutz.html">Datenschutzerklärung</a> und den <a href="../web/nutzungsbedingungen.html">Nutzungsbedingungen</a>.</p></footer>`;
 }
 
 // ======================= Roblox =======================

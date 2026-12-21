@@ -27,9 +27,45 @@ header .lg-gross,header .lg-klein{display:block;height:24px;width:auto}
 header .lg-klein{display:none}
 @media(max-width:480px){header .lg-gross{display:none}header .lg-klein{display:block}}
 </style>
+<style>
+:root{
+ --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
+ --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
+ --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
+}
+body{background:var(--paper);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.032em;text-wrap:balance}
+header{--kopf:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#fff);--mut:light-dark(#536276,#becadc);--line:light-dark(#dce3eb,#344156);--panel:light-dark(#f2f6fa,#202b3c);background:var(--kopf);color:var(--ink);border-bottom:1px solid var(--line);min-height:64px}
+header .lg-text{border-color:var(--line);font-size:15px;color:var(--mut)}
+header .mark,header a.mark,header>a{color:inherit}
+header :focus-visible,:focus-visible{outline:3px solid light-dark(#1766c9,#86bcff);outline-offset:3px}
+@media(prefers-color-scheme:dark){header img{filter:brightness(0) invert(1)}}
+:root[data-theme=light] header img{filter:none}
+:root[data-theme=dark] header img{filter:brightness(0) invert(1)}
+a{text-underline-offset:.18em}
+.btn,.go{font-weight:700}
+.btn:not(.sec,.gruen,.rot,.discord),.go{background:var(--brand);color:white}
+.btn.discord{background:#4b54db;color:white}
+.btn:not(:disabled):hover,.go:hover{filter:brightness(.93);opacity:1}
+.card,dialog,.login,.lcard,.news,.trip{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--lift)}
+.fld input:focus,.fld select:focus,textarea:focus,input.search:focus{outline:3px solid color-mix(in srgb,var(--acc2) 22%,transparent);border-color:var(--acc2)}
+input,textarea{accent-color:var(--brand)}
+.err,.priv,.hint,.card,.empty{overflow-wrap:anywhere}
+dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+ main{margin:clamp(16px,4vw,48px) auto;padding:clamp(24px,5vw,56px);background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:var(--lift);overflow-wrap:anywhere}
+ main h1{font-size:clamp(26px,4.7vw,40px);letter-spacing:-.045em}main h2{margin-top:2em}
+ main p,main li{line-height:1.72}main li+li{margin-top:8px}
+ header a.back{margin-left:auto;color:var(--signal);font-size:15px}
+ @media(max-width:760px){main{margin:0;border:none;border-radius:0;padding:24px 5vw}}
+ 
+</style>
 </head>
 <body>
-<header><a href="../fahrer-werden/" aria-label="N-Bus, zur Bewerbung"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"></a></header>
+<header><a href="../fahrer-werden/" aria-label="N-Bus, zur Bewerbung"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"></a><a class="back" href="../fahrer-werden/">← Zur Bewerbung</a></header>
 <main>
 <h1>Datenschutz</h1>
 <p class="mut">Für die Fahrer-Bewerbung und die Verknüpfung von Discord- und Roblox-Accounts bei N-Bus. Stand: Dezember 2026</p>

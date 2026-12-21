@@ -94,7 +94,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
 }
 </style>
 <header>
-  <a class="mark" href="#suche" aria-label="N-Bus Auskunft, Startseite"><img class="lg-gross" src="../logo/nbus-weiss.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-weiss.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Auskunft</span></a>
+  <a class="mark" href="#suche" aria-label="N-Bus Auskunft, Startseite"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Auskunft</span></a>
   <nav id="nav">
     <a href="#suche">Verbindung</a>
     <a href="#linien">Linien</a>
@@ -180,7 +180,7 @@ section[hidden]{display:none}
         <h2>Verbindungen</h2>
       </div>
       <div id="panelAb">
-        <div class="abform">
+        <h2 class="tafel-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 13h16M8 16h1m6 0h1M7 19v2m10-2v2M4 7h16"/></svg>Abfahrtstafel</h2><div class="abform">
           <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
           <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle</option></select></div>
           <div class="fld"><label for="abZeit">Ab</label><div class="zeitzeile"><input id="abZeit" type="time"><button type="button" class="jetzt" id="abJetzt" aria-pressed="true">Jetzt</button></div></div>
@@ -788,6 +788,75 @@ dialog::backdrop{background:#0009}
 <div class="pop" id="pop" hidden></div>
 <dialog id="dlg"><div class="dh"><span class="badge" id="dBadge">349</span><h2 id="dTitel">Fahrt</h2><button class="x neu" id="dNeu" aria-label="Fahrtverlauf neu laden" title="Neu laden"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="x" id="dZu" aria-label="Schließen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="db"><p class="dinfo" id="dInfo"></p><div id="dMeld"></div><p id="dLauf"></p><ul class="vl" id="dListe"></ul></div></dialog>
 
+<style>
+:root{
+ --bg:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#f4f7fc);
+ --mut:light-dark(#536276,#b2bed1);--line:light-dark(#dce3eb,#344156);
+ --panel:light-dark(#f2f6fa,#202b3c);--panel2:light-dark(#e4ecf5,#303d53);
+ --paper:light-dark(#f4f7fb,#0c131e);--brand:#e8083f;--signal:light-dark(#cd0036,#ff7897);
+ --lift:0 2px 4px #0e233008,0 12px 32px #0e23300b;
+}
+body{background:var(--paper);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.032em;text-wrap:balance}
+header{--kopf:light-dark(#fff,#151c29);--ink:light-dark(#101c30,#fff);--mut:light-dark(#536276,#becadc);--line:light-dark(#dce3eb,#344156);--panel:light-dark(#f2f6fa,#202b3c);background:var(--kopf);color:var(--ink);border-bottom:1px solid var(--line);min-height:64px}
+header .lg-text{border-color:var(--line);font-size:15px;color:var(--mut)}
+header .mark,header a.mark,header>a{color:inherit}
+header :focus-visible,:focus-visible{outline:3px solid light-dark(#1766c9,#86bcff);outline-offset:3px}
+@media(prefers-color-scheme:dark){header img{filter:brightness(0) invert(1)}}
+:root[data-theme=light] header img{filter:none}
+:root[data-theme=dark] header img{filter:brightness(0) invert(1)}
+a{text-underline-offset:.18em}
+.btn,.go{font-weight:700}
+.btn:not(.sec,.gruen,.rot,.discord),.go{background:var(--brand);color:white}
+.btn.discord{background:#4b54db;color:white}
+.btn:not(:disabled):hover,.go:hover{filter:brightness(.93);opacity:1}
+.card,dialog,.login,.lcard,.news,.trip{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--lift)}
+.fld input:focus,.fld select:focus,textarea:focus,input.search:focus{outline:3px solid color-mix(in srgb,var(--acc2) 22%,transparent);border-color:var(--acc2)}
+input,textarea{accent-color:var(--brand)}
+.err,.priv,.hint,.card,.empty{overflow-wrap:anywhere}
+dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+header{z-index:30}
+header nav a[aria-current=page]{background:color-mix(in srgb,var(--signal) 9%,transparent);color:var(--signal);border-radius:8px;box-shadow:none}
+header .livedot.an,header .anm.an::before{background:var(--gruen)}
+header.eng nav{max-height:calc(100dvh - 64px);overflow:auto}
+header .anm{font-weight:bold}.clock{color:var(--ink)}
+main{max-width:1320px;padding-top:clamp(22px,3vw,42px)}
+.title{font-size:clamp(30px,3vw,42px);letter-spacing:-.05em}
+.grid{gap:clamp(20px,2.25vw,32px)}
+#v-suche .grid>div:first-child,#panelAb{border-radius:18px;border:1px solid var(--line);background:var(--bg);padding:clamp(18px,2vw,30px);box-shadow:var(--lift)}
+#v-suche .title{font-size:32px}
+#v-suche .sub{font-size:15px;line-height:1.45;margin-bottom:22px}
+#suchform{gap:14px}
+#suchform .cb input{padding-left:40px}
+#suchform .cb:before{content:"";position:absolute;left:16px;bottom:18px;width:8px;height:8px;border:2px solid var(--mut);border-radius:50%;pointer-events:none}
+#suchform .cb:has(#nach):before{border-color:var(--signal);border-radius:3px}
+#suchform .swap{top:73px;right:42px;width:38px;height:38px;box-shadow:0 2px 6px #101c3015;color:var(--ink)}
+.fld label{font-weight:700;color:var(--ink)}
+.fld input,.fld select,.seg{border-color:light-dark(#c6d0dd,#4a5a70)}
+#suchform .go{margin-top:5px;height:52px;border-radius:10px}
+#hinweis:empty{display:none}
+#panelAb{padding:0;overflow:hidden}
+.tafel-title{display:flex;align-items:center;gap:10px;font-size:23px;margin:24px 24px 18px}
+.tafel-title svg{color:var(--signal);width:24px;height:24px}
+.abform{margin:0 24px 22px;grid-template-columns:minmax(0,1fr) minmax(78px,.42fr) minmax(182px,.75fr)}
+.abform .jetzt{padding-inline:10px;color:var(--ink)}
+.board{border:0;border-radius:0;background:#101c30;--mut:#b8c6da;--ink:#f4f8ff;--panel2:#243550;--line:#2b3b53;color:var(--ink)}
+.bkopf{padding-block:20px 16px}.brow.head{background:#192941;font-weight:600;letter-spacing:.025em}
+.brow .z{overflow-wrap:anywhere;font-weight:600}.brow .tm{font-size:18px}.brow .zm{font-weight:400}
+.brow:focus-visible{outline-offset:-3px}
+.mk,.mapwrap,.ad,.news,.lcard,.trip{background:var(--bg);box-shadow:var(--lift)}
+.mk{padding:20px}.mk .k1{font-size:18px}.news .nt{padding:clamp(18px,3vw,32px)}.news h2{font-size:26px}
+.ad .pic{background:url(../logo/neustadt.svg) center/cover no-repeat;min-height:200px}
+.ad .pic>*:is(.hst,.bus),.ad .pic:before,.ad .pic:after{display:none}
+.ad .cta .go1{background:var(--brand);color:white;font-weight:bold}
+.trip:hover{border-color:var(--signal)}.lb{box-shadow:0 8px 26px #0e233026}
+@media(min-width:901px) and (max-width:1080px){.grid{grid-template-columns:minmax(335px,4fr) minmax(0,6fr)}.brow{gap:6px;padding-inline:12px;grid-template-columns:52px 44px minmax(0,1fr) 40px 72px}.abform{margin-inline:14px}}
+@media(max-width:640px){.abform{margin:0 16px 18px;grid-template-columns:minmax(72px,1fr) minmax(176px,2fr)}.abform .fld:first-child{grid-column:1/-1}.tafel-title{margin:18px 16px 14px}.brow{padding-inline:12px;gap:6px}.brow .tm{font-size:16px}.brow .z{font-size:14px}.brow .in .cd{font-size:15px}#v-suche .title{font-size:28px}.abform .fld select{font-size:16px}}
+@media(max-width:360px){.abform{margin-inline:10px;gap:4px;grid-template-columns:minmax(68px,1fr) minmax(160px,2fr)}.abform .fld input,.abform .jetzt{padding-inline:5px}.brow{padding-inline:8px;grid-template-columns:44px 40px minmax(0,1fr) auto}.brow .tm{font-size:15px}}
+@media(prefers-color-scheme:dark){.ad .pic,.login:before{background-image:url(../logo/neustadt-nacht.svg)}}
+
+</style>
 <script>
 {
 // ===================== Einstellungen =====================
@@ -1038,7 +1107,7 @@ function stoerung(f) {
 // alle Meldungen einer Fahrt: { art: "ausfall" | "grund" | "baustelle" | "ankuendigung" | "steig" | "wechsel", titel, text }
 function meldungen(f) {
   const m = [], st = stoerung(f), e = RT[f.id], t = heute();
-  if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" · ") });
+  if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" – ") });
   else st.gruende.forEach(g => m.push({ art: "grund", titel: g }));
   const teil = f.halte.filter((h, i) => alle("Stoerungen").some(s => s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && enthaelt(s.Entfall, h.st)));
   if (!st.ausfall && teil.length) m.push({ art: "ausfall", titel: "Teilausfall", text: "Halt entfällt: " + teil.map(h => ST[h.st]?.lang || h.st).join(", ") });
@@ -1051,7 +1120,7 @@ function meldungen(f) {
     if (!halte.length && !b.Titel && !b.Text) continue;
     const aktiv = t >= von;
     m.push({ art: aktiv ? "baustelle" : "ankuendigung", titel: (aktiv ? "" : `Ab ${b.Von}: `) + (b.Titel || "Baustelle"),
-      text: [b.Text, halte.length ? `Halt entfällt: ${halte.join(", ")}` : "", b.Bis ? `bis ${b.Bis}` : ""].filter(Boolean).join(" · ") });
+      text: [b.Text, halte.length ? `Halt entfällt: ${halte.join(", ")}` : "", b.Bis ? `bis ${b.Bis}` : ""].filter(Boolean).join(" – ") });
   }
   f.halte.forEach((h, i) => { const s = steigHeute(f, i); if (s.alt != null) m.push({ art: "steig", titel: `${ST[h.st]?.lang}: heute Steig ${s.steig} statt ${s.alt}` }); });
   if (e && e.Ersetzt) m.push({ art: "wechsel", titel: `Wagenwechsel in ${ST[f.halte[Math.min(+e.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang}`, text: `Wagen ${e.Ersetzt.Fahrzeug || "?"} → Wagen ${e.Fahrzeug || "?"}. Beim bisherigen Fahrzeug entfallen die Halte ab dort.` });
@@ -1322,11 +1391,11 @@ function zeigeErgebnis() {
   out.innerHTML = liste.map((legs, k) => {
     const ab = legs[0].ab, ank = legs.at(-1).an, dauer = ank - ab, um = legs.length - 1;
     const v0 = rtZeit(legs[0].f, legs[0].i, "ab"), v1 = rtZeit(legs.at(-1).f, legs.at(-1).j, "an");
-    const tag = legs[0].tag ? " · morgen" : "";
+    const tag = legs[0].tag ? ", morgen" : "";
     return `<article class="trip" data-k="${k}" tabindex="0">
-      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1, "an")}</span>${[...new Set(legs.filter(l => !l.tag).map(l => l.f))].map(iKnopf).join("")}<span class="d">${dauer} Min · ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
+      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1, "an")}</span>${[...new Set(legs.filter(l => !l.tag).map(l => l.f))].map(iKnopf).join("")}<span class="d">${dauer} Min, ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
       <div class="bar">${legs.map(l => `<span style="flex:${l.an - l.ab};background:${esc(l.f.L.LineColor)};color:${esc(l.f.L.TextColor)}">${esc(l.f.L.LineText)}</span>`).join("")}</div>
-      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; const sg = steigHeute(l.f, l.i); return `<div class="lg"><b>${zt(l.ab, rtZeit(l.f, l.i, "ab"))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(h.steig)} · Linie ${esc(l.f.L.LineText)} Richtung ${esc(l.f.ziel)}</span></div><div class="lg"><b>${zt(l.an, rtZeit(l.f, l.j, "an"), "an")}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
+      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; const sg = steigHeute(l.f, l.i); return `<div class="lg"><b>${zt(l.ab, rtZeit(l.f, l.i, "ab"))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(h.steig)}, Linie ${esc(l.f.L.LineText)} Richtung ${esc(l.f.ziel)}</span></div><div class="lg"><b>${zt(l.an, rtZeit(l.f, l.j, "an"), "an")}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
     </article>`;
   }).join("");
   out.querySelectorAll(".trip").forEach(el => { const legs = liste[+el.dataset.k]; const open = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(legs[0].f, legs[0].i, legs.at(-1).j); }; el.onclick = open; el.onkeydown = e => e.key === "Enter" && open(e); });
@@ -1349,24 +1418,24 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   const ausfall = stoerung(f).ausfall;
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
-  $("dInfo").innerHTML = (e && !e.nurManuell ? (e.beendet ? `Fahrt beendet · ${esc(e.Fahrzeug)} · Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)}${zielVon(e.Fahrzeug) ? ` · Ziel: ${esc(zielVon(e.Fahrzeug))}` : ""} · ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` · ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` · Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` · Fahrt ${esc(f.id)} · Kurs ${esc(f.kurs)}` + (standZeit ? ` · Stand ${standZeit}` : "");
-  if (alt) $("dInfo").innerHTML = `Abgelöstes Fahrzeug: Wagen ${esc(alt.Fahrzeug || "?")} · Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen · Fahrt ${esc(f.id)}`;
+  $("dInfo").innerHTML = (e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)}${zielVon(e.Fahrzeug) ? ` – Ziel: ${esc(zielVon(e.Fahrzeug))}` : ""} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (standZeit ? ` – Stand ${standZeit}` : "");
+  if (alt) $("dInfo").innerHTML = `Abgelöstes Fahrzeug: Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
   const man = manuellFuer(f);
   // Leitstelle: Hinweis auf die manuelle Prognose; Fahrgäste: nur der Grund als normale Verspätungsursache
   $("dMeld").innerHTML = meldHtml(meldungen(f)) + man.map(m => leitAnsicht()
-    ? `<div class="mz man"><b>Manuelle Prognose: ${m.art === "fest" ? `mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min`}${m.von > 0 ? ` ab ${esc(ST[f.halte[m.von].st]?.lang || "")}` : ""}</b><span>${esc(m.grund || "ohne Grund")} · von ${esc(m.autor)} · bis ${uhrVon(m.ende)}</span></div>`
+    ? `<div class="mz man"><b>Manuelle Prognose: ${m.art === "fest" ? `mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min`}${m.von > 0 ? ` ab ${esc(ST[f.halte[m.von].st]?.lang || "")}` : ""}</b><span>${esc(m.grund || "ohne Grund")}, von ${esc(m.autor)} – bis ${uhrVon(m.ende)}</span></div>`
     : m.grund ? `<div class="mz"><b>Verzögerung</b><span>${esc(m.grund)}</span></div>` : "").join("");
   $("dLauf").innerHTML = haupt?.Ersetzt ? `<button type="button" id="dLaufBtn">${alt ? `Wagen ${esc(haupt.Fahrzeug || "")} anzeigen (übernimmt die Fahrt)` : `Wagen ${esc(haupt.Ersetzt.Fahrzeug || "")} anzeigen (abgelöst)`}</button>` : "";
   if ($("dLaufBtn")) $("dLaufBtn").onclick = () => zeigeFahrt(f, von, bis, alt ? "neu" : "alt");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
-  $("dListe").innerHTML = `<li class="kopf"><span class="tt"><span class="ta">an</span><span class="ta">ab</span></span><span></span><span></span><span class="stg"><b>fett</b> = Echtzeit · dünn = Prognose</span></li>` + f.halte.map((h, i) => {
+  $("dListe").innerHTML = `<li class="kopf"><span class="tt"><span class="ta">an</span><span class="ta">ab</span></span><span></span><span></span><span class="stg"><b>fett</b> = Echtzeit – dünn = Prognose</span></li>` + f.halte.map((h, i) => {
     const t = lzeit(h), status = haltStatus(f, i), weg = ausfall || status === "Entfall" || i >= entfallAb;
     const m = weg ? null : alt ? modell(f, alt) : modell(f, e);
     const zAn = m && m[i] && (!alt || i < alt.Station) ? m[i].an : null, zAb = m && m[i] && (!alt || i < alt.Station) ? m[i].ab : null;
     const cls = [e && (i < e.Station || e.beendet) && !weg ? "vorbei" : "", e && !e.beendet && i === e.Station && !weg ? "hier" : ""].join(" ");
     const teil = i >= von && i <= bis ? "" : ' style="opacity:.45"';
     const sg = steigHeute(f, i);
-    const rechts = weg ? `<span class="weg">${ausfall ? "fällt aus" : "! Halt entfällt"}</span>` : status === "Durchfahrt" ? `<span class="stg">Durchfahrt</span>` : `<span class="stg">${status === "Zusatzhalt" ? '<span class="weg">Zusatzhalt</span> · ' : ""}Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(sg.steig)}</span>`;
+    const rechts = weg ? `<span class="weg">${ausfall ? "fällt aus" : "! Halt entfällt"}</span>` : status === "Durchfahrt" ? `<span class="stg">Durchfahrt</span>` : `<span class="stg">${status === "Zusatzhalt" ? '<span class="weg">Zusatzhalt</span> – ' : ""}Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(sg.steig)}</span>`;
     const anZ = i > 0 && h.an != null ? (weg ? `<span class="zt"><s>${hm(h.an)}</s></span>` : zt(h.an, zAn, "an")) : "";
     const abZ = i < f.halte.length - 1 && h.ab != null ? (weg ? `<span class="zt"><s>${hm(h.ab)}</s></span>` : zt(h.ab, zAb, "ab")) : "";
     // gefahrene Halte einklappen (bis auf den letzten), damit man wenig scrollen muss
@@ -1456,9 +1525,9 @@ function zeigeLinien() {
     const dirs = Object.entries(L.Routes).map(([rn, R]) => {
       const hs = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]);
       const zl = ziel(hs[0]?.[3]);
-      return `<div class="dir"><h3>Route ${esc(rn)} · Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
+      return `<div class="dir"><h3>Route ${esc(rn)} Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
     }).join("");
-    return `<article class="lcard"><div class="lhead"><span class="lnum" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(L.LineText)}</span><div><h2 style="font-size:20px">${esc(kopfText(L))}</h2><div class="lmeta">${esc(L.LineType)} · ${esc(op?.OperatorName || "")}</div></div></div>
+    return `<article class="lcard"><div class="lhead"><span class="lnum" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(L.LineText)}</span><div><h2 style="font-size:20px">${esc(kopfText(L))}</h2><div class="lmeta">${esc(L.LineType)} – ${esc(op?.OperatorName || "")}</div></div></div>
       ${INH.bilder["linie." + lid] ? `<img class="lfoto" src="${bildUrl(INH.bilder["linie." + lid])}" alt="Linie ${esc(L.LineText)}" loading="lazy">` : ""}
       <div class="dirs">${dirs}</div></article>`;
   }).join("");
@@ -1552,7 +1621,7 @@ function zeigeKarte() {
   svg.innerHTML = g;
   svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
   const anz = fz.length + extraFahrzeuge().length;
-  $("mapinfo").textContent = anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` + (folgen ? " · folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
+  $("mapinfo").textContent = anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` + (folgen ? " – folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
   if (leit) leitListe(); else fahrzeugListe(fz);
 }
 // ===================== Vektorkarte (karte.json aus der N-Bus-Fahrerkarte, in Spielkoordinaten) =====================
@@ -1690,7 +1759,7 @@ try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a 
 try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
 function adminAnzeigen() {
   const an = !!admin;
-  $("anmKnopf").textContent = an ? `Admin: ${admin.name} · Abmelden` : "Anmelden";
+  $("anmKnopf").textContent = an ? `Admin: ${admin.name} – Abmelden` : "Anmelden";
   $("navAnm").textContent = an ? `Abmelden (${admin.name})` : "Anmelden";
   $("anmKnopf").classList.toggle("an", an);
   $("mgrid").classList.toggle("admin", an);
@@ -1768,9 +1837,9 @@ function zeigeMeldungen() {
       linien.length ? "Linie " + linien.join(", ") : "alle Linien",
       liste(m.Routen).length ? "Route " + liste(m.Routen).join(", ") : "",
       m.Von || m.Bis ? `${m.Von || "ab sofort"} – ${m.Bis || "unbegrenzt"}` : "ohne Enddatum",
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join(" – ");
     return `<article class="mk"><div class="k1">${fmt(titel)} <span class="tag">${ART[art]}</span>${m.Ausfall ? '<span class="tag aus">fällt aus</span>' : ""}${aktiv ? "" : '<span class="tag">angekündigt</span>'}${admin ? `<span class="tag${web ? " web" : ""}">${web ? "von der Website" : "aus dem Spiel"}</span>` : ""}</div>
-      <div class="k2">${fmt(details)}</div>${admin && web && m.Autor ? `<div class="von">eingetragen von ${esc(m.Autor)}${m.GeaendertVon ? ` · geändert von ${esc(m.GeaendertVon)}` : ""}</div>` : ""}${admin && web ? `<div><button type="button" data-bearb="${esc(m.id)}">Bearbeiten</button> <button type="button" data-weg="${esc(m.id)}">Löschen</button></div>` : ""}</article>`;
+      <div class="k2">${fmt(details)}</div>${admin && web && m.Autor ? `<div class="von">eingetragen von ${esc(m.Autor)}${m.GeaendertVon ? `, geändert von ${esc(m.GeaendertVon)}` : ""}</div>` : ""}${admin && web ? `<div><button type="button" data-bearb="${esc(m.id)}">Bearbeiten</button> <button type="button" data-weg="${esc(m.id)}">Löschen</button></div>` : ""}</article>`;
   }).join("");
   $("mliste").querySelectorAll("button[data-weg]").forEach(b => b.onclick = () => meldungSenden({ loeschen: b.dataset.weg }));
   $("mliste").querySelectorAll("button[data-bearb]").forEach(b => b.onclick = () => bearbeiten(b.dataset.bearb));
@@ -1869,7 +1938,7 @@ function fahrzeugListe(fz) {
     return `<article class="fz${folgen === id ? " folgt" : ""}" data-id="${esc(id)}" tabindex="0">
       <div class="k1">${linieBadge(f.L)} <span>${esc(zielVon(e.Fahrzeug) || f.ziel)}</span></div>
       <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${v >= 5 ? "rot" : "gruen"}">+${v}</b>Minuten</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
-      <div class="k3">Wagen ${esc(e.Fahrzeug || "–")} · nächster Halt ${esc(ST[naechste.st]?.lang || "")}</div>
+      <div class="k3">Wagen ${esc(e.Fahrzeug || "–")} – nächster Halt ${esc(ST[naechste.st]?.lang || "")}</div>
       <button type="button" data-fahrt="${esc(id)}">Fahrtverlauf</button>
     </article>`;
   }).join("") + extra.map(({ n, f }) => {
@@ -1881,7 +1950,7 @@ function fahrzeugListe(fz) {
     return `<article class="fz" data-fz="${esc(n)}">
       <div class="k1">${nr ? (L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`) : ""} <span>${esc(frontText(f.Front) || "ohne Ziel")}</span></div>
       <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b>--:--</b>${esc(art)}</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
-      <div class="k3">Wagen ${esc(n)}${naechster ? ` · nächster Halt ${esc(naechster)}` : ""}${f.Route ? ` · Route ${esc(f.Route)}` : ""}</div>
+      <div class="k3">Wagen ${esc(n)}${naechster ? ` – nächster Halt ${esc(naechster)}` : ""}${f.Route ? ` – Route ${esc(f.Route)}` : ""}</div>
     </article>`;
   }).join("") : `<div class="empty"><h3>Keine Busse unterwegs</h3>Sobald sich im Spiel ein Bus im Kurs anmeldet, erscheint er hier.</div>`;
   $("fzliste").querySelectorAll(".fz[data-fz]").forEach(el => el.onclick = () => {
@@ -1934,7 +2003,7 @@ const uhrVon = ms => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin
 function leitFz(name) { return LD?.fahrzeuge?.[String(name)] || null; }
 function leitSchild(name, x, y) {
   const f = leitFz(name); if (!f) return "";
-  const t = [f.Kurs ? "Kurs " + f.Kurs : "", f.Fahrer || "", f.FahrerNr ? "Nr. " + f.FahrerNr : ""].filter(Boolean).join(" · ");
+  const t = [f.Kurs ? "Kurs " + f.Kurs : "", f.Fahrer || "", f.FahrerNr ? "Nr. " + f.FahrerNr : ""].filter(Boolean).join(" – ");
   const alarm = leitAlarme().some(a => a.fz === String(name) && a.stufe !== "sw-zu");
   return `${alarm ? `<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="var(--rot)" stroke-width="2.5" stroke-dasharray="4 3"/>` : ""}<text x="${x + 15}" y="${y + 8}" class="mut" style="font-size:11px">${esc(t)}</text>`;
 }
@@ -1986,10 +2055,10 @@ function alarmText(x) {
   const f = x.f || leitFz(x.fz) || {}, wer = [x.w?.Fahrer || f.Fahrer, (x.w?.FahrerNr || f.FahrerNr) ? "Nr. " + (x.w?.FahrerNr || f.FahrerNr) : ""].filter(Boolean).join(", ");
   const linie = x.w?.Linie || f.Linie, kurs = x.w?.Kurs || f.Kurs;
   const lk = [linie ? "Linie " + linie : "", kurs ? "Kurs " + kurs : ""].filter(Boolean).join(" / ");
-  if (x.art === "sw") return { titel: `${x.not ? "NOTRUF" : "Sprechwunsch"} Wagen ${x.fz}`, text: [lk, wer, x.w.status === "offen" ? `seit ${uhrVon(x.w.zeit)}${x.w.anzahl > 1 ? ` · ${x.w.anzahl}× gedrückt` : ""}` : `angenommen von ${x.w.disponent}`].filter(Boolean).join(" · ") };
-  if (x.art === "steht") return { titel: `Wagen ${x.fz} steht seit ${dauer(f.stehtSek)}`, text: [lk, wer, f.Station != null ? "" : ""].filter(Boolean).join(" · ") || "möglicherweise festgefahren" };
-  if (x.art === "weg") return { titel: `Wagen ${x.fz}: keine Daten seit ${dauer(f.alter)}`, text: [lk, wer].filter(Boolean).join(" · ") };
-  return { titel: `Wagen ${x.fz}: +${x.v} Minuten Verspätung`, text: [lk, wer].filter(Boolean).join(" · ") };
+  if (x.art === "sw") return { titel: `${x.not ? "NOTRUF" : "Sprechwunsch"} Wagen ${x.fz}`, text: [lk, wer, x.w.status === "offen" ? `seit ${uhrVon(x.w.zeit)}${x.w.anzahl > 1 ? ` – ${x.w.anzahl}× gedrückt` : ""}` : `angenommen von ${x.w.disponent}`].filter(Boolean).join(" – ") };
+  if (x.art === "steht") return { titel: `Wagen ${x.fz} steht seit ${dauer(f.stehtSek)}`, text: [lk, wer, f.Station != null ? "" : ""].filter(Boolean).join(" – ") || "möglicherweise festgefahren" };
+  if (x.art === "weg") return { titel: `Wagen ${x.fz}: keine Daten seit ${dauer(f.alter)}`, text: [lk, wer].filter(Boolean).join(" – ") };
+  return { titel: `Wagen ${x.fz}: +${x.v} Minuten Verspätung`, text: [lk, wer].filter(Boolean).join(" – ") };
 }
 function zeigeLeitstelle() {
   if (!LD) { $("leitAlarme").innerHTML = `<div class="empty"><h3>Verbinde …</h3></div>`; return; }
@@ -2002,7 +2071,7 @@ function zeigeLeitstelle() {
     if (x.art === "sw" && x.w.status === "offen") knopf = `<button type="button" class="an" data-annehmen="${esc(x.w.id)}">Annehmen</button>` + knopf;
     else if (x.art === "sw") knopf = `<button type="button" data-beenden="${esc(x.w.id)}">Gespräch beenden</button>` + knopf;
     else knopf += `<button type="button" data-quitt="${esc(x.key)}">Gesehen</button>`;
-    let dc = x.art === "sw" && x.w.discord?.text ? `<div class="dc">Discord: ${esc(x.w.discord.text)}${x.w.discord.dispo ? ` · du: ${esc(x.w.discord.dispo)}` : ""}</div>` : "";
+    let dc = x.art === "sw" && x.w.discord?.text ? `<div class="dc">Discord: ${esc(x.w.discord.text)}${x.w.discord.dispo ? ` – du: ${esc(x.w.discord.dispo)}` : ""}</div>` : "";
     // Fahrer nicht verknüpft: hier direkt verknüpfen und gleich holen
     if (x.art === "sw" && x.w.status === "angenommen" && /nicht mit Discord verknüpft/.test(x.w.discord?.text || "")) {
       const rname = x.w.FahrerName || String(x.w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1");
@@ -2042,9 +2111,9 @@ function leitListe() {
     const nr = f.Linie || frontText(f.ZielLinie) || "–";
     return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}" data-zeig="${esc(n)}" tabindex="0">
       ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
-      <span class="n">Wagen ${esc(n)}${f.Kurs ? ` · Kurs ${esc(f.Kurs)}` : ""}</span>
+      <span class="n">Wagen ${esc(n)}${f.Kurs ? ` – Kurs ${esc(f.Kurs)}` : ""}</span>
       <span class="v ${v == null ? "" : v >= 5 ? "rot" : "gruen"}">${v == null ? (f.Relativ ? "rel." : "–") : "+" + v}</span>
-      <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` · Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` · Dienst ${esc(f.Dienst)}` : ""} · ${kmh == null ? "–" : kmh} km/h${f.Auslastung != null ? ` · <b class="lastt${lastStufe(+f.Auslastung)}">${Math.round(+f.Auslastung * 100)} % voll</b>` : ""}${f.stehtSek >= STILL_SEK ? ` · <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` · <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
+      <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` – Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` – Dienst ${esc(f.Dienst)}` : ""} – ${kmh == null ? "–" : kmh} km/h${f.Auslastung != null ? ` – <b class="lastt${lastStufe(+f.Auslastung)}">${Math.round(+f.Auslastung * 100)} % voll</b>` : ""}${f.stehtSek >= STILL_SEK ? ` – <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` – <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
     </div>`;
   }).join("") : `<div class="empty"><h3>Keine Fahrzeuge</h3>Sobald ein IVU angemeldet ist, erscheint es hier.</div>`;
   $("leitFz").querySelectorAll("[data-zeig]").forEach(el => el.onclick = () => zeigFahrzeug(el.dataset.zeig));
@@ -2113,7 +2182,7 @@ function manHalte(erzwingen = false) {
     // Fahrten: laufende und alle weiteren bis Betriebsschluss (laufende zuerst markiert)
     const t = jetzt();
     const fs = FAHRTEN.filter(f => f.linie === l && f.ende >= t - 5).sort((a, b) => a.start - b.start);
-    const html = fs.map(f => `<option value="${esc(f.id)}">${hm(f.start)} ${esc(ST[f.halte[0].st]?.kurz || "")} → ${esc(f.ziel)} · Kurs ${esc(f.kurs)} · ${esc(f.id)}${RT[f.id] && !RT[f.id].beendet ? ` · läuft (Wagen ${esc(RT[f.id].Fahrzeug || "?")})` : ""}</option>`).join("") || `<option value="" disabled>heute keine Fahrten mehr</option>`;
+    const html = fs.map(f => `<option value="${esc(f.id)}">${hm(f.start)} ${esc(ST[f.halte[0].st]?.kurz || "")} → ${esc(f.ziel)} – Kurs ${esc(f.kurs)} – ${esc(f.id)}${RT[f.id] && !RT[f.id].beendet ? ` – läuft (Wagen ${esc(RT[f.id].Fahrzeug || "?")})` : ""}</option>`).join("") || `<option value="" disabled>heute keine Fahrten mehr</option>`;
     const alt1 = $("mFahrt").value, altN = [...$("mFahrten").selectedOptions].map(o => o.value);
     $("mFahrt").innerHTML = html; $("mFahrten").innerHTML = html;
     if (alt1 && fs.some(f => f.id === alt1)) $("mFahrt").value = alt1;
@@ -2137,9 +2206,9 @@ function manFuerFahrt(f) {
   setTimeout(() => $("mMin").focus(), 350);
 }
 function manListe() {
-  $("mListe").innerHTML = MANUELL.length ? MANUELL.map(m => `<div class="mitem"><div><b>Linie ${esc(DB.Linien[m.linie]?.LineText || m.linie)} · ${m.art === "fest" ? `Verspätung mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min länger`}</b>
-    <span class="k2">${m.fahrten.length ? `${m.fahrten.length} Fahrt${m.fahrten.length > 1 ? "en" : ""} (${esc(m.fahrten.slice(0, 4).join(", "))}${m.fahrten.length > 4 ? " …" : ""})` : "alle Fahrten"} · ${m.ab ? "ab " + esc(ST[m.ab]?.lang || m.ab) : "ab Start"}${m.bis ? " bis " + esc(ST[m.bis]?.lang || m.bis) : ""}</span>
-    <span class="k2">${m.grund ? esc(m.grund) + " · " : ""}bis ${uhrVon(m.ende)} · von ${esc(m.autor)}</span></div>
+  $("mListe").innerHTML = MANUELL.length ? MANUELL.map(m => `<div class="mitem"><div><b>Linie ${esc(DB.Linien[m.linie]?.LineText || m.linie)} – ${m.art === "fest" ? `Verspätung mind. ${vZahl(m.min)} Min` : `${vZahl(m.min)} Min länger`}</b>
+    <span class="k2">${m.fahrten.length ? `${m.fahrten.length} Fahrt${m.fahrten.length > 1 ? "en" : ""} (${esc(m.fahrten.slice(0, 4).join(", "))}${m.fahrten.length > 4 ? " …" : ""})` : "alle Fahrten"} – ${m.ab ? "ab " + esc(ST[m.ab]?.lang || m.ab) : "ab Start"}${m.bis ? " bis " + esc(ST[m.bis]?.lang || m.bis) : ""}</span>
+    <span class="k2">${m.grund ? esc(m.grund) + " – " : ""}bis ${uhrVon(m.ende)}, von ${esc(m.autor)}</span></div>
     <button type="button" data-mweg="${esc(m.id)}" aria-label="Prognose löschen" title="löschen">×</button></div>`).join("") : `<p class="hint">Gerade keine manuellen Prognosen.</p>`;
   $("mListe").querySelectorAll("[data-mweg]").forEach(b => b.onclick = () => manSenden({ loeschen: b.dataset.mweg }));
 }
@@ -2278,28 +2347,28 @@ function dpZeigen() {
   const leerAnz = PLAN.umlaeufe.reduce((a, u) => a + u.fahrten.filter(t => t.leer).length, 0);
   const wechsel = PLAN.umlaeufe.filter(u => new Set(u.fahrten.map(t => t.linie)).size > 1).length;
   const offenF = PLAN.dienste.filter(d => !d.fahrer).length, offenB = PLAN.umlaeufe.filter(u => !u.bus).length;
-  const busOpt = sel => `<option value="">– Bus –</option>` + (DP.busse || []).map(b => `<option value="${esc(b.nr)}"${b.nr === sel ? " selected" : ""}>${esc(b.nr)}${b.typ ? " · " + esc(b.typ) : ""}</option>`).join("") + (sel && !(DP.busse || []).some(b => b.nr === sel) ? `<option selected>${esc(sel)}</option>` : "");
+  const busOpt = sel => `<option value="">– Bus –</option>` + (DP.busse || []).map(b => `<option value="${esc(b.nr)}"${b.nr === sel ? " selected" : ""}>${esc(b.nr)}${b.typ ? " – " + esc(b.typ) : ""}</option>`).join("") + (sel && !(DP.busse || []).some(b => b.nr === sel) ? `<option selected>${esc(sel)}</option>` : "");
   const fahrerOpt = sel => `<option value="">– Fahrer –</option>` + alleFahrer().map(n => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("") + (sel && !alleFahrer().includes(sel) ? `<option selected>${esc(sel)}</option>` : "");
   let achse = ""; for (let h = Math.ceil(o.von / 60) * 60; h <= o.bis; h += 60) achse += `<i style="left:${pct(h)}">${hmx(h)}</i>`;
   const breite = Math.max(900, Math.round(span * 4.5));
   ziel.innerHTML = `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${wechsel}</b><span>Umläufe mit Linienwechsel</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste (${o.minS / 60}–${o.maxS / 60} h)</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
   ${PLAN.warnungen?.length ? `<div class="dpwarn"><b>${PLAN.warnungen.length} Hinweis${PLAN.warnungen.length > 1 ? "e" : ""} zu den Umläufen aus Studio</b><ul>${PLAN.warnungen.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join("")}</ul>${PLAN.warnungen.length > 8 ? `<span>… und ${PLAN.warnungen.length - 8} weitere</span>` : ""}</div>` : ""}
   <h2 class="dph">Umläufe</h2>
-  <div class="gantt" style="--gb:${breite}px"><div class="grow"><div class="glab"><b>Umlauf · Bus</b></div><div class="gkopf">${achse}</div></div>
+  <div class="gantt" style="--gb:${breite}px"><div class="grow"><div class="glab"><b>Umlauf / Bus</b></div><div class="gkopf">${achse}</div></div>
   ${PLAN.umlaeufe.map(u => {
     const ds = infos.filter(i => i.d.umlauf === u.id);
     let leer = "";
     u.fahrten.forEach((t, k) => { if (t.leer && k > 0) leer += `<div class="gleer" style="left:${pct(u.fahrten[k - 1].an)};width:${br(u.fahrten[k - 1].an, t.ab)}" title="Leerfahrt ${esc(halteName(u.fahrten[k - 1].nach))} → ${esc(halteName(t.von))}"></div>`; });
-    return `<div class="grow"><div class="glab"><b>${u.id}${u.kurs ? ` · Kurs ${esc(u.kurs)}` : ""}</b><select data-ubus="${u.id}" class="${busKonflikt.has(u.id) ? "konflikt" : ""}" aria-label="Bus für ${u.id}">${busOpt(u.bus)}</select></div><div class="gbahn">
-      ${ds.map(i => `<div class="gdienst" style="left:${pct(i.beginn)};width:${br(i.beginn, i.ende)}"><span>${i.d.id}${i.d.fahrer ? " · " + esc(i.d.fahrer) : ""}</span></div>`).join("")}${leer}
-      ${u.fahrten.map(t => { const L = DB.Linien[t.linie]; return `<div class="gfahrt" data-fahrt="${esc(t.id)}" style="left:${pct(t.ab)};width:${br(t.ab, t.an)};background:${esc(L?.LineColor || "#555")};color:${esc(L?.TextColor || "#fff")}" title="${hmx(t.ab)}–${hmx(t.an)} · Linie ${esc(L?.LineText || t.linie)} · ${esc(halteName(t.von))} → ${esc(halteName(t.nach))} · Fahrt ${esc(t.id)}">${esc(L?.LineText || t.linie)}</div>`; }).join("")}
+    return `<div class="grow"><div class="glab"><b>${u.id}${u.kurs ? ` – Kurs ${esc(u.kurs)}` : ""}</b><select data-ubus="${u.id}" class="${busKonflikt.has(u.id) ? "konflikt" : ""}" aria-label="Bus für ${u.id}">${busOpt(u.bus)}</select></div><div class="gbahn">
+      ${ds.map(i => `<div class="gdienst" style="left:${pct(i.beginn)};width:${br(i.beginn, i.ende)}"><span>${i.d.id}${i.d.fahrer ? " – " + esc(i.d.fahrer) : ""}</span></div>`).join("")}${leer}
+      ${u.fahrten.map(t => { const L = DB.Linien[t.linie]; return `<div class="gfahrt" data-fahrt="${esc(t.id)}" style="left:${pct(t.ab)};width:${br(t.ab, t.an)};background:${esc(L?.LineColor || "#555")};color:${esc(L?.TextColor || "#fff")}" title="${hmx(t.ab)}–${hmx(t.an)}, Linie ${esc(L?.LineText || t.linie)} – ${esc(halteName(t.von))} → ${esc(halteName(t.nach))} – Fahrt ${esc(t.id)}">${esc(L?.LineText || t.linie)}</div>`; }).join("")}
     </div></div>`;
   }).join("")}</div>
   <h2 class="dph">Dienste</h2>
-  <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Umlauf · Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
+  <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Umlauf / Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
   ${infos.map(i => {
     const u = PLAN.umlaeufe.find(x => x.id === i.d.umlauf);
-    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${u.kurs ? ` (Kurs ${esc(u.kurs)})` : ""}${u.bus ? " · Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" ")}</span><span>${esc(halteName(i.abOrt))} → ${esc(halteName(i.endOrt))}${i.leer ? ` · ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
+    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${u.kurs ? ` (Kurs ${esc(u.kurs)})` : ""}${u.bus ? " – Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" ")}</span><span>${esc(halteName(i.abOrt))} → ${esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
       <select data-dfahrer="${i.d.id}" class="${konflikt.has(i.d.id) ? "konflikt" : ""}" aria-label="Fahrer für ${i.d.id}">${fahrerOpt(i.d.fahrer)}</select>
       <button type="button" class="auf" data-dauf="${i.d.id}" aria-label="Fahrten von ${i.d.id} anzeigen" aria-expanded="false">${IC.chev}</button>
       <div class="ddet" hidden id="det-${i.d.id}">${i.ts.map(t => `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>Fahrt ${esc(t.id)}</span></div>`).join("")}</div></div>`;
@@ -2318,7 +2387,7 @@ async function dpAnfrage(body) {
   DP = d; dpStamm(); return d;
 }
 function dpStamm() {
-  $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>${IC.bus} ${esc(b.nr)}${b.typ ? " · " + esc(b.typ) : ""} <button type="button" data-busweg="${esc(b.nr)}" aria-label="${esc(b.nr)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Busse eingetragen.</span>`;
+  $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>${IC.bus} ${esc(b.nr)}${b.typ ? " – " + esc(b.typ) : ""} <button type="button" data-busweg="${esc(b.nr)}" aria-label="${esc(b.nr)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Busse eingetragen.</span>`;
   $("dpFahrer").innerHTML = (DP.discordFahrer || []).map(n => `<label title="mit Discord verknüpft">${IC.kopfh} ${esc(n)}</label>`).join("") + (DP.fahrer || []).map(n => `<label>${IC.person} ${esc(n)} <button type="button" data-fweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Fahrer.</span>`;
   $("dpBusse").querySelectorAll("[data-busweg]").forEach(b => b.onclick = () => dpAnfrage({ busse: DP.busse.filter(x => x.nr !== b.dataset.busweg) }).then(dpZeigen));
   $("dpFahrer").querySelectorAll("[data-fweg]").forEach(b => b.onclick = () => dpAnfrage({ fahrer: DP.fahrer.filter(x => x !== b.dataset.fweg) }).then(dpZeigen));
@@ -2333,7 +2402,7 @@ async function dpOeffnen() {
 function dpTagLaden() {
   const p = DP.plaene?.[$("dpDatum").value];
   PLAN = p ? JSON.parse(JSON.stringify(p)) : null; dpUngespeichert = false;
-  if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpStatus").textContent = `Gespeichert von ${p.von} · ${uhrVon(p.gespeichert)}`; }
+  if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
   else $("dpStatus").textContent = "";
   dpZeigen();
 }
@@ -2345,7 +2414,7 @@ $("dpErstellen").onclick = () => {
   dpZeigen();
 };
 $("dpSpeichern").onclick = async () => {
-  try { await dpAnfrage({ plan: PLAN }); dpUngespeichert = false; $("dpStatus").textContent = "Gespeichert · für alle Disponenten sichtbar"; } catch (e) { $("dpStatus").textContent = e.message; }
+  try { await dpAnfrage({ plan: PLAN }); dpUngespeichert = false; $("dpStatus").textContent = "Gespeichert. Für alle Disponenten sichtbar"; } catch (e) { $("dpStatus").textContent = e.message; }
 };
 $("dpBusAdd").onclick = async () => {
   const nr = $("dpBusNr").value.trim(); if (!nr) return;
@@ -2360,7 +2429,7 @@ $("dpDrucken").onclick = () => {
   document.querySelector(".druck")?.remove();
   const div = document.createElement("div"); div.className = "druck dkarten";
   div.innerHTML = PLAN.dienste.map(d => { const i = dienstInfo(d), u = PLAN.umlaeufe.find(x => x.id === d.umlauf);
-    return `<div class="dkarte"><h3>Dienst ${d.id} · ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} · Fahrer: <b>${esc(d.fahrer || "–")}</b> · Umlauf ${d.umlauf} · Bus <b>${esc(u.bus || "–")}</b> · Dienstbeginn ${hmx(i.beginn)} in ${esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
+    return `<div class="dkarte"><h3>Dienst ${d.id} – ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} – Fahrer: <b>${esc(d.fahrer || "–")}</b> – Umlauf ${d.umlauf} – Bus <b>${esc(u.bus || "–")}</b> – Dienstbeginn ${hmx(i.beginn)} in ${esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
     <table><tr><th>Zeit</th><th>Linie</th><th>Kurs</th><th>Fahrt</th><th>von → nach</th></tr>${i.ts.map(t => `<tr><td>${hmx(t.ab)}–${hmx(t.an)}</td><td>${esc(DB.Linien[t.linie]?.LineText || t.linie)}</td><td>${esc(t.kurs || "")}</td><td>${esc(t.id)}</td><td>${t.leer ? "(Leerfahrt) " : ""}${esc(ST[t.von]?.lang || t.von)} → ${esc(ST[t.nach]?.lang || t.nach)}</td></tr>`).join("")}</table>
     <p>Dienstende ${hmx(i.ende)} in ${esc(ST[i.endOrt]?.lang || i.endOrt)}</p></div>`; }).join("");
   document.body.appendChild(div); print();
@@ -2532,7 +2601,7 @@ $("nForm").onsubmit = async ev => {
 };
 function nListeZeigen() {
   $("nListe").innerHTML = INH.news.length ? INH.news.map(n => `<div class="nitem">${n.bild ? `<img src="${bildUrl(n.bild)}" alt="" loading="lazy">` : `<span class="ohne"></span>`}
-    <div><b>${esc(n.titel)}</b><div class="k2">${datumText(n.datum)} · von ${esc(n.autor || "?")}${n.geaendertVon ? ` · geändert von ${esc(n.geaendertVon)}` : ""}</div></div>
+    <div><b>${esc(n.titel)}</b><div class="k2">${datumText(n.datum)}, von ${esc(n.autor || "?")}${n.geaendertVon ? `, geändert von ${esc(n.geaendertVon)}` : ""}</div></div>
     <div class="kn"><button type="button" class="klein" data-nbearb="${esc(n.id)}">Bearbeiten</button><button type="button" class="klein" data-nweg="${esc(n.id)}">Löschen</button></div></div>`).join("")
     : `<p class="hint">Noch keine Neuigkeiten.</p>`;
   $("nListe").querySelectorAll("[data-nbearb]").forEach(b => b.onclick = () => { nFormular(INH.news.find(n => n.id === b.dataset.nbearb)); $("nForm").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -2648,7 +2717,7 @@ async function fahrplanLaden() {
         Baustellen: liste2(d.Baustellen), Stoerungen: liste2(d.Stoerungen), Steigaenderungen: liste2(d.Steigaenderungen) };
       aufbauen(); hstAuswahl(); steigeFuellen(); mFormFuellen();
       $("linienliste").innerHTML = "";
-      { const nl = Object.keys(DB.Linien).length; $("datenstand").textContent = `Fahrplan vom Spielserver · ${nl} ${nl === 1 ? "Linie" : "Linien"}, ${namen.length} Haltestellen`; }
+      { const nl = Object.keys(DB.Linien).length; $("datenstand").textContent = `Fahrplan vom Spielserver – ${nl} ${nl === 1 ? "Linie" : "Linien"}, ${namen.length} Haltestellen`; }
       if (letzteSuche) letzteSuche = { ...letzteSuche, a: ST[letzteSuche.a.id] || letzteSuche.a, b: ST[letzteSuche.b.id] || letzteSuche.b };
       aktualisieren();
     }
@@ -2668,8 +2737,8 @@ async function echtzeitLaden() {
     const n = Object.values(liveRT).filter(e => !e.beendet).length + extraFahrzeuge(liveRT).length;
     standZeit = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
     liveAn = !(alter == null || alter > OFFLINE_NACH);
-    liveText = liveAn ? `Live · ${n} ${n === 1 ? "Bus" : "Busse"} unterwegs` : "Spielserver offline · Zeiten nach Fahrplan";
-  } catch (e) { liveRT = {}; liveAn = false; liveText = "Echtzeit gerade nicht erreichbar · Zeiten nach Fahrplan"; }
+    liveText = liveAn ? `Live – ${n} ${n === 1 ? "Bus" : "Busse"} unterwegs` : "Spielserver offline – Zeiten nach Fahrplan";
+  } catch (e) { liveRT = {}; liveAn = false; liveText = "Echtzeit gerade nicht erreichbar – Zeiten nach Fahrplan"; }
   RT = liveRT; aktualisieren();
 }
 addEventListener("hashchange", route);
