@@ -368,6 +368,12 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <div class="knopfzeile"><button type="button" class="jetzt" id="mAdd">Prognose eintragen</button><span class="hint" id="mMeldung"></span></div>
     <div id="mListe"></div>
   </div>
+  <div class="nutzer manbox" id="archivBox">
+    <h2>Vergangene Tage</h2>
+    <p class="hint">Gespeicherte Echtzeit der letzten 60 Tage, nach Kurs sortiert. Eine Fahrt anklicken zeigt Plan- und Ist-Zeiten an jedem Halt.</p>
+    <div class="arzeile"><select id="arTag" aria-label="Betriebstag"><option value="">Tage werden geladen …</option></select><button type="button" class="jetzt" id="arLaden">Anzeigen</button><span class="hint" id="arStatus"></span></div>
+    <div id="arListe"></div>
+  </div>
   <div class="nutzer" id="discordBox" hidden>
     <h2>Discord</h2>
     <p class="hint" id="dcStatus">Wird geladen …</p>
@@ -388,6 +394,21 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .lbadge[hidden],#nav a[hidden]{display:none}
 .dph{font-size:20px;margin:6px 0 10px}
 .manbox{max-width:none;margin-top:16px}
+#archivBox{max-width:none}
+.arzeile{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.arzeile select{height:42px;min-width:220px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 10px;color:var(--ink);font:inherit}
+.arkurs{border-top:1px solid var(--line)}.arkurs:first-child{border-top:0}
+.arkurs>summary{cursor:pointer;padding:12px 0;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;list-style:none}
+.arkurs>summary::-webkit-details-marker{display:none}
+.arkurs>summary b{font-size:16px}.arkurs>summary span{color:var(--mut);font-size:14px}
+.arfahrt{display:grid;grid-template-columns:56px auto minmax(0,1fr) 90px minmax(0,140px) 80px 110px;gap:10px;align-items:center;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.arfahrt:hover{background:var(--panel)}.arfahrt .m{color:var(--mut)}
+.artab{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+.artab th{text-align:left;color:var(--mut);font-weight:400;padding:6px 10px;border-bottom:1px solid var(--line)}
+.artab td{padding:6px 10px;border-bottom:1px solid var(--line)}
+.artab td.z,.artab th.z{text-align:right;white-space:nowrap}
+.artab tr.nicht td{color:var(--mut)}
+@media(max-width:800px){.arfahrt{grid-template-columns:52px auto minmax(0,1fr) 70px}.arfahrt>:nth-child(n+5){display:none}}
 .pform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pform .fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .pform .breit{grid-column:1/-1}
@@ -2129,8 +2150,67 @@ async function leitLaden() {
   if (location.hash === "#leitstelle") { zeigeLeitstelle(); zeigeKarte(); }
   if (location.hash === "#meldungen" && admin?.rolle === "admin") nutzerLaden();
 }
+// ===================== Archiv: vergangene Tage mit Echtzeit =====================
+let arDaten = null;
+const arTagText = t => { const d = new Date(t + "T12:00:00Z"); return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }); };
+async function arAnfrage(q) {
+  const r = await fetch(QUELLE + "/archiv" + q, { headers: { Authorization: "Bearer " + admin.token } });
+  if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); throw new Error("Anmeldung abgelaufen – bitte neu anmelden."); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  return d;
+}
+async function arTageLaden() {
+  if (!admin || !quelleOk) return;
+  try {
+    const d = await arAnfrage("");
+    const alt = $("arTag").value;
+    $("arTag").innerHTML = d.tage.length ? d.tage.map(t => `<option value="${esc(t)}">${esc(arTagText(t))}</option>`).join("") : `<option value="">Noch keine Tage gespeichert</option>`;
+    if (alt && d.tage.includes(alt)) $("arTag").value = alt;
+  } catch (e) { $("arStatus").textContent = e.message; }
+}
+async function arZeigen() {
+  const tag = $("arTag").value; if (!tag) return;
+  $("arStatus").textContent = "Wird geladen …";
+  try { arDaten = await arAnfrage("?tag=" + encodeURIComponent(tag)); } catch (e) { $("arStatus").textContent = e.message; return; }
+  const liste = Object.entries(arDaten.fahrten).map(([u, r]) => ({ u, r, f: fahrt(u) }));
+  $("arStatus").textContent = liste.length ? `${liste.length} Fahrt${liste.length === 1 ? "" : "en"} mit Echtzeit` : "An diesem Tag keine Fahrten mit Echtzeit.";
+  const startVon = x => x.f ? x.f.start : istVon(x.r.Ist, 0) ?? 9999;
+  const gruppen = new Map();
+  for (const x of liste) { const k = String(x.f?.kurs ?? x.r.Kurs ?? "–"); if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(x); }
+  const nr = k => Number.isFinite(+k) ? +k : 1e9;
+  $("arListe").innerHTML = [...gruppen].sort((a, b) => nr(a[0]) - nr(b[0]) || a[0].localeCompare(b[0])).map(([k, xs]) => {
+    xs.sort((a, b) => startVon(a) - startVon(b));
+    const wagen = [...new Set(xs.map(x => x.r.Fahrzeug).filter(Boolean))], fahrer = [...new Set(xs.map(x => x.r.Fahrer).filter(Boolean))];
+    return `<details class="arkurs"><summary><b>Kurs ${esc(k)}</b><span>${xs.length} Fahrt${xs.length === 1 ? "" : "en"}, ${hm(startVon(xs[0]))}–${hm(xs.at(-1).f?.ende ?? startVon(xs.at(-1)))}</span>
+      <span>Wagen ${esc(wagen.join(", ") || "–")}</span><span>${fahrer.length ? "Fahrer " + esc(fahrer.join(", ")) : ""}</span></summary>
+      ${xs.map(x => { const v = x.r.Verspaetung != null ? Math.round(+x.r.Verspaetung) : null;
+        const voll = x.r.Fertig || (x.f && +x.r.Station >= x.f.halte.length - 1);
+        return `<button type="button" class="arfahrt" data-ar="${esc(x.u)}" aria-expanded="false"><b>${hm(startVon(x))}</b>${x.f ? linieBadge(x.f.L) : esc(x.r.Linie || "")}<span>${x.f ? "→ " + esc(x.f.ziel) : "Route " + esc(x.r.Route || "?")}</span>
+          <span class="m">Wagen ${esc(x.r.Fahrzeug || "–")}</span><span class="m">${esc(x.r.Fahrer || "")}</span><span>${v == null ? "" : vText(v)}</span><span class="m">${voll ? "vollständig" : "abgebrochen"}</span></button><div class="ardetail" hidden></div>`; }).join("")}
+    </details>`;
+  }).join("");
+  $("arListe").querySelectorAll("[data-ar]").forEach(b => b.onclick = () => {
+    const box = b.nextElementSibling, auf = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", auf); box.hidden = !auf;
+    if (auf && !box.innerHTML) box.innerHTML = arTabelle(b.dataset.ar);
+  });
+}
+function arTabelle(u) {
+  const r = arDaten.fahrten[u], f = fahrt(u);
+  if (!f) return `<p class="hint">Diese Fahrt steht nicht mehr im Fahrplan. Wagen ${esc(r.Fahrzeug || "–")}, Linie ${esc(r.Linie || "?")}, Route ${esc(r.Route || "?")}.</p>`;
+  const zelle = (ist, plan) => ist == null ? `<td class="z">–</td><td class="z"></td>` : `<td class="z">${hm(ist)}</td><td class="z">${plan == null ? "" : vText(Math.round(diff(ist, plan)))}</td>`;
+  return `<table class="artab"><thead><tr><th>Haltestelle</th><th class="z">Plan an</th><th class="z">Ist an</th><th class="z"></th><th class="z">Plan ab</th><th class="z">Ist ab</th><th class="z"></th></tr></thead><tbody>
+    ${f.halte.map((h, k) => { const an = istVon(r.IstAn, k), ab = istVon(r.Ist, k);
+      return `<tr class="${an == null && ab == null ? "nicht" : ""}"><td>${esc(ST[h.st]?.lang || h.st)}</td><td class="z">${h.an == null ? "" : hm(h.an)}</td>${zelle(an, h.an)}<td class="z">${h.ab == null ? "" : hm(h.ab)}</td>${zelle(ab, h.ab)}</tr>`; }).join("")}
+  </tbody></table>${r.Ersetzt ? `<p class="hint">Unterwegs abgelöst: vorher Wagen ${esc(r.Ersetzt.Fahrzeug || "?")}.</p>` : ""}`;
+}
+$("arLaden").onclick = arZeigen;
+$("arTag").onchange = arZeigen;
+
 function leitStarten() {
   if (leitTimer || !quelleOk) return;
+  arTageLaden();
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
   leitLaden();
   // in der Leitstelle alle 5 s, sonst alle 20 s (für Ton, Zähler und Online-Status)
