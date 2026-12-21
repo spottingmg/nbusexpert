@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#e8083f">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz – N-Bus</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--acc:#ff1950}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Arial,Helvetica,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px max(4vw,16px);border-bottom:1px solid var(--line);font:600 17px Arial,Helvetica,sans-serif}
+header i{width:28px;height:28px;border-radius:4px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
+header a{color:inherit;text-decoration:none;display:flex;gap:12px;align-items:center}
+main{max-width:760px;margin:0 auto;padding:32px max(4vw,16px) 64px}
+h1,h2{font-family:Arial,Helvetica,sans-serif;font-weight:600}h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 8px}h2{font-size:20px;margin:32px 0 8px}
+p,li{color:var(--ink)}.mut{color:var(--mut)}a{color:light-dark(#1d5fd8,#6ea2ff)}hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+
+/* Kopfzeile in N-Bus-Rot */
+header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header .mark,header a.mark,header>a{color:#fff}
+header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
+header :focus-visible{outline-color:#fff}
+</style>
+</head>
+<body>
+<header><a href="../"><i>N</i>N-Bus</a></header>
+<main>
+<h1>Datenschutz</h1>
+<p class="mut">Für die Fahrer-Bewerbung und die Verknüpfung von Discord- und Roblox-Accounts bei N-Bus. Stand: Dezember 2026</p>
+
+<h2>Wer wir sind</h2>
+<p>N-Bus ist eine Rollenspiel-Community rund um ein Busspiel auf Roblox. Diese Seiten werden ehrenamtlich vom N-Bus-Team betrieben. Kontakt: über unseren <a href="https://discord.gg/jGZebHBjCJ">Discord-Server</a> (Team anschreiben).</p>
+
+<h2>Welche Daten wir speichern</h2>
+<ul>
+<li><b>Discord:</b> deine Discord-ID, dein Anzeige- und Benutzername, das Datum, seit dem du auf unserem Server bist, und das Erstellungsdatum deines Accounts.</li>
+<li><b>Roblox:</b> deine Roblox-ID, dein Benutzername und das Erstellungsdatum deines Accounts. Beim „Mit Roblox anmelden“ erhalten wir nur diese Profildaten – nie dein Passwort.</li>
+<li><b>Bewerbung:</b> deine Antworten, die benötigte Zeit, Unterbrechungen, Tab-Wechsel und wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, blockierte Einfügeversuche).</li>
+<li><b>Technisch:</b> ein verschlüsselter (gehashter) Netzwerk-Hinweis, um Doppelbewerbungen zu erkennen. Deine IP-Adresse selbst speichern wir nicht.</li>
+</ul>
+
+<h2>Wofür</h2>
+<p>Um Bewerbungen auszuwerten, doppelte Bewerbungen und Zweitaccounts zu verhindern, deinen Discord- mit deinem Roblox-Account zu verknüpfen (z. B. für Rollen und die Leitstelle im Spiel) und dich über das Ergebnis zu informieren.</p>
+
+<h2>Wer die Daten sieht und wo sie liegen</h2>
+<ul>
+<li>Nur freigegebene Mitglieder des N-Bus-Teams. Andere Bewerber sehen nichts davon.</li>
+<li>Gespeichert wird bei <b>Cloudflare</b> (Workers und D1-Datenbank).</li>
+<li>Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst <b>Sapling</b> übermittelt werden.</li>
+<li>Für die Anmeldung nutzen wir <b>Discord</b> und <b>Roblox</b>. Dort gelten deren eigene Datenschutzbestimmungen.</li>
+</ul>
+
+<h2>Wie lange</h2>
+<p>Abgelehnte Bewerbungen werden spätestens 180 Tage nach der Entscheidung gelöscht. Bei angenommenen Bewerbungen werden die Antworten nach 180 Tagen entfernt; die Verknüpfung Discord ↔ Roblox bleibt, solange du dabei bist. Nicht abgeschlossene Bewerbungen werden nach 30 Tagen gelöscht.</p>
+
+<h2>Deine Rechte</h2>
+<p>Du kannst jederzeit Auskunft verlangen, was wir über dich gespeichert haben, und die Löschung deiner Daten oder deiner Verknüpfung verlangen. Schreib dafür einfach dem Team auf Discord. Wenn du unter 16 bist, sprich bitte vorher mit deinen Eltern.</p>
+
+<hr>
+<h1 style="font-size:26px">Privacy Policy (English)</h1>
+<p>N-Bus is a volunteer-run roleplay community for a bus game on Roblox. For driver applications and Discord–Roblox account linking we store: your Discord ID and name, your Roblox user ID, username and account creation date (via Roblox sign-in, never your password), your application answers and how they were written (time, interruptions, input counts), and a hashed network identifier to prevent duplicate applications. Data is used only to review applications, prevent duplicate accounts, link accounts and notify you. It is visible only to authorized N-Bus staff, stored on Cloudflare, and free-text answers may be checked by Sapling's AI detector. Rejected applications are deleted within 180 days of the decision. You can request access or deletion at any time via our <a href="https://discord.gg/jGZebHBjCJ">Discord server</a>.</p>
+</main>
+</body>
+</html>
