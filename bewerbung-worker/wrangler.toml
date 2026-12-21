@@ -1,4 +1,4 @@
-# Cloudflare Worker für die Fahrer-Bewerbungen (nbus-bewerbung)
+# Cloudflare Worker für die Fahrer-Bewerbungen (nbus-bewerbung) – Root directory in Cloudflare: bewerbung-worker
 # Die Fragen und Lösungen stehen NICHT hier, sondern in der D1-Datenbank (Adminseite → „Fragen-Datei hochladen“).
 name = "nbus-bewerbung"
 main = "src/index.js"
