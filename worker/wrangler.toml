@@ -12,3 +12,8 @@ class_name = "Speicher"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Speicher"]
+
+# Discord-Anmeldung der internen Auskunft wird beim Bewerbungs-Worker geprüft
+[[services]]
+binding = "BEWERBUNG"
+service = "nbus-bewerbung"

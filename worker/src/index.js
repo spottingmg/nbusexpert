@@ -11,7 +11,9 @@
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
 // POST /meldungen (angemeldet)         -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }
-// POST /login     { name, passwort }   -> { token, name, rolle }  Name = erlaubter Nutzername (Admin, Leitstelle, …), Passwort = Secret ADMIN
+// POST /login/discord { token }      -> { token, name, rolle }  token = Admin-Anmeldung vom Bewerbungs-Worker (Discord, mode=intern),
+//      wird über die Service-Bindung BEWERBUNG geprüft. Wer dort Admin ist (ADMIN_DISCORD_IDS / ADMIN_ROLE_IDS), darf hier rein.
+// POST /login     (alt, abgeschaltet)  -> Anmeldung mit Passwort gibt es nicht mehr
 // POST /logout    (angemeldet)         -> Sitzung beenden
 // GET  /nutzer    (Admin)              -> erlaubte Nutzernamen;  POST /nutzer { neu: name } oder { loeschen: name }
 // POST /ping      (angemeldet)         -> Online-Status
@@ -89,7 +91,7 @@ export class Speicher extends DurableObject {
     if (!token || token.length < 20) return null;
     const s = await this.ctx.storage.get("sitzung:" + token);
     if (!s || s.bis < Date.now()) return null;
-    if (!(await this.rollen()).some(r => r.toLowerCase() === s.name.toLowerCase())) return null; // Name inzwischen entfernt
+    if (!s.discord) return null; // alte Passwort-Sitzungen gelten nicht mehr
     this.online[s.name] = Date.now();
     return { ...s, token };
   }
@@ -414,8 +416,30 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const r = (await this.ctx.storage.get("rollen")) || ["Admin", "Leitstelle"];
     return r.some(x => x.toLowerCase() === "admin") ? r : ["Admin", ...r];
   }
-  async login(req) {
+  async loginDiscord(req) {
     if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    if (!this.env.BEWERBUNG) return json({ fehler: "Service-Bindung BEWERBUNG fehlt" }, 500);
+    const d = await req.json().catch(() => ({}));
+    const t = String(d.token || "");
+    if (!/^[A-Za-z0-9_-]{30,100}$/.test(t)) return json({ fehler: "ungültig" }, 400);
+    const H = { Authorization: "Bearer " + t };
+    const r = await this.env.BEWERBUNG.fetch("https://nbus-bewerbung/api/admin/me", { headers: H }).catch(() => null);
+    if (!r || !r.ok) return json({ fehler: r && r.status === 401 ? "keinadmin" : "Prüfung fehlgeschlagen" }, 401);
+    const me = await r.json().catch(() => ({}));
+    if (!me.id) return json({ fehler: "Prüfung fehlgeschlagen" }, 401);
+    // die einmalige Anmeldung vom Bewerbungs-Worker gleich wieder beenden
+    this.env.BEWERBUNG.fetch("https://nbus-bewerbung/api/admin/logout", { method: "POST", headers: H }).catch(() => {});
+    const name = String(me.name || "Admin").replace(/\s*\(@[^)]*\)$/, "").replace(/^@/, "").slice(0, 40) || "Admin";
+    const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+    await this.ctx.storage.put("sitzung:" + token, { name, rolle: "admin", discord: String(me.id), bis: Date.now() + SITZUNG_MS });
+    // Discord-ID gleich als Disponent verknüpfen (für das Verschieben in den Leitstellen-Kanal)
+    const L = (await this.ctx.storage.get("discord")) || {};
+    L.fahrer = L.fahrer || {}; L.nutzer = { ...(L.nutzer || {}), [name]: String(me.id) };
+    await this.ctx.storage.put("discord", L);
+    return json({ token, name, rolle: "admin" });
+  }
+  async login(req) {
+    return json({ fehler: "Anmeldung nur noch mit Discord" }, 410);
     const d = await req.json().catch(() => ({}));
     const name = String(d.name || "").trim(), pw = String(d.passwort || "");
     const ip = req.headers.get("CF-Connecting-IP") || "?";
@@ -543,6 +567,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       return text ? json(text) : json({ fehler: "noch keine Straßen gesendet" }, 404);
     }
     if (pfad === "/login") return this.login(req);
+    if (pfad === "/login/discord") return this.loginDiscord(req);
     if (pfad === "/logout") { const s = await this.sitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
     if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
@@ -630,7 +655,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);

@@ -124,7 +124,7 @@ async function handle(req, env, ctx) {
     if (p === "/api/admin/me" && req.method === "GET") {
       const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM links").first();
       const { results: neu } = await env.DB.prepare("SELECT discord_name, roblox_name FROM applications WHERE status = 'accepted' AND announced_at IS NULL ORDER BY decided_at").all();
-      return json(req, env, { name: s.name, announce: { ready: !!(env.DISCORD_BOT_TOKEN && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
+      return json(req, env, { name: s.name, id: s.discord_id, announce: { ready: !!(env.DISCORD_BOT_TOKEN && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
         setup: { robloxLogin: !!env.ROBLOX_CLIENT_ID, bot: !!(env.DISCORD_BOT_TOKEN && env.DISCORD_PUBLIC_KEY), links: n?.n || 0,
         fragen: POOL.length, interactionsUrl: new URL(req.url).origin + "/discord/interactions", robloxRedirect: robloxRedirect(req, env) } });
     }
@@ -231,7 +231,7 @@ async function session(req, env, needAdmin) {
 //  Discord-Login
 // =====================================================================
 async function authStart(req, env, url) {
-  const m = url.searchParams.get("mode"), mode = m === "admin" || m === "link" ? m : "apply";
+  const m = url.searchParams.get("mode"), mode = m === "admin" || m === "link" || m === "intern" ? m : "apply";
   if (!(await rateLimit(env, "auth:" + await ipHash(req, env), 20, 600_000)))
     return new Response("Zu viele Anmeldeversuche. Bitte 10 Minuten warten.", { status: 429, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const state = randToken(24);
@@ -256,7 +256,7 @@ async function authCallback(req, env, url, ctx) {
   const back = (mode, params) => new Response(null, {
     status: 302,
     headers: {
-      Location: (mode === "admin" ? env.ADMIN_URL : env.FRONTEND_URL) + "#" + new URLSearchParams(params),
+      Location: (mode === "admin" ? env.ADMIN_URL : mode === "intern" ? env.INTERN_URL : env.FRONTEND_URL) + "#" + new URLSearchParams(params),
       "Set-Cookie": "nb_state=; Path=/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
       "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
     },
@@ -289,10 +289,10 @@ async function authCallback(req, env, url, ctx) {
 
   const name = (user.global_name ? `${user.global_name} (@${user.username})` : "@" + user.username).slice(0, 80);
   let isAdmin = 0;
-  if (mode === "admin") {
+  if (mode === "admin" || mode === "intern") {   // intern = Anmeldung auf der internen Auskunft (gleiche Admin-Liste)
     const ids = list(env.ADMIN_DISCORD_IDS), roles = list(env.ADMIN_ROLE_IDS);
     isAdmin = ids.includes(user.id) || (member && (member.roles || []).some(r => roles.includes(r))) ? 1 : 0;
-    if (!isAdmin) { await audit(env, user.id, "admin_denied", null, name); return back("admin", { error: "keinadmin" }); }
+    if (!isAdmin) { await audit(env, user.id, "admin_denied", null, name); return back(mode, { error: "keinadmin" }); }
   } else if (mode === "link") {
     if (!member) return htmlPage("Nicht auf dem Server", `Du musst zuerst dem N-Bus-Discord-Server beitreten.`, false);
     const state = randToken(24), verifier = randToken(48);

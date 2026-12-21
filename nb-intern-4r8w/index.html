@@ -112,13 +112,10 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
   <button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button><div class="clock" id="uhr">--:--</div>
   <button type="button" class="menu" id="menuKnopf" aria-label="Menü" aria-expanded="false" aria-controls="nav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </header>
-<dialog id="anmDlg" class="anmdlg"><form id="anmForm" method="dialog">
-  <h2>Adminzugriff</h2>
-  <p class="hint">Nur für freigegebene Nutzernamen wie Admin oder Leitstelle. Das Passwort bekommst du vom Admin.</p>
-  <div class="fld"><label for="anmName">Nutzername</label><input id="anmName" autocomplete="username" placeholder="z. B. Leitstelle"></div>
-  <div class="fld"><label for="anmPw">Passwort</label><input id="anmPw" type="password" autocomplete="current-password"></div>
+<dialog id="anmDlg" class="anmdlg"><form method="dialog">
+  <h2>Anmeldung</h2>
   <p class="hint" id="anmStatus"></p>
-  <div class="row2"><button type="button" class="jetzt" id="anmAbbr">Abbrechen</button><button type="submit" class="go">Anmelden</button></div>
+  <div class="row2"><button type="submit" class="go" id="anmAbbr">Schließen</button></div>
 </form></dialog>
 
 <style>
@@ -1733,8 +1730,9 @@ function strassenZeichnen(W, H, P) {
 const anzeigeDatum = iso => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return r ? `${r[3]}.${r[2]}.${r[1]}` : undefined; };
 const kommaListe = t => (t || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
 const ART = { Stoerungen: "Störung", Baustellen: "Baustelle", Steigaenderungen: "Steigänderung" };
-// Adminzugriff: einmal anmelden (freigegebener Nutzername + ADMIN-Passwort). Der Worker gibt eine Sitzung (30 Tage) zurück,
-// die Website speichert nur diese, nicht das Passwort.
+// Adminzugriff: Anmeldung mit Discord über den Bewerbungs-Worker (mode=intern, gleiche Admin-Liste wie die Bewerbungen).
+// Der kommt mit #token=… zurück, der Echtzeit-Worker prüft ihn und gibt eine eigene Sitzung (30 Tage) zurück.
+const BEW = "https://nbus-bewerbung.spottingmg.workers.dev";
 let admin = null; // { name, token, rolle }
 try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a && a.token) admin = a; } catch (e) {}
 try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
@@ -1745,7 +1743,7 @@ function adminAnzeigen() {
   $("anmKnopf").classList.toggle("an", an);
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
-  $("nutzerBox").hidden = !(an && admin.rolle === "admin");
+  $("nutzerBox").hidden = true; // Nutzernamen gibt es mit Discord-Anmeldung nicht mehr
   $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
@@ -1756,9 +1754,30 @@ function adminAnzeigen() {
 $("navAnm").onclick = e => { e.preventDefault(); $("anmKnopf").click(); };
 $("anmKnopf").onclick = () => {
   if (admin) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + admin.token } }).catch(() => {}); admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); return; }
-  $("anmStatus").textContent = ""; $("anmPw").value = ""; $("anmDlg").showModal(); $("anmName").focus();
+  try { sessionStorage.setItem("nbus-zurueck", location.hash || "#suche"); } catch (e) {}
+  location.href = BEW + "/auth/discord?mode=intern";
 };
-$("anmAbbr").onclick = () => $("anmDlg").close();
+function anmHinweis(t) { $("anmStatus").textContent = t; if (!$("anmDlg").open) $("anmDlg").showModal(); }
+// Rückkehr von der Discord-Anmeldung: #token=… bzw. #error=…
+{
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.has("token") || q.has("error")) {
+    let ziel = "#suche";
+    try { ziel = sessionStorage.getItem("nbus-zurueck") || "#suche"; sessionStorage.removeItem("nbus-zurueck"); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search + ziel);
+    const fehler = q.get("error");
+    if (fehler) setTimeout(() => anmHinweis(fehler === "keinadmin" ? "Dein Discord-Account ist nicht freigegeben. Frag einen Admin, ob er dich einträgt." : fehler === "abgebrochen" ? "Anmeldung abgebrochen." : "Die Anmeldung hat nicht geklappt. Bitte nochmal versuchen."), 0);
+    else fetch(QUELLE + "/login/discord", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: q.get("token") }) })
+      .then(async r => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return anmHinweis(d.fehler === "keinadmin" ? "Dein Discord-Account ist nicht freigegeben." : "Die Anmeldung hat nicht geklappt (" + (d.fehler || r.status) + ").");
+        admin = { name: d.name, token: d.token, rolle: d.rolle };
+        try { localStorage.setItem("nbus-admin", JSON.stringify(admin)); } catch (e) {}
+        adminAnzeigen();
+      })
+      .catch(() => anmHinweis("Worker nicht erreichbar."));
+  }
+}
 async function nutzerAnfrage(body) {
   const r = await fetch(QUELLE + "/nutzer", body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token } });
   const d = await r.json().catch(() => ({}));
@@ -1768,27 +1787,8 @@ async function nutzerAnfrage(body) {
   $("nutzerListe").innerHTML = (d.nutzer || []).map(n => `<label><i class="punkt${on.has(n.toLowerCase()) ? "" : " aus"}" title="${on.has(n.toLowerCase()) ? "online" : "offline"}"></i>${esc(n)}${n.toLowerCase() === "admin" ? "" : ` <button type="button" data-nweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button>`}</label>`).join("");
   $("nutzerListe").querySelectorAll("button[data-nweg]").forEach(b => b.onclick = () => nutzerAnfrage({ loeschen: b.dataset.nweg }));
 }
-function nutzerLaden() { if (quelleOk && admin?.rolle === "admin") nutzerAnfrage().catch(() => {}); }
+function nutzerLaden() {}
 $("nutzerAdd").onclick = () => { const n = $("nutzerNeu").value.trim(); if (n) nutzerAnfrage({ neu: n }).then(() => { $("nutzerNeu").value = ""; }).catch(() => {}); };
-$("anmForm").onsubmit = async ev => {
-  ev.preventDefault();
-  const name = $("anmName").value.trim(), pwNeu = $("anmPw").value;
-  if (!name) { $("anmStatus").textContent = "Bitte einen Nutzernamen eingeben."; return; }
-  if (!quelleOk) { $("anmStatus").textContent = "Keine Datenquelle eingestellt."; return; }
-  $("anmStatus").textContent = "Wird geprüft …";
-  try {
-    const r = await fetch(QUELLE + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, passwort: pwNeu }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      $("anmStatus").textContent = r.status === 429 ? `Zu viele Fehlversuche – bitte in ${Math.ceil((d.sekunden || 900) / 60)} Minuten erneut versuchen.`
-        : d.fehler === "unbekannter Nutzername" ? "Diesen Nutzernamen gibt es nicht." : d.fehler === "falsches Passwort" ? "Falsches Passwort." : "Fehler " + r.status;
-      return;
-    }
-    admin = { name: d.name, token: d.token, rolle: d.rolle };
-    try { localStorage.setItem("nbus-admin", JSON.stringify(admin)); } catch (e) {}
-    $("anmDlg").close(); adminAnzeigen();
-  } catch (e) { $("anmStatus").textContent = "Worker nicht erreichbar."; }
-};
 function mFormArt() { $("mform").dataset.art = $("mArt").value; }
 $("mArt").onchange = mFormArt; mFormArt();
 function mFormFuellen() {
