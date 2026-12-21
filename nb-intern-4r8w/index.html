@@ -1372,13 +1372,7 @@ function zeigeLinien() {
       const zl = ziel(hs[0]?.[3]);
       return `<div class="dir"><h3>Route ${esc(rn)} · Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
     }).join("");
-    const fs = FAHRTEN.filter(f => f.linie === lid).sort((a, b) => a.start - b.start);
-    return `<article class="lcard"><div class="lhead"><span class="lnum" style="background:${esc(L.LineColor)};color:${esc(L.TextColor)}">${esc(L.LineText)}</span><div><h2 style="font-size:20px">${esc(kopfText(L))}</h2><div class="lmeta">${esc(L.LineType)} · ${esc(op?.OperatorName || "")}</div></div></div>
-      <div class="dirs">${dirs}</div>
-      <div class="ttab scroll"><table><thead><tr><th>Fahrt</th><th>Route</th><th>Kurs</th><th>Ab</th><th>An</th><th>Richtung</th></tr></thead><tbody>${fs.map(f => `<tr class="klick" data-f="${esc(f.id)}"><td>${esc(f.id)}</td><td>${esc(f.route)}</td><td>${esc(f.kurs)}</td><td>${hm(f.start)}</td><td>${hm(f.ende)}</td><td>${esc(f.ziel)}</td></tr>`).join("")}</tbody></table></div></article>`;
-  }).join("");
-  $("linienliste").querySelectorAll("tr[data-f]").forEach(tr => tr.onclick = () => zeigeFahrt(fahrt(tr.dataset.f)));
-}
+   
 
 // ===================== Livekarte =====================
 // Ansicht in Spielkoordinaten: Mitte (cx, cz) und Maßstab k (Pixel pro Stud); null = ganzes Netz
