@@ -22,6 +22,7 @@ FRONTEND_ORIGIN = "https://spottingmg.github.io"
 FRONTEND_URL = "https://spottingmg.github.io/nbusexpert/fahrer-werden/"
 ADMIN_URL = "https://spottingmg.github.io/nbusexpert/web/bewerbung-admin.html"
 ROBLOX_REDIRECT_URI = "https://spottingmg.github.io/nbusexpert/web/bewerbung.html"
+ADMIN_DISCORD_IDS = "668419831216734219"
 RETENTION_DAYS = "180"
 
 [triggers]
