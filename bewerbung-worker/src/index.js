@@ -847,19 +847,24 @@ async function robloxCallback(req, env, url, ctx) {
   const code = url.searchParams.get("code"), state = url.searchParams.get("state") || "";
   const cookie = (req.headers.get("Cookie") || "").match(/(?:^|;\s*)nb_rstate=([A-Za-z0-9_-]+)/)?.[1];
   const st = /^[A-Za-z0-9_-]{20,}$/.test(state) ? await env.DB.prepare("DELETE FROM roblox_states WHERE state = ? RETURNING *").bind(state).first() : null;
-  const fertig = (ok, titel, text, fehlercode) => st?.kind === "apply"
-    ? new Response(null, { status: 302, headers: { Location: env.FRONTEND_URL + "#" + (ok ? "roblox=ok" : "error=" + fehlercode), "Set-Cookie": "nb_rstate=; Path=/auth/roblox; Max-Age=0; Secure; HttpOnly", "Cache-Control": "no-store" } })
+  const fertig = (ok, titel, text, fehlercode, grund) => st?.kind === "apply"
+    ? new Response(null, { status: 302, headers: { Location: env.FRONTEND_URL + "#" + (ok ? "roblox=ok" : "error=" + fehlercode + (grund ? "&grund=" + encodeURIComponent(grund) : "")), "Set-Cookie": "nb_rstate=; Path=/auth/roblox; Max-Age=0; Secure; HttpOnly", "Cache-Control": "no-store" } })
     : htmlPage(titel, text, ok);
-  if (!st || st.expires < now() || state !== cookie) return fertig(false, "Anmeldung fehlgeschlagen", "Bitte versuche es noch einmal.", "roblox");
+  if (!st || st.expires < now() || state !== cookie) return fertig(false, "Anmeldung fehlgeschlagen", "Bitte versuche es noch einmal.", "roblox", !st ? "Anmeldung unbekannt oder schon benutzt" : st.expires < now() ? "Anmeldung abgelaufen" : "Cookie fehlt");
   if (url.searchParams.get("error") || !code) return fertig(false, "Abgebrochen", "Du hast die Roblox-Anmeldung abgebrochen.", "robloxabbruch");
 
   const basic = "Basic " + btoa(env.ROBLOX_CLIENT_ID + ":" + env.ROBLOX_CLIENT_SECRET);
   const tr = await fetch(RBX + "/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: basic },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: robloxRedirect(req, env), code_verifier: st.verifier }) });
-  if (!tr.ok) return fertig(false, "Anmeldung fehlgeschlagen", "Roblox hat die Anmeldung nicht bestätigt. Bitte versuche es noch einmal.", "roblox");
+  if (!tr.ok) {
+    const t = await tr.text().catch(() => ""); let j = {}; try { j = JSON.parse(t); } catch {}
+    const grund = `Roblox-Token HTTP ${tr.status}: ${j.error || ""} ${j.error_description || t.slice(0, 80)}`.trim();
+    console.log("Roblox-Token", grund, "secret gesetzt:", !!env.ROBLOX_CLIENT_SECRET);
+    return fertig(false, "Anmeldung fehlgeschlagen", "Roblox hat die Anmeldung nicht bestätigt. Bitte versuche es noch einmal.", "roblox", env.ROBLOX_CLIENT_SECRET ? grund : "ROBLOX_CLIENT_SECRET fehlt im Worker");
+  }
   const tok = await tr.json();
   const ur = await fetch(RBX + "/userinfo", { headers: { Authorization: "Bearer " + tok.access_token } });
-  if (!ur.ok) return fertig(false, "Anmeldung fehlgeschlagen", "Roblox-Profil konnte nicht gelesen werden.", "roblox");
+  if (!ur.ok) return fertig(false, "Anmeldung fehlgeschlagen", "Roblox-Profil konnte nicht gelesen werden.", "roblox", "Profil HTTP " + ur.status);
   const u = await ur.json();
   if (tok.refresh_token) ctx.waitUntil(fetch(RBX + "/token/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ token: tok.refresh_token, client_id: env.ROBLOX_CLIENT_ID, client_secret: env.ROBLOX_CLIENT_SECRET }) }).catch(() => {}));

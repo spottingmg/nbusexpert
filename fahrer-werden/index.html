@@ -586,7 +586,7 @@ function route() {
   if (fehler && !RFEHLER[fehler]) return zeigeLogin(fehler);
   if (!tok) return zeigeLogin();
   if (h.get("roblox") === "ok") setTimeout(() => toast("Roblox-Account bestätigt"), 300);
-  try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler]); } else route(); }
+  try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler] + (h.get("grund") ? " (" + h.get("grund") + ")" : "")); } else route(); }
   catch (e) { if (tok) $("app").innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Neu laden</button>`; }
 })();
 </script>
