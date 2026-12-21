@@ -2590,6 +2590,7 @@ function kopfPruefen() {
 }
 addEventListener("resize", kopfPruefen);
 function route() {
+  if (location.hash !== location.hash.toLowerCase()) history.replaceState(null, "", location.hash.toLowerCase()); // #Linien = #linien
   if (location.hash === "#abfahrten") { history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
   if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
