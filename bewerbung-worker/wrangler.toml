@@ -12,5 +12,17 @@ database_name = "nbus-bewerbung"
 # Database ID der D1-Datenbank (aus Cloudflare → D1)
 database_id = "6f7536fb-1765-415b-8130-98d1d474ad8f"
 
+# Nicht geheime Einstellungen. Stehen hier, damit sie bei jedem Build mitkommen.
+# Geheimnisse (Client-Secrets, Bot-Token, SESSION_SECRET, Sapling-Key) NUR im Dashboard als Typ "Secret".
+[vars]
+DISCORD_CLIENT_ID = "1584246780214771754"
+DISCORD_GUILD_ID = "1579566356699807746"
+REDIRECT_URI = "https://nbus-bewerbung.spottingmg.workers.dev/auth/callback"
+FRONTEND_ORIGIN = "https://spottingmg.github.io"
+FRONTEND_URL = "https://spottingmg.github.io/nbusexpert/fahrer-werden/"
+ADMIN_URL = "https://spottingmg.github.io/nbusexpert/web/bewerbung-admin.html"
+ROBLOX_REDIRECT_URI = "https://spottingmg.github.io/nbusexpert/web/bewerbung.html"
+RETENTION_DAYS = "180"
+
 [triggers]
 crons = ["17 3 * * *"]
