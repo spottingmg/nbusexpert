@@ -23,7 +23,10 @@ FRONTEND_URL = "https://spottingmg.github.io/nbusexpert/fahrer-werden/"
 ADMIN_URL = "https://spottingmg.github.io/nbusexpert/web/bewerbung-admin.html"
 INTERN_URL = "https://spottingmg.github.io/nbusexpert/nb-intern-4r8w/"
 ROBLOX_REDIRECT_URI = "https://spottingmg.github.io/nbusexpert/web/bewerbung.html"
-ADMIN_DISCORD_IDS = "668419831216734219"
+ADMIN_DISCORD_IDS = "668419831216734219, 1460403638995521589, 888811397272731668, 534479650286600221"
+ROBLOX_CLIENT_ID = "3926264808696660261"
+DISCORD_PUBLIC_KEY = "6c8cfa59aa25a4649594dec20b8bfab94b71abb7a6718ec744734680cbd07aee"
+DRIVER_ROLE_ID = "1582769177452617728"
 RETENTION_DAYS = "180"
 
 [triggers]
