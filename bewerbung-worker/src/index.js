@@ -59,12 +59,21 @@ const AI_PHRASES = ["als ki", "als sprachmodell", "als künstliche intelligenz",
 // =====================================================================
 //  Einstieg
 // =====================================================================
+// Text-Variablen aus dem Dashboard ohne Leerzeichen am Anfang/Ende verwenden
+function sauber(env) {
+  const o = {};
+  for (const k in env) o[k] = typeof env[k] === "string" ? env[k].trim() : env[k];
+  return o;
+}
+
 export default {
   async fetch(req, env, ctx) {
+    env = sauber(env);
     try { return await handle(req, env, ctx); }
     catch (e) { console.error(e && e.stack || e); return json(req, env, { error: "Interner Fehler. Bitte versuche es gleich noch einmal." }, 500); }
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(ensureSchema(env).then(() => fragenLaden(env)).then(() => cleanup(env))); },
+  async scheduled(event, env, ctx) {
+    env = sauber(env); ctx.waitUntil(ensureSchema(env).then(() => fragenLaden(env)).then(() => cleanup(env))); },
 };
 
 async function handle(req, env, ctx) {
