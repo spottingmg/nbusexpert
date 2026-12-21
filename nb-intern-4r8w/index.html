@@ -2755,6 +2755,10 @@ header nav a[aria-current=page]{box-shadow:inset 0 -3px var(--brand);color:var(-
 header .anm,#themeLocal{height:36px;border:1px solid var(--line);background:transparent;cursor:pointer}
 header .anm:hover,#themeLocal:hover{background:var(--panel)}
 header nav{margin-right:auto;margin-left:24px}
+header{padding-left:max(2vw,16px);padding-right:max(2vw,16px)}
+header nav{min-width:0;overflow:visible;scrollbar-width:none;flex:0 1 auto}
+header nav::-webkit-scrollbar{display:none}
+header .mark,header .anm,#themeLocal,header .clock,header .menu{flex:none}
 .clock{font-size:16px}
 header.offen nav{margin:0;background:var(--kopf);border-bottom:1px solid var(--line);max-height:80vh;overflow:auto}
 main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
