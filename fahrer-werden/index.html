@@ -255,9 +255,10 @@ function zeigeFertig() {
   stopQuiz();
   const st = S.status;
   const kopf = st === "accepted" ? ["ja", IC.check, "Angenommen", "Willkommen im Team. Alles Weitere erfährst du auf Discord."]
+    : st === "expired" ? ["", IC.uhr, "Zeit abgelaufen", "Die Stunde ist um, bevor du abgegeben hast. Deshalb wurde deine Bewerbung nicht abgeschickt. Wenn du es noch einmal versuchen möchtest, melde dich beim Team auf Discord."]
     : st === "rejected" ? ["", IC.x, "Leider abgelehnt", "Diesmal hat es nicht geklappt. Danke, dass du dir die Zeit genommen hast."]
     : ["", IC.post, "Bewerbung abgegeben", "Danke. Das Team schaut sich deine Bewerbung an. Du bekommst die Antwort auf Discord und siehst sie auch hier."];
-  $("app").innerHTML = `${steps(st === "submitted" ? 3 : 4)}
+  $("app").innerHTML = `${steps(st === "submitted" || st === "expired" ? 3 : 4)}
     <div class="big ${kopf[0]}">${kopf[1]}</div><h1 class="title">${kopf[2]}</h1><p class="sub">${kopf[3]}</p>
     ${S.timedOut && st === "submitted" ? `<div class="card panel small">Die Zeit war abgelaufen, deshalb wurde deine Bewerbung automatisch abgegeben. Alles, was gespeichert war, ist dabei.</div>` : ""}
     ${S.reply ? `<div class="card"><h3 style="margin-bottom:8px">Nachricht vom Team</h3><p style="margin:0;white-space:pre-wrap">${esc(S.reply)}</p></div>` : ""}
@@ -437,8 +438,12 @@ async function abgeben(auto) {
     if (!(await ask("Wirklich abgeben?", `<p>Danach kannst du nichts mehr ändern.${offen ? ` <b>${offen} ${offen === 1 ? "Frage ist" : "Fragen sind"} noch offen oder zu kurz.</b>` : ""}</p>`, "Ja, abgeben"))) return;
   }
   ending = true;
-  $("app").innerHTML = `<p class="mut"><span class="spin"></span> ${auto ? "Die Zeit ist um – deine Antworten werden abgegeben …" : "Wird abgegeben …"}</p>`;
+  $("app").innerHTML = `<p class="mut"><span class="spin"></span> ${auto ? "Die Zeit ist um …" : "Wird abgegeben …"}</p>`;
   await flushAll();
+  if (auto) { // nicht abschicken: der Server beendet die Bewerbung selbst, sobald die Zeit wirklich um ist
+    await new Promise(r => setTimeout(r, 12000));
+    await neuLaden(); ending = false; return;
+  }
   try { S = await api("/api/submit", {}); }
   catch { await neuLaden(); }
   ending = false; route();

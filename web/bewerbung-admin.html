@@ -48,6 +48,7 @@ input.search{height:42px;border:1px solid var(--line);background:var(--panel);bo
 .p-submitted{background:color-mix(in srgb,var(--acc2) 18%,transparent);color:var(--acc2)}
 .p-in_progress{background:var(--panel);color:var(--mut);border:1px solid var(--line)}
 .p-verify,.p-ready{background:var(--panel);color:var(--mut)}
+.p-expired{background:color-mix(in srgb,var(--gelb) 18%,transparent);color:var(--gelb)}
 .p-accepted{background:color-mix(in srgb,var(--gruen) 18%,transparent);color:var(--gruen)}
 .p-rejected{background:color-mix(in srgb,var(--rot) 15%,transparent);color:var(--rot)}
 .fr{background:var(--rot);color:#fff}.fy{background:var(--gelb);color:#000}
@@ -113,7 +114,7 @@ const API = "https://nbus-bewerbung.spottingmg.workers.dev";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TKEY = "nbus_admin_token";
-const STATUS = { verify: "Roblox offen", ready: "Bereit", in_progress: "Schreibt gerade", submitted: "Zu prüfen", accepted: "Angenommen", rejected: "Abgelehnt" };
+const STATUS = { verify: "Roblox offen", ready: "Bereit", in_progress: "Schreibt gerade", submitted: "Zu prüfen", accepted: "Angenommen", rejected: "Abgelehnt", expired: "Zeit abgelaufen" };
 const CAT = { person: "Zur Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" };
 const datum = t => t ? new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–";
 const tage = t => t ? Math.floor((Date.now() - t) / 864e5) + " Tage" : "–";
@@ -178,15 +179,15 @@ async function laden() {
   try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { toast(e.message); }
 }
 function liste() {
-  const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? ["verify", "ready", "in_progress"].includes(r.status) : r.status === k)).length;
-  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["laufend", "Laufend"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
+  const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? r.status === "in_progress" : r.status === k)).length;
+  $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["laufend", "Laufend"], ["expired", "Abgelaufen"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
     .map(([k, l]) => `<button data-k="${k}" aria-pressed="${filter === k}">${l}<b>${n(k)}</b></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.k; liste(); });
-  const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? ["verify", "ready", "in_progress"].includes(r.status) : r.status === filter))
+  const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? r.status === "in_progress" : r.status === filter))
     && (!suche || (r.discord || "").toLowerCase().includes(suche) || (r.roblox || "").toLowerCase().includes(suche)));
   $("rows").innerHTML = vis.length ? vis.map(r => `<div class="r" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">
       <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
-      <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " · Wissen " + esc(r.mc) : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
+      <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " · Wissen " + esc(r.mc) : ["in_progress", "expired"].includes(r.status) && r.answered ? ` · ${r.answered} Antwort${r.answered === 1 ? "" : "en"}` : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
       <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">Keine Bewerbungen.</p>`;
   $("rows").querySelectorAll(".r").forEach(el => { const o = () => detail(el.dataset.id); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
 }
@@ -198,7 +199,7 @@ async function detail(id) {
   const a = d.app, Q = d.questions;
   const mcQ = Q.filter(q => q.type === "mc"), tQ = Q.filter(q => q.type === "text");
   const rated = tQ.filter(q => q.rating != null), pts = rated.reduce((s, q) => s + q.rating, 0);
-  const kann = ["submitted", "accepted", "rejected"].includes(a.status);
+  const kann = ["submitted", "accepted", "rejected", "expired"].includes(a.status);
   const qHtml = q => {
     if (q.type === "mc") return `<div class="q"><div class="qt">${q.ok ? '<svg class="ico ja" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg class="ico nein" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'}<span>${esc(q.q)}${q.trick ? '<span class="tag">Fangfrage</span>' : ""}</span></div>
       ${q.options.map((o, i) => `<div class="opt ${i === q.correct ? "richtig" : i === q.chosen ? "falsch" : ""}">${i === q.chosen ? "●" : "○"} ${esc(o)}${i === q.correct ? " (richtig)" : ""}</div>`).join("")}
@@ -255,7 +256,7 @@ async function detail(id) {
       </div>
       ${a.decidedBy ? `<p class="hint">Zuletzt entschieden von ${esc(a.decidedBy)} am ${datum(a.decidedAt)}</p>` : ""}
       <div class="act" style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
-        <button class="btn sec mini" id="reopen" ${["submitted", "in_progress"].includes(a.status) ? "" : "disabled"}>Wieder öffnen / Zeit geben</button>
+        <button class="btn sec mini" id="reopen" ${["submitted", "in_progress", "expired"].includes(a.status) ? "" : "disabled"}>Wieder öffnen / Zeit geben</button>
         <button class="btn sec mini" id="recheck" ${Q.length ? "" : "disabled"}>KI-Prüfung neu starten</button>
         <button class="btn sec mini" id="del">Löschen (darf sich neu bewerben)</button>
       </div>
