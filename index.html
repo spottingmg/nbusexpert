@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#e8083f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>N-Bus Auskunft</title>
 <meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche und Abfahrtstafel auf einer Seite, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Unten steht eine Stellenanzeige, über die man sich als Busfahrer bewerben kann. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
@@ -32,6 +33,16 @@ button,input,select{font:inherit;color:inherit}
 .zt .rz.prog{font-weight:400}.zt .rz.echt{font-weight:600;cursor:default}
 .zt .rz .sek{display:none}.zt .rz.echt:hover .sek,.zt .rz.echt:focus .sek{display:inline}.gruen{color:var(--gruen)}.rot{color:var(--rot)}.blau{color:var(--blau)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Kopfzeile in N-Bus-Rot */
+header{--kopf:#e8083f;--bg:var(--kopf);--ink:#fff;--mut:rgb(255 255 255 / .82);--line:rgb(255 255 255 / .38);--panel:rgb(255 255 255 / .14);--panel2:rgb(255 255 255 / .2);background:var(--kopf);color:#fff;border-bottom:0}
+header .mark,header a.mark,header>a{color:#fff}
+header .mark i,header i:not(.livedot){background:#fff;color:var(--kopf)}
+header :focus-visible{outline-color:#fff}
+header .anm.an::before{background:#fff}
+header .livedot{background:rgb(255 255 255 / .4)}header .livedot.an{background:#fff}
+header nav a:hover{background:var(--panel)}
+@media(max-width:860px){header nav{border-bottom:0;box-shadow:0 8px 24px #00000033}}
 </style>
 </head>
 <body>
@@ -47,6 +58,7 @@ nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2p
 .anm{height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:500;font-size:15px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
 .anm:hover{background:var(--panel)}
 .anm.an::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gruen)}
+.nuranm{display:none!important}
 .menu{display:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer;place-items:center;padding:0}
 .anmdlg{max-width:420px}.anmdlg form{display:grid;gap:12px;padding:22px}.anmdlg h2{font-size:22px}
 .clock{font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:18px;color:var(--mut);white-space:nowrap;display:flex;align-items:center;gap:8px}
@@ -61,6 +73,8 @@ nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2p
   .menu{display:grid}
   nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;margin:0;padding:8px 12px 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 8px 24px #0000001f}
   header.offen nav{display:flex}
+  .anm{display:none}
+  header .nuranm{display:flex!important;border-top:1px solid var(--line);margin-top:4px;border-radius:0}
   nav a{min-height:48px;font-size:16px;padding:0 12px}
 }
 </style>
@@ -75,6 +89,7 @@ nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2p
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="web/bewerbung-admin.html" id="navBew" target="_blank" rel="noopener" hidden>Bewerbungen</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
+    <a href="#" class="nuranm" id="navAnm">Anmelden</a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
   <div class="clock" id="uhr">--:--</div>
@@ -143,11 +158,11 @@ section[hidden]{display:none}
       <p class="hint" id="hinweis"></p>
     </div>
     <div class="rechts">
-      <div class="tabs" role="tablist" aria-label="Ansicht">
-        <button type="button" role="tab" id="tabAb" aria-selected="true" aria-controls="panelAb">Abfahrten</button>
-        <button type="button" role="tab" id="tabVb" aria-selected="false" aria-controls="ergebnis">Verbindungen</button>
+      <div class="vbkopf" id="vbKopf" hidden>
+        <button type="button" class="zurueck" id="zurAb"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Abfahrten</button>
+        <h2>Verbindungen</h2>
       </div>
-      <div id="panelAb" role="tabpanel" aria-labelledby="tabAb">
+      <div id="panelAb">
         <div class="abform">
           <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
           <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle</option></select></div>
@@ -158,12 +173,15 @@ section[hidden]{display:none}
           <div id="tafel"></div>
         </div>
       </div>
-      <div id="ergebnis" role="tabpanel" aria-labelledby="tabVb" aria-live="polite" hidden></div>
+      <div id="ergebnis" aria-live="polite" hidden></div>
     </div>
   </div>
 </section>
 
 <style>
+.vbkopf{display:flex;align-items:center;gap:12px;margin-bottom:16px}.vbkopf h2{font-size:20px}
+.vbkopf[hidden]{display:none}
+.zurueck{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;color:var(--mut);font-size:14px}.zurueck:hover{color:var(--ink);border-color:var(--mut)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
 .tabs button{height:44px;padding:0 4px;margin-right:16px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;cursor:pointer;font-weight:500;font-size:15px;color:var(--mut)}
 .tabs button:hover{color:var(--ink)}
@@ -1565,6 +1583,7 @@ try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
 function adminAnzeigen() {
   const an = !!admin;
   $("anmKnopf").textContent = an ? `Admin: ${admin.name} · Abmelden` : "Anmelden";
+  $("navAnm").textContent = an ? `Abmelden (${admin.name})` : "Anmelden";
   $("anmKnopf").classList.toggle("an", an);
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
@@ -1576,6 +1595,7 @@ function adminAnzeigen() {
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
+$("navAnm").onclick = e => { e.preventDefault(); $("anmKnopf").click(); };
 $("anmKnopf").onclick = () => {
   if (admin) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + admin.token } }).catch(() => {}); admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); return; }
   $("anmStatus").textContent = ""; $("anmPw").value = ""; $("anmDlg").showModal(); $("anmName").focus();
@@ -2297,13 +2317,13 @@ roKarte.observe($("karte"));
 
 // ===================== Navigation, Takt =====================
 const VIEWS = ["suche", "linien", "karte", "meldungen", "leitstelle", "dienstplan"];
+// rechte Spalte: Abfahrtsmonitor, nach einer Suche die Verbindungen
 function tab(n) {
   const ab = n === "ab";
-  $("tabAb").setAttribute("aria-selected", String(ab)); $("tabVb").setAttribute("aria-selected", String(!ab));
-  $("panelAb").hidden = !ab; $("ergebnis").hidden = ab;
+  $("panelAb").hidden = !ab; $("ergebnis").hidden = ab; $("vbKopf").hidden = ab;
   if (ab) zeigeTafel(); else zeigeErgebnis();
 }
-$("tabAb").onclick = () => tab("ab"); $("tabVb").onclick = () => tab("vb");
+$("zurAb").onclick = () => tab("ab");
 // Menü auf dem Handy
 $("menuKnopf").onclick = () => { const o = document.querySelector("header").classList.toggle("offen"); $("menuKnopf").setAttribute("aria-expanded", String(o)); };
 $("nav").addEventListener("click", e => { if (e.target.closest("a")) { document.querySelector("header").classList.remove("offen"); $("menuKnopf").setAttribute("aria-expanded", "false"); } });
