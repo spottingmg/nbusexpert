@@ -330,8 +330,7 @@ function zeigeRoblox(fehler) {
     <div class="card">
       ${S.robloxLogin ? `<p style="margin-top:0">Melde dich einmal mit deinem Roblox-Account an. Wir sehen dabei nur deinen Roblox-Namen und deine Roblox-ID – nie dein Passwort.</p>
       <button class="btn" id="rlogin">Mit Roblox anmelden</button>
-      <p class="small mut" style="margin-bottom:0">Tipp: Auf unserem Discord kannst du mit <b>/verknuepfen</b> deinen Roblox-Account auch dauerhaft verknüpfen. Dann fällt dieser Schritt weg.</p>`
-      : `<p style="margin:0">Die Roblox-Anmeldung wird gerade eingerichtet. Bitte versuche es später noch einmal.</p>`}
+      <p class="small mut" style="margin-bottom:0"></p>`}
     </div>`;
   if ($("rlogin")) $("rlogin").onclick = async e => {
     e.target.disabled = true; e.target.innerHTML = '<span class="spin"></span> Weiter zu Roblox …';
