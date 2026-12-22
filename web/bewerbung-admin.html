@@ -146,6 +146,7 @@ dialog::backdrop{background:#08152880;backdrop-filter:blur(3px)}
 <header><div class="mark"><img class="lg-gross" src="../logo/nbus-rot.png" alt="N-Bus" width="109" height="24"><img class="lg-klein" src="../logo/n-rot.png" alt="N-Bus" width="37" height="24"><span class="lg-text">Bewerbungen</span></div><div class="who" id="who" hidden><span id="whoN"></span><button class="btn sec mini" id="out">Abmelden</button></div><button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button></header>
 <div id="root"></div>
 <div class="toast" id="toast"></div>
+<dialog id="sdlg" aria-labelledby="sTitel"></dialog>
 <script>
 "use strict";
 // ======================= EINSTELLUNGEN =======================
@@ -180,7 +181,7 @@ function login(fehler) {
 function layout() {
   $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="filters">
       <div class="tabs" id="tabs"></div><input class="search" id="such" aria-label="Discord- oder Roblox-Name suchen" placeholder="Name suchen …" value="${esc(suche)}"></div>
-      <div class="rows" id="rows"><p class="empty" role="status">Bewerbungen werden geladen …</p></div></aside><section class="main" id="main"></section></div>`;
+      <div class="rows" id="rows"><p class="empty" role="status">Bewerbungen werden geladen …</p></div><div class="sammel" id="sammel" hidden></div></aside><section class="main" id="main"></section></div>`;
   $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
   start();
 }
@@ -225,6 +226,58 @@ function start() {
 async function laden() {
   try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { if (!$("rows")) return; if (rows?.length) return toast(e.message); $("rows").innerHTML = `<div class="empty" role="alert">${esc(e.message)}<p><button class="btn sec" id="retryList">Erneut laden</button></p></div>`; $("retryList").onclick = laden; }
 }
+// ======================= Mehrere gemeinsam entscheiden =======================
+const gewaehlt = new Set();
+const offen = r => ["submitted", "expired"].includes(r.status); // nur noch nicht entschiedene
+let sichtbar = [], sammelLaeuft = false;
+function sammelLeiste() {
+  for (const id of [...gewaehlt]) if (!rows.some(r => r.id === id && offen(r))) gewaehlt.delete(id);
+  const n = gewaehlt.size, da = sichtbar.filter(offen), box = $("alleBox"), L = $("sammel"); if (!L) return;
+  if (box) { const k = da.filter(r => gewaehlt.has(r.id)).length; box.checked = k > 0 && k === da.length; box.indeterminate = k > 0 && k < da.length; }
+  L.hidden = !n;
+  if (!n) { L.innerHTML = ""; return; }
+  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act"><button class="btn gruen mini" id="sJa">Annehmen</button><button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
+  $("sJa").onclick = () => sammelFragen("accepted"); $("sNein").onclick = () => sammelFragen("rejected");
+  $("sWeg").onclick = () => { gewaehlt.clear(); liste(); };
+}
+function sammelFragen(d) {
+  const ja = d === "accepted", wahl = rows.filter(r => gewaehlt.has(r.id) && offen(r)), D = $("sdlg"); if (!wahl.length) return;
+  const n = wahl.length, wer = `${n} Bewerbung${n === 1 ? "" : "en"}`;
+  D.innerHTML = `<h2 id="sTitel">${wer} ${ja ? "annehmen" : "ablehnen"}?</h2>
+    <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "expired" ? " – Zeit abgelaufen" : ""}${r.red ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
+    <p class="hint">Jede Person bekommt eine Direktnachricht vom Bot.${ja ? " Die Fahrer-Rolle wird automatisch vergeben." : ""}</p>
+    <label class="hint" for="sText">Gemeinsame Nachricht an alle (optional)</label><textarea id="sText" maxlength="600"></textarea>
+    <div class="act"><button class="btn ${ja ? "gruen" : "rot"}" id="sLos">${wer} ${ja ? "annehmen" : "ablehnen"}</button><button class="btn sec" id="sAb">Abbrechen</button></div>`;
+  D.oncancel = e => { if (sammelLaeuft) e.preventDefault(); };
+  $("sAb").onclick = () => D.close();
+  $("sLos").onclick = () => sammelStart(d, wahl);
+  D.showModal();
+}
+async function sammelStart(d, wahl) {
+  if (sammelLaeuft) return;
+  sammelLaeuft = true;
+  const text = $("sText").value.trim(), los = $("sLos"), ab = $("sAb"); let ok = 0, probleme = 0;
+  los.disabled = ab.disabled = $("sText").disabled = true;
+  for (const [i, r] of wahl.entries()) { // nacheinander, damit Discord nicht bremst
+    los.textContent = `${i + 1} von ${wahl.length} …`;
+    const li = [...$("sListe").children].find(x => x.dataset.id === r.id);
+    try {
+      const e = await api("/api/admin/action", { action: "decide", id: r.id, decision: d, reply: text });
+      ok++; gewaehlt.delete(r.id);
+      const p = []; if (d === "accepted" && e.role !== "vergeben") p.push("Rolle " + (e.role || "nicht eingerichtet")); if (e.dm && e.dm !== "Direktnachricht gesendet") p.push("Nachricht " + e.dm);
+      li.textContent = `${r.discord}: ${d === "accepted" ? "angenommen" : "abgelehnt"}${p.length ? " – " + p.join(", ") : ""}`;
+      if (p.length) { probleme++; li.className = "f"; }
+    } catch (e) {
+      probleme++; li.className = "f"; li.textContent = `${r.discord}: nicht gespeichert – ${e.message}`;
+      if (!tok) { sammelLaeuft = false; $("sdlg").close(); return; } // abgemeldet
+    }
+    await new Promise(f => setTimeout(f, 500));
+  }
+  sammelLaeuft = false;
+  $("sTitel").textContent = `${ok} von ${wahl.length} ${d === "accepted" ? "angenommen" : "abgelehnt"}${probleme ? `, ${probleme} mit Hinweis` : ""}`;
+  los.hidden = true; ab.disabled = false; ab.textContent = "Schließen";
+  await laden(); await meNeu(); if (sel) detail(sel); else start();
+}
 function liste() {
   const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? r.status === "in_progress" : r.status === k)).length;
   $("tabs").innerHTML = [["submitted", "Zu prüfen"], ["expired", "Abgelaufen"], ["accepted", "Angenommen"], ["rejected", "Abgelehnt"], ["alle", "Alle"]]
@@ -232,11 +285,17 @@ function liste() {
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.k; liste(); });
   const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? r.status === "in_progress" : r.status === filter))
     && (!suche || (r.discord || "").toLowerCase().includes(suche) || (r.roblox || "").toLowerCase().includes(suche)));
-  $("rows").innerHTML = vis.length ? vis.map(r => `<div class="r" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">
+  sichtbar = vis;
+  $("rows").innerHTML = vis.length ? (vis.some(offen) ? `<label class="alle"><input type="checkbox" id="alleBox"> Alle auswählen</label>` : "") + vis.map(r => `<div class="r${offen(r) ? " wahl" : ""}${gewaehlt.has(r.id) ? " an" : ""}" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">${offen(r) ? `<label class="ck"><input type="checkbox" aria-label="${esc(r.discord)} auswählen" ${gewaehlt.has(r.id) ? "checked" : ""}></label>` : ""}
       <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
       <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " – Wissen " + esc(r.mc) : ["in_progress", "expired"].includes(r.status) && r.answered ? ` – ${r.answered} Antwort${r.answered === 1 ? "" : "en"}` : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
       <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">${suche ? "Kein Treffer für „"+esc(suche)+"“. Ändere den Namen oder den Filter." : "Keine Bewerbungen in dieser Ansicht."}</p>`;
-  $("rows").querySelectorAll(".r").forEach(el => { const o = () => detail(el.dataset.id); el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(); });
+  $("rows").querySelectorAll(".r").forEach(el => { const o = () => detail(el.dataset.id); el.onclick = o; el.onkeydown = e => e.key === "Enter" && e.target === el && o();
+    const ck = el.querySelector(".ck"); if (!ck) return;
+    ck.onclick = e => e.stopPropagation(); // Kästchen öffnet die Bewerbung nicht
+    ck.firstChild.onchange = e => { gewaehlt[e.target.checked ? "add" : "delete"](el.dataset.id); el.classList.toggle("an", e.target.checked); sammelLeiste(); }; });
+  if ($("alleBox")) $("alleBox").onchange = e => { sichtbar.filter(offen).forEach(r => gewaehlt[e.target.checked ? "add" : "delete"](r.id)); liste(); };
+  sammelLeiste();
 }
 
 async function detail(id) {
@@ -368,6 +427,16 @@ header .who[hidden]~#themeLocal{margin-left:auto}
 @media(max-width:600px){header{gap:9px;padding-inline:14px}header .who span{max-width:20vw}header #themeLocal{padding:0 6px;font-size:13px}.jump{gap:10px;font-size:13px}}
 @media(max-width:380px){header .who span{display:none}.jump{font-size:12px}}
 
+/* Mehrfachauswahl */
+.r.wahl{position:relative;padding-left:58px}
+.r .ck{position:absolute;left:0;top:0;bottom:0;width:58px;display:grid;place-items:center;cursor:pointer}
+.r .ck input,.alle input{width:20px;height:20px;margin:0;accent-color:var(--brand);cursor:pointer}
+.r.an{background:var(--panel)}
+.alle{display:flex;gap:18px;align-items:center;padding:10px 20px 10px 19px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mut);cursor:pointer}
+.sammel{border-top:1px solid var(--line);padding:14px 20px;background:var(--panel);display:grid;gap:10px;position:sticky;bottom:0}
+.sammel .act{margin:0}
+#sdlg{width:min(92vw,560px);max-height:88vh;overflow:auto;padding:24px;color:var(--ink)}#sdlg h2{font-size:22px;margin:0 0 12px}
+#sdlg ul{margin:0 0 14px;padding-left:20px;max-height:30vh;overflow:auto}#sdlg li{padding:2px 0}#sdlg li.f{color:var(--signal)}
 .login:before{aspect-ratio:1;width:min(100%,240px);background:url(../logo/platzhalter.png) center/contain no-repeat;margin:0 auto 22px;border-radius:0}
 .login{margin:5vh auto}.side,.main{background:var(--bg)}.tabs button{border-radius:3px}
 </style>
