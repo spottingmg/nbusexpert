@@ -228,11 +228,14 @@ async function laden() {
 }
 // ======================= Mehrere gemeinsam entscheiden =======================
 const gewaehlt = new Set();
-const offen = r => ["submitted", "expired"].includes(r.status); // nur noch nicht entschiedene
+const waehlbar = r => ["submitted", "expired", "accepted", "rejected"].includes(r.status);
+const offen = r => ["submitted", "expired"].includes(r.status); // noch nicht entschieden
+// „Alle auswählen“: nur nicht entschiedene; in den Ansichten Angenommen/Abgelehnt alle dort
+const alleDa = () => { const o = sichtbar.filter(offen); return o.length ? o : sichtbar.filter(waehlbar); };
 let sichtbar = [], sammelLaeuft = false;
 function sammelLeiste() {
-  for (const id of [...gewaehlt]) if (!rows.some(r => r.id === id && offen(r))) gewaehlt.delete(id);
-  const n = gewaehlt.size, da = sichtbar.filter(offen), box = $("alleBox"), L = $("sammel"); if (!L) return;
+  for (const id of [...gewaehlt]) if (!rows.some(r => r.id === id && waehlbar(r))) gewaehlt.delete(id);
+  const n = gewaehlt.size, da = alleDa(), box = $("alleBox"), L = $("sammel"); if (!L) return;
   if (box) { const k = da.filter(r => gewaehlt.has(r.id)).length; box.checked = k > 0 && k === da.length; box.indeterminate = k > 0 && k < da.length; }
   L.hidden = !n;
   if (!n) { L.innerHTML = ""; return; }
@@ -241,12 +244,12 @@ function sammelLeiste() {
   $("sWeg").onclick = () => { gewaehlt.clear(); liste(); };
 }
 function sammelFragen(d) {
-  const ja = d === "accepted", wahl = rows.filter(r => gewaehlt.has(r.id) && offen(r)), D = $("sdlg"); if (!wahl.length) return;
+  const ja = d === "accepted", wahl = rows.filter(r => gewaehlt.has(r.id) && waehlbar(r)), D = $("sdlg"); if (!wahl.length) return;
   const n = wahl.length, wer = `${n} Bewerbung${n === 1 ? "" : "en"}`;
   D.innerHTML = `<h2 id="sTitel">${wer} ${ja ? "annehmen" : "ablehnen"}?</h2>
-    <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "expired" ? " – Zeit abgelaufen" : ""}${r.red ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
-    <p class="hint">Jede Person bekommt eine Direktnachricht vom Bot.${ja ? " Die Fahrer-Rolle wird automatisch vergeben." : ""}</p>
-    <label class="hint" for="sText">Gemeinsame Nachricht an alle (optional)</label><textarea id="sText" maxlength="600"></textarea>
+    <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "submitted" ? "" : ` – ${r.status === "expired" ? "Zeit abgelaufen" : r.status === "accepted" ? "schon angenommen" : "schon abgelehnt"}`}${r.red ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
+    <div id="sForm"><p class="hint">Jede Person bekommt eine Direktnachricht vom Bot.${ja ? " Die Fahrer-Rolle wird automatisch vergeben." : ""}</p>
+    <label class="hint" for="sText">Gemeinsame Nachricht an alle (optional)</label><textarea id="sText" maxlength="600"></textarea></div>
     <div class="act"><button class="btn ${ja ? "gruen" : "rot"}" id="sLos">${wer} ${ja ? "annehmen" : "ablehnen"}</button><button class="btn sec" id="sAb">Abbrechen</button></div>`;
   D.oncancel = e => { if (sammelLaeuft) e.preventDefault(); };
   $("sAb").onclick = () => D.close();
@@ -275,7 +278,7 @@ async function sammelStart(d, wahl) {
   }
   sammelLaeuft = false;
   $("sTitel").textContent = `${ok} von ${wahl.length} ${d === "accepted" ? "angenommen" : "abgelehnt"}${probleme ? `, ${probleme} mit Hinweis` : ""}`;
-  los.hidden = true; ab.disabled = false; ab.textContent = "Schließen";
+  los.hidden = $("sForm").hidden = true; ab.disabled = false; ab.textContent = "Schließen";
   await laden(); await meNeu(); if (sel) detail(sel); else start();
 }
 function liste() {
@@ -286,7 +289,7 @@ function liste() {
   const vis = rows.filter(r => (filter === "alle" || (filter === "laufend" ? r.status === "in_progress" : r.status === filter))
     && (!suche || (r.discord || "").toLowerCase().includes(suche) || (r.roblox || "").toLowerCase().includes(suche)));
   sichtbar = vis;
-  $("rows").innerHTML = vis.length ? (vis.some(offen) ? `<label class="alle"><input type="checkbox" id="alleBox"> Alle auswählen</label>` : "") + vis.map(r => `<div class="r${offen(r) ? " wahl" : ""}${gewaehlt.has(r.id) ? " an" : ""}" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">${offen(r) ? `<label class="ck"><input type="checkbox" aria-label="${esc(r.discord)} auswählen" ${gewaehlt.has(r.id) ? "checked" : ""}></label>` : ""}
+  $("rows").innerHTML = vis.length ? (vis.some(waehlbar) ? `<label class="alle"><input type="checkbox" id="alleBox"> Alle auswählen</label>` : "") + vis.map(r => `<div class="r${waehlbar(r) ? " wahl" : ""}${gewaehlt.has(r.id) ? " an" : ""}" data-id="${esc(r.id)}" tabindex="0" aria-current="${r.id === sel}">${waehlbar(r) ? `<label class="ck"><input type="checkbox" aria-label="${esc(r.discord)} auswählen" ${gewaehlt.has(r.id) ? "checked" : ""}></label>` : ""}
       <span class="n">${esc(r.discord)}</span><span class="f">${r.red ? `<span class="pill fr" title="Rote Hinweise">${r.red}</span>` : ""}${r.yellow ? `<span class="pill fy" title="Gelbe Hinweise">${r.yellow}</span>` : ""}</span>
       <span class="m">Roblox: ${esc(r.roblox || "–")}${r.mc ? " – Wissen " + esc(r.mc) : ["in_progress", "expired"].includes(r.status) && r.answered ? ` – ${r.answered} Antwort${r.answered === 1 ? "" : "en"}` : ""}</span><span class="m"><span class="pill p-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></span>
       <span class="m">${datum(r.submitted || r.created)}</span></div>`).join("") : `<p class="empty">${suche ? "Kein Treffer für „"+esc(suche)+"“. Ändere den Namen oder den Filter." : "Keine Bewerbungen in dieser Ansicht."}</p>`;
@@ -294,7 +297,7 @@ function liste() {
     const ck = el.querySelector(".ck"); if (!ck) return;
     ck.onclick = e => e.stopPropagation(); // Kästchen öffnet die Bewerbung nicht
     ck.firstChild.onchange = e => { gewaehlt[e.target.checked ? "add" : "delete"](el.dataset.id); el.classList.toggle("an", e.target.checked); sammelLeiste(); }; });
-  if ($("alleBox")) $("alleBox").onchange = e => { sichtbar.filter(offen).forEach(r => gewaehlt[e.target.checked ? "add" : "delete"](r.id)); liste(); };
+  if ($("alleBox")) $("alleBox").onchange = e => { alleDa().forEach(r => gewaehlt[e.target.checked ? "add" : "delete"](r.id)); liste(); };
   sammelLeiste();
 }
 
@@ -305,7 +308,6 @@ async function detail(id) {
   const a = d.app, Q = d.questions;
   const mcQ = Q.filter(q => q.type === "mc"), tQ = Q.filter(q => q.type === "text");
   const rated = tQ.filter(q => q.rating != null), pts = rated.reduce((s, q) => s + q.rating, 0);
-  const kann = ["submitted", "accepted", "rejected", "expired"].includes(a.status);
   const qHtml = q => {
     if (q.type === "mc") return `<div class="q"><div class="qt">${q.ok ? '<svg class="ico ja" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg class="ico nein" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'}<span>${esc(q.q)}${q.trick ? '<span class="tag">Fangfrage</span>' : ""}</span></div>
       ${q.options.map((o, i) => `<div class="opt ${i === q.correct ? "richtig" : i === q.chosen ? "falsch" : ""}">${i === q.chosen ? "●" : "○"} ${esc(o)}${i === q.correct ? " (richtig)" : ""}</div>`).join("")}
@@ -351,15 +353,11 @@ async function detail(id) {
       ${d.flags.length ? d.flags.map(f => `<div class="flag ${f.lvl}"><i></i><span>${esc(f.text)}</span></div>`).join("") : '<p class="hint" style="margin:0">Keine Auffälligkeiten.</p>'}
       <p class="hint" style="margin:10px 0 0">Hinweise sind keine Beweise. KI-Prüfungen irren sich oft, gerade bei kurzen Texten und jüngeren Schreibern. Im Zweifel im Discord nachfragen.${d.saplingActive ? "" : " (Sapling-KI-Prüfung ist nicht eingerichtet – es laufen nur die eigenen Merkmale.)"}</p></div>
     ${Q.length ? `${gruppe("person")}${gruppe("technik")}${gruppe("betrieb")}${gruppe("verkehr")}` : '<p class="hint">Noch keine Fragen – die Bewerbung wurde nicht gestartet.</p>'}
-    <h2 class="sec">Entscheidung</h2>
+    <h2 class="sec">Notiz und Verwaltung</h2>
     <div class="card">
       <label class="hint" for="note">Interne Notiz (sieht nur das Team)</label><textarea id="note">${esc(a.note)}</textarea>
       <div class="act"><button class="btn sec mini" id="noteS">Notiz speichern</button></div>
-      <label class="hint" for="reply" style="display:block;margin-top:16px">Nachricht an den Bewerber (optional, sieht er auf der Bewerbungsseite)</label><textarea id="reply">${esc(a.reply)}</textarea>
-      <div class="act">
-        <button class="btn gruen" id="ja" ${kann ? "" : "disabled"}>Annehmen</button>
-        <button class="btn rot" id="nein" ${kann ? "" : "disabled"}>Ablehnen</button>
-      </div>
+      ${a.reply ? `<p class="hint" style="margin:16px 0 4px">Nachricht an den Bewerber</p><p class="ans">${esc(a.reply)}</p>` : ""}
       ${a.decidedBy ? `<p class="hint">Zuletzt entschieden von ${esc(a.decidedBy)} am ${datum(a.decidedAt)}</p>` : ""}
       <div class="act" style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
         <button class="btn sec mini" id="reopen" ${["submitted", "in_progress", "expired"].includes(a.status) ? "" : "disabled"}>Wieder öffnen / Zeit geben</button>
@@ -376,16 +374,7 @@ async function detail(id) {
     await act({ action: "rate", qid: b.dataset.q, points: on ? null : p });
     b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(!on && x === b)));
   });
-  $("noteS").onclick = () => act({ action: "note", note: $("note").value }, "Notiz gespeichert");
-  const entscheiden = async d2 => {
-    const wort = d2 === "accepted" ? "annehmen" : "ablehnen";
-    if (!confirm(`Bewerbung von ${a.discord} wirklich ${wort}?`)) return;
-    await act({ action: "note", note: $("note").value });
-    await act({ action: "decide", decision: d2, reply: $("reply").value }, d2 === "accepted" ? "Angenommen" : "Abgelehnt");
-    await laden(); await meNeu(); detail(id);
-  };
-  $("ja").onclick = () => entscheiden("accepted");
-  $("nein").onclick = () => entscheiden("rejected");
+  $("note").onchange = $("noteS").onclick = () => act({ action: "note", note: $("note").value }, "Notiz gespeichert");
   $("reopen").onclick = async () => {
     const m = prompt("Wie viele Minuten soll der Bewerber noch bekommen? (5–60)", "15");
     if (!m) return; await act({ action: "reopen", minutes: +m }, "Wieder geöffnet"); await laden(); detail(id);
@@ -434,7 +423,7 @@ header .who[hidden]~#themeLocal{margin-left:auto}
 .r.an{background:var(--panel)}
 .alle{display:flex;gap:18px;align-items:center;padding:10px 20px 10px 19px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mut);cursor:pointer}
 .sammel{border-top:1px solid var(--line);padding:14px 20px;background:var(--panel);display:grid;gap:10px;position:sticky;bottom:0}
-.sammel .act{margin:0}
+.sammel .act{margin:0}#sdlg .act{margin-top:16px}
 #sdlg{width:min(92vw,560px);max-height:88vh;overflow:auto;padding:24px;color:var(--ink)}#sdlg h2{font-size:22px;margin:0 0 12px}
 #sdlg ul{margin:0 0 14px;padding-left:20px;max-height:30vh;overflow:auto}#sdlg li{padding:2px 0}#sdlg li.f{color:var(--signal)}
 .login:before{aspect-ratio:1;width:min(100%,240px);background:url(../logo/platzhalter.png) center/contain no-repeat;margin:0 auto 22px;border-radius:0}
