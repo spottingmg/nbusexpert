@@ -240,8 +240,8 @@ function sammelLeiste() {
   L.hidden = !n;
   if (!n) { L.innerHTML = ""; return; }
   const fertig = rows.filter(r => gewaehlt.has(r.id)).every(r => r.status === "accepted");
-  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act">${fertig ? '<button class="btn mini" id="sMsg">Nachricht schreiben</button><button class="btn sec mini" id="sJa">Rolle erneut vergeben</button>' : '<button class="btn gruen mini" id="sJa">Annehmen</button>'}<button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
-  if (fertig) $("sMsg").onclick = () => sammelFragen("nachricht");
+  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act">${fertig ? '<button class="btn mini" id="sMsg">Nachricht schreiben</button><button class="btn sec mini" id="sKarten">Fahrerkarten</button><button class="btn sec mini" id="sJa">Rolle erneut vergeben</button>' : '<button class="btn gruen mini" id="sJa">Annehmen</button>'}<button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
+  if (fertig) { $("sMsg").onclick = () => sammelFragen("nachricht"); $("sKarten").onclick = kartenZeigen; }
   $("sJa").onclick = () => sammelFragen("accepted"); $("sNein").onclick = () => sammelFragen("rejected");
   $("sWeg").onclick = () => { gewaehlt.clear(); liste(); };
 }
@@ -266,6 +266,37 @@ function sammelFragen(d) {
   $("sAb").onclick = () => D.close();
   los.onclick = () => msg ? kopieZeigen(wahl.map(r => r.id)) : sammelStart(d, wahl);
   D.showModal();
+}
+// Fahrerkarten: fertige Zeilen für die Tabelle „Fahrerkarten“ in Roblox Studio, [Roblox-ID] = "Nummer", -- Name
+// Die Nummern sind zufällig und werden in diesem Browser gemerkt, damit derselbe Fahrer beim nächsten Mal dieselbe bekommt.
+async function kartenZeigen() {
+  const wahl = rows.filter(r => gewaehlt.has(r.id) && r.status === "accepted"), D = $("sdlg"); if (!wahl.length) return;
+  D.oncancel = null;
+  D.innerHTML = `<h2 id="sTitel">Fahrerkarten</h2><div id="sForm"><p class="hint">Roblox-IDs werden geholt …</p></div><p class="err" id="sErr" role="alert" hidden></p>
+    <div class="act"><button class="btn" id="sLos" disabled>Zeilen kopieren</button><button class="btn sec" id="sAb">Schließen</button></div>`;
+  $("sAb").onclick = () => D.close();
+  D.showModal();
+  let nr = {}; try { nr = JSON.parse(localStorage.getItem("nbus-fahrerkarten") || "{}"); } catch { /* neu anfangen */ }
+  const zeilen = [], ohne = [];
+  for (const r of wahl) {
+    let a; try { a = (await api("/api/admin/app?id=" + encodeURIComponent(r.id))).app; } catch (e) { ohne.push(`${r.discord}: ${e.message}`); if (!tok) { D.close(); return; } continue; }
+    if (!/^\d+$/.test(String(a.robloxId || ""))) { ohne.push(`${r.discord}: kein Roblox-Account verknüpft`); continue; }
+    if (!nr[a.robloxId]) { const da = new Set(Object.values(nr)); let n; do n = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000); while (da.has(n)); nr[a.robloxId] = n; }
+    zeilen.push(`[${a.robloxId}] = "${nr[a.robloxId]}", -- ${String(a.roblox || "").replace(/[^\w]/g, "")}`);
+  }
+  try { localStorage.setItem("nbus-fahrerkarten", JSON.stringify(nr)); } catch { /* dann nur für jetzt */ }
+  if (!$("sForm")) return;
+  $("sErr").hidden = !ohne.length; $("sErr").textContent = ohne.join(" – ");
+  $("sForm").innerHTML = zeilen.length ? `<label class="hint" for="sKopie">${zeilen.length} Zeile${zeilen.length === 1 ? "" : "n"} für „Fahrerkarten = {“ in Studio</label><textarea id="sKopie" readonly rows="${Math.max(6, zeilen.length + 1)}" wrap="off" style="font-family:Consolas,Menlo,monospace;font-size:14px"></textarea>
+    <p class="hint" style="margin:8px 0 0">In Studio vor der schließenden Klammer einfügen. Wer dort schon steht, behält seine alte Zeile.</p>` : "";
+  if (!zeilen.length) return;
+  $("sKopie").value = zeilen.join("\n");
+  const los = $("sLos"); los.disabled = false;
+  los.onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText($("sKopie").value); ok = true; } catch { $("sKopie").focus(); $("sKopie").select(); try { ok = document.execCommand("copy"); } catch { /* bleibt markiert */ } }
+    los.textContent = ok ? "Kopiert" : "Text ist markiert, bitte selbst kopieren";
+  };
 }
 function sammelSperren(an) { sammelLaeuft = an; $("sLos").disabled = $("sAb").disabled = $("sText").disabled = an; }
 async function sammelNeu() { await laden(); await meNeu(); if (sel) detail(sel); else start(); }
