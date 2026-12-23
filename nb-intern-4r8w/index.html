@@ -1215,7 +1215,6 @@ function wetterFaktor() {
 // Der Bus meldet nur seine aktuelle Fahrt. Die nächste beginnt frühestens nach Ankunft + Wendezeit, nie vor Plan.
 const FOLGE_FAHRTEN = 1;  // so viele Fahrten nach der aktuellen bekommen Echtzeit
 const WENDE_MIN = 2;      // Mindestwendezeit in Minuten (ist im Fahrplan weniger vorgesehen, gilt der Fahrplan)
-const MINUTEN_AB = 14;    // Abfahrtstafel wie die DFI: Minuten statt Uhrzeit ab so vielen Minuten vor der planmäßigen Abfahrt
 let FOLGE = {};           // [Umlauf] = Echtzeit, abgeleitet von der Fahrt davor
 function folgenBilden() {
   FOLGE = {};
@@ -1538,7 +1537,7 @@ function zeigeTafel() {
       const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.tag ? "morgen" : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
       const rechts = r.entfaellt ? `<span class="weg">${esc(r.entfaellt.replace(/^! /, ""))}</span>`
         : r.weg ? "abgefahren"
-        : (echt ? lastIcon(RT[r.f.id]) : "") + (min < 0 ? "" : !r.rt || r.ab - nun > MINUTEN_AB ? `<span class="cd">${hm(r.ab)}</span>` : min === 0 ? `<span class="rt">sofort</span>` : `<span class="cd">${min}</span> Min`);
+        : (echt ? lastIcon(RT[r.f.id]) : "") + (min < 0 ? "" : min === 0 ? `<span class="rt">sofort</span>` : min < 60 ? `<span class="cd">${min}</span> Min` : `<span class="cd">${hm(r.ab + r.v)}</span>`);
       return `<div class="brow${r.weg ? " weg1" : ""}" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? rtZeit(r.f, r.i, "ab") : null, "ab")}</span><span>${linieBadge(r.f.L)}</span><span class="z"><span class="zn">${esc(r.f.ziel)}${r.tag ? "" : iKnopf(r.f)}</span><span class="zm">${meta}</span></span><span class="st"><span class="stb">${steigHtml(sg, r)}</span></span><span class="in">${rechts}</span></div>`;
     }).join("");
   $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, r.i, r.f.halte.length - 1, r.wagen ? "alt" : "neu"); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
