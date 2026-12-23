@@ -1240,6 +1240,9 @@ const diff = (a, b) => { let d = a - b; if (d < -720) d += 1440; else if (d > 72
 // Gefahrene Halte: Ist-Zeiten so, wie der Bus sie sendet (Türöffnung = Ankunft, Halt verlassen = Abfahrt).
 // Kommende Halte: Prognose aus den gelernten Fahr- und Haltezeiten vergangener Fahrten (PROG vom Worker, je Linie/Route/Halt
 // und Tageszeit). Abfahrten nie vor Plan, Ankünfte dürfen früher sein; der nächste Halt mischt die Fahrplanlage des Busses mit ein.
+// Die automatische Prognose weicht höchstens PROG_MAX Minuten vom Plan ab. Ausnahme: Der Bus ist nachweislich später (gemessen);
+// dann gilt höchstens diese Verspätung. Mehr geht nur über die manuelle Prognose der Leitstelle.
+const PROG_MAX = 3;
 let PROG = {}, WETTER = null, MANUELL = [], manuellStand = "";
 // manuelle Prognosen der Leitstelle für Fahrt f: [{ von, bis (Halt-Index), art, min, grund }]
 function manuellFuer(f) {
@@ -1317,7 +1320,9 @@ function modell(f, e) {
   const plusAn = k => man.filter(m => m.art === "plus" && k === Math.max(m.von, S)).reduce((a, m) => a + m.min, 0);
   const festAb = k => man.filter(m => m.art === "fest" && k >= m.von && k <= m.bis).reduce((a, m) => Math.max(a, m.min), -Infinity);
   const istMan = k => man.some(m => m.art === "plus" ? k >= Math.max(m.von, S) : k >= m.von && k <= m.bis);
-  let dep = null;
+  let dep = null, hoch = Math.max(PROG_MAX, vBus), tief = Math.min(-PROG_MAX, vBus); // erlaubte Abweichung der Prognose
+  const belegt = v => { hoch = Math.max(hoch, v); tief = Math.min(tief, v); };       // gemessen oder von der Leitstelle vorgegeben
+  const grenze = (t, plan) => Math.max(plan + tief, Math.min(plan + hoch, t));
   for (let k = 0; k < n; k++) {
     const h = f.halte[k], r = { an: null, ab: null }, planAn = h.an ?? h.ab, planAb = h.ab ?? h.an;
     const istAb = istVon(e.Ist, k), istAn = istVon(e.IstAn, k);
@@ -1327,27 +1332,33 @@ function modell(f, e) {
       if (k < n - 1 && istAb != null) r.ab = { t: rel(+istAb, planAb), echt: true };
       if (k === n - 1 && !r.an && istAb != null) r.an = { t: rel(+istAb, planAn), echt: true }; // Endhalt: Ankunft = letzte Meldung
       dep = r.ab ? r.ab.t : r.an ? r.an.t : dep;
+      if (k === S - 1 && (r.ab || r.an)) belegt(r.ab ? r.ab.t - planAb : r.an.t - planAn); // letzte gemessene Fahrplanlage
     } else if (!e.beendet) {
       const nowRel = rel(now, planAb);
       if (k > 0) {
-        if (istAn != null) r.an = { t: rel(+istAn, planAn), echt: true }; // Tür am Halt schon offen
+        if (istAn != null) { r.an = { t: rel(+istAn, planAn), echt: true }; belegt(r.an.t - planAn); } // Tür am Halt schon offen
         else {
           const lauf = gelernt(f, k - 1, "r", planAn - lzeit(f.halte[k - 1]), planAn) * wf;
           let t = dep != null ? dep + lauf : planAn + Math.max(vBus, 0);
-          if (k === S) { if (dep != null) t = (t + planAn + vBus) / 2; else t = planAn + vBus; if (!e.nurManuell) t = Math.max(t, nowRel); } // noch nicht da
-          t += plusAn(k);
+          if (k === S) { if (dep != null) t = (t + planAn + vBus) / 2; else t = planAn + vBus; }
+          t = grenze(t, planAn);
+          if (k === S && !e.nurManuell && nowRel > t) { t = nowRel; belegt(t - planAn); } // noch nicht da: zählt hoch
+          const auto = t; t += plusAn(k);
           const fest = festAb(k); if (fest > -Infinity) t = Math.max(t, planAn + fest);
+          if (t !== auto) belegt(t - planAn);
           r.an = { t, echt: false, manuell: istMan(k) || undefined };
         }
       }
       if (k < n - 1) {
         const planHalt = h.an != null && h.ab != null ? Math.max(0, h.ab - h.an) : 0;
         const halt = durch ? 0 : gelernt(f, k, "d", Math.max(planHalt, STD_HALT), planAb);
-        let t = r.an ? Math.max(planAb, r.an.t + halt) : planAb;
+        let t = r.an ? Math.max(planAb, grenze(r.an.t + halt, planAb)) : planAb;
+        const auto = t;
         if (k === S && !e.nurManuell) t = Math.max(t, nowRel); // steht noch: zählt hoch
         if (k === 0 && e.folge) t = Math.max(t, folgeStart(f, e)); // Bus ist noch auf der Fahrt davor
         if (k === 0) t += plusAn(0);
         const fest = festAb(k); if (fest > -Infinity) t = Math.max(t, planAb + fest);
+        if (t !== auto) belegt(t - planAb);
         r.ab = { t, echt: false, manuell: istMan(k) || undefined };
         dep = t;
       } else dep = r.an ? r.an.t : dep;
