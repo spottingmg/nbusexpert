@@ -296,6 +296,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <div class="mapbtn"><button type="button" id="zPlus" aria-label="Hineinzoomen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button><button type="button" id="zMinus" aria-label="Herauszoomen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" id="zAlle" aria-label="Ganzes Netz"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button></div>
       <div class="mapinfo" id="mapinfo"></div>
       <div class="lfilter" id="lfilter" role="group" aria-label="Linienverläufe einblenden"></div>
+      <div class="wpleiste" id="wpLeiste" hidden></div>
     </div>
     <aside class="fzliste" id="fzliste"></aside>
   </div>
@@ -306,7 +307,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 @media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
 .mapwrap{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;position:relative;touch-action:none}
 #karte{display:block;width:100%;height:min(72vh,640px);cursor:grab;position:relative}
-#strassen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#strassen{position:absolute;left:0;top:0;width:100%;height:min(72vh,640px);pointer-events:none}
 /* Kartenfarben (eigener Stil): Land, Wiese, Wasser, Gebäude, Platz, Straße mit Rand */
 .mapwrap{--land:light-dark(#f3f1ec,#161a21);--gruen:light-dark(#d5e8c8,#1b2c22);--wasser:light-dark(#b9d9f0,#17293a);--haus:light-dark(#e3ddd4,#252a33);
   --platz:light-dark(#ebe8e2,#1d222a);--strasse:light-dark(#ffffff,#343b48);--strasse-rand:light-dark(#d3cec4,#0d1015)}
@@ -316,6 +317,12 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .mapbtn{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .mapbtn button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:grid;place-items:center;padding:0;color:var(--ink)}
 .mapbtn button:hover{background:var(--panel)}
+.wpleiste{position:relative;border-top:1px solid var(--line);background:var(--bg);padding:12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px;touch-action:auto}
+.wpleiste[hidden]{display:none}
+.wpleiste button,.wpleiste select{height:40px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:14px;max-width:100%}
+.wpleiste button{cursor:pointer}.wpleiste button:disabled{opacity:.45;cursor:default}.wpleiste button.an{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.wpleiste p{flex-basis:100%;margin:0;color:var(--mut)}.wpleiste label{display:inline-flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}.wpleiste input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.mapwrap:has(.wpleiste:not([hidden])) .mapinfo{bottom:77px}.mapwrap.bearbeiten .mapinfo{display:none}.mapwrap.bearbeiten .fzk{opacity:.35;pointer-events:none}
 .mapinfo{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:8px}
 .fzliste{display:grid;gap:10px}
 .fz{border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:var(--bg)}
@@ -1652,6 +1659,7 @@ function zeigeKarte() {
   svg.innerHTML = g;
   svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
   const anz = fz.length + extraFahrzeuge().length;
+  if (wpEdit) svg.insertAdjacentHTML("beforeend", wpSvg(P));
   $("mapinfo").textContent = anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` + (folgen ? " – folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
   if (leit) leitListe(); else fahrzeugListe(fz);
 }
@@ -1676,8 +1684,7 @@ function vektorPfade() {
     else for (const a of d) poly(p, a, !["river", "axis", "rail"].includes(name));
     pfade[name] = p;
   }
-  pfade.linien = {};
-  for (const [l, segs] of Object.entries(WEGE || VKARTE.linien || {})) { const p = new Path2D(); segs.forEach(a => poly(p, a, false)); pfade.linien[l] = p; }
+  pfade.linien = linienPfade();
   if (!WEGE && VKARTE.direkt?.length) { pfade.direkt = new Path2D(); poly(pfade.direkt, VKARTE.direkt, false); }
   return pfade;
 }
@@ -1722,7 +1729,7 @@ function vektorZeichnen(c, W, H, dpr) {
 // Straßennetz = Mittellinien der Karte (axis); wo sie fehlen (z. B. ZOB), ergänzen die Straßen und Fahrwege der Fahrerkarte.
 const NETZ_RAND = 45, NETZ_DOPPELT = 14, HALT_WEIT = 260; // Studs: Straßen verbinden / als gleiche Straße zählen / Halt zu weit weg
 const NEBENSTRASSE = 1.3; // Straßen ohne eingezeichneten Linienweg zählen länger, damit Busse auf den Hauptstraßen bleiben
-let NETZ = null, WEGE = null, wegeStand = "";
+let NETZ = null, WEGE = null;
 function netzBauen() {
   const seg = [], Z = 200, gitter = new Map();
   const zellen = (x0, z0, x1, z1, r) => { const o = []; for (let i = Math.floor((Math.min(x0, x1) - r) / Z); i <= Math.floor((Math.max(x0, x1) + r) / Z); i++) for (let j = Math.floor((Math.min(z0, z1) - r) / Z); j <= Math.floor((Math.max(z0, z1) + r) / Z); j++) o.push(i + "," + j); return o; };
@@ -1775,7 +1782,24 @@ function netzBauen() {
       if (t >= 0 && t <= 1 && u >= 0 && u <= 1) quer.push([auf(s, t), auf(o, u)]);
     }
   }
-  return { seg, nahe, knoten, kante, faktor, auf, quer, X, Z: Zz, nb };
+  for (const s of seg) { // Straßenstücke an allen Verbindungen teilen
+    s.kette = [[0, knoten(s.x0, s.z0)], ...s.schnitt, [1, knoten(s.x1, s.z1)]].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < s.kette.length; i++) kante(s.kette[i - 1][1], s.kette[i][1], faktor(s.kette[i - 1][1], s.kette[i][1]));
+  }
+  for (const [a, b] of quer) kante(a, b);
+  // Punkt (Halt, Wegpunkt) auf die nächste Straße setzen
+  const orte = new Map();
+  const andocken = (x, z) => {
+    const k = Math.round(x) + "," + Math.round(z); if (orte.has(k)) return orte.get(k);
+    const q = nahe(x, z, HALT_WEIT)[0]; let n = null;
+    if (q) {
+      const s = q.s, i = Math.max(1, s.kette.findIndex(e => e[0] >= q.t)), a = s.kette[i - 1][1], b = s.kette[i][1];
+      n = knoten(s.x0 + (s.x1 - s.x0) * q.t, s.z0 + (s.z1 - s.z0) * q.t);
+      if (n !== a && n !== b) { kante(a, n, faktor(a, n)); kante(n, b, faktor(n, b)); s.kette.splice(i, 0, [q.t, n]); }
+    }
+    orte.set(k, n); return n;
+  };
+  return { andocken, X, Z: Zz, nb };
 }
 function kuerzester(N, von, nach) {
   const D = new Map([[von, 0]]), vor = new Map(), H = [[0, von]], fertig = new Set();
@@ -1788,38 +1812,48 @@ function kuerzester(N, von, nach) {
   }
   return null;
 }
-// WEGE[Linie] = [[x, z, x, z, …], …]; neu berechnet, sobald sich Karte oder Fahrplan ändern
+// Wegpunkte (vom Team gesetzt): WP[Linie]["VON>NACH"] = [[x, z], …] – der Weg läuft über diese Stellen
+let WP = {}, wpEdit = null; // wpEdit = { linie, route, daten, wahl, gegen, verlauf } solange bearbeitet wird
+const wpVon = lid => wpEdit?.linie === lid ? wpEdit.daten : WP[lid] || {};
+const haltId = h => String(Array.isArray(h) ? h[0] : h.Id);
+const haltOrt = h => { const s = ST[haltId(h)], p = s && (s.plat[String(Array.isArray(h) ? h[4] : h.Plat)] || s); return p && (p.x || p.z) ? { x: p.x, z: p.z } : null; };
+// Abschnitte einer Route: [{ paar: "VON>NACH", a, b }]
+const abschnitte = R => { const hs = (R?.Stations || []).filter(haltOrt), o = []; for (let i = 1; i < hs.length; i++) { const a = haltOrt(hs[i - 1]), b = haltOrt(hs[i]); if (haltId(hs[i - 1]) !== haltId(hs[i]) && Math.hypot(a.x - b.x, a.z - b.z) >= 1) o.push({ paar: haltId(hs[i - 1]) + ">" + haltId(hs[i]), a, b }); } return o; };
+const wegCache = new Map();
+// Weg eines Abschnitts als Teilstücke zwischen Halt, Wegpunkten und Halt
+function wegTeile(lid, ab) {
+  const pkt = [ab.a, ...(wpVon(lid)[ab.paar] || []).map(([x, z]) => ({ x, z })), ab.b], o = [];
+  for (let i = 1; i < pkt.length; i++) {
+    const p = pkt[i - 1], q = pkt[i], k = [p.x, p.z, q.x, q.z].map(Math.round).join();
+    if (!wegCache.has(k)) {
+      NETZ ||= netzBauen();
+      const n = NETZ.andocken(p.x, p.z), m = NETZ.andocken(q.x, q.z);
+      wegCache.set(k, n != null && n === m ? [NETZ.X[n], NETZ.Z[n], NETZ.X[n], NETZ.Z[n]] : (n != null && m != null && kuerzester(NETZ, n, m)) || [p.x, p.z, q.x, q.z]); // ohne Straße: gerade Linie
+    }
+    o.push(wegCache.get(k));
+  }
+  return o;
+}
+// WEGE[Linie] = [[x, z, x, z, …], …]; neu berechnet, sobald sich Karte, Fahrplan oder Wegpunkte ändern
 function wegeBerechnen() {
   if (!VKARTE?.ebenen?.axis) return null;
-  const halt = h => { const s = ST[Array.isArray(h) ? h[0] : h.Id], p = s && (s.plat[String(Array.isArray(h) ? h[4] : h.Plat)] || s); return p && (p.x || p.z) ? { x: p.x, z: p.z } : null; };
-  const paare = new Map(), linien = {};
+  if (wegCache.size > 5000) wegCache.clear();
+  const neu = {};
   for (const [lid, L] of Object.entries(DB.Linien || {})) {
-    linien[lid] = new Set();
-    for (const R of Object.values(L.Routes || {})) {
-      const hs = (R.Stations || []).map(halt).filter(Boolean);
-      for (let i = 1; i < hs.length; i++) { const a = hs[i - 1], b = hs[i]; if (Math.hypot(a.x - b.x, a.z - b.z) < 1) continue; const k = [a.x, a.z, b.x, b.z].map(Math.round).join(); paare.set(k, [a, b]); linien[lid].add(k); }
-    }
+    const da = new Set();
+    for (const R of Object.values(L.Routes || {})) for (const ab of abschnitte(R)) for (const t of wegTeile(lid, ab)) da.add(t);
+    neu[lid] = [...da];
   }
-  const stand = JSON.stringify(Object.entries(linien).map(([l, s]) => [l, ...s]));
-  if (WEGE && wegeStand === stand) return WEGE;
-  const N = netzBauen(), ort = new Map();
-  for (const ab of paare.values()) for (const p of ab) { // Halt auf die nächste Straße setzen
-    const k = Math.round(p.x) + "," + Math.round(p.z); if (ort.has(k)) continue;
-    const q = N.nahe(p.x, p.z, HALT_WEIT)[0]; ort.set(k, q ? N.auf(q.s, q.t) : null);
-  }
-  for (const s of N.seg) { // Straßenstücke an allen Verbindungen und Halten teilen
-    const p = [[0, N.knoten(s.x0, s.z0)], ...s.schnitt, [1, N.knoten(s.x1, s.z1)]].sort((a, b) => a[0] - b[0]);
-    for (let i = 1; i < p.length; i++) N.kante(p[i - 1][1], p[i][1], N.faktor(p[i - 1][1], p[i][1]));
-  }
-  for (const [a, b] of N.quer) N.kante(a, b);
-  const weg = new Map();
-  for (const [k, [a, b]] of paare) {
-    const na = ort.get(Math.round(a.x) + "," + Math.round(a.z)), nb = ort.get(Math.round(b.x) + "," + Math.round(b.z));
-    weg.set(k, (na != null && nb != null && na !== nb && kuerzester(N, na, nb)) || [a.x, a.z, b.x, b.z]); // ohne Straße: gerade Linie
-  }
-  WEGE = {}; for (const [l, ks] of Object.entries(linien)) WEGE[l] = [...ks].map(k => weg.get(k));
-  wegeStand = stand; vPfade = null;
+  const gleich = WEGE && Object.keys(neu).length === Object.keys(WEGE).length && Object.entries(neu).every(([l, w]) => WEGE[l]?.length === w.length && w.every((t, i) => t === WEGE[l][i]));
+  if (gleich) return WEGE;
+  WEGE = neu;
+  if (vPfade) vPfade.linien = linienPfade(); // nur die Linien neu, die Karte darunter bleibt
   return WEGE;
+}
+function linienPfade() {
+  const o = {};
+  for (const [l, segs] of Object.entries(WEGE || VKARTE.linien || {})) { const p = new Path2D(); for (const a of segs) { p.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1]); } o[l] = p; }
+  return o;
 }
 async function vektorLaden() {
   try {
@@ -1904,6 +1938,7 @@ function adminAnzeigen() {
   $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
+  if (!an && wpEdit) wpEnde(); else wpLeiste();
   if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte"].includes(location.hash)) location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
@@ -2659,6 +2694,117 @@ $("dcAdd").onclick = async () => {
   if (await discordAnfrage({ art: $("dcArt").value, name, discordId })) { $("dcName").value = ""; $("dcId").value = ""; }
 };
 
+// ===================== Fahrweg bearbeiten (angemeldet): Linie auf die richtige Straße ziehen =====================
+const wpRouten = lid => Object.entries(DB.Linien[lid]?.Routes || {}).filter(([, R]) => abschnitte(R).length);
+const wpRoute = () => DB.Linien[wpEdit.linie]?.Routes?.[wpEdit.route];
+const wpName = paar => paar.split(">").map(id => ST[id]?.lang || id).join(" → ");
+const wpLinieAn = lid => { if (!linienAn.has(lid)) { linienAn.add(lid); try { localStorage.setItem("nbus-linien", JSON.stringify([...linienAn])); } catch (e) {} } };
+function wpStart(lid) {
+  wpEdit = { linie: lid, route: wpRouten(lid)[0]?.[0], daten: structuredClone(WP[lid] || {}), wahl: null, gegen: true, verlauf: [], text: "" };
+  folgen = null; wpLinieAn(lid); document.querySelector(".mapwrap").classList.add("bearbeiten"); wpLeiste(); zeigeKarte();
+}
+function wpEnde() { wpEdit = null; document.querySelector(".mapwrap").classList.remove("bearbeiten"); wpLeiste(); if (namen.length) zeigeKarte(); }
+const wpVerwerfen = () => !wpEdit?.verlauf.length || confirm("Änderungen am Fahrweg verwerfen?");
+// Punkte eines Abschnitts setzen, auf Wunsch auch für die Gegenrichtung
+function wpSetzen(paar, pkt) {
+  const D = wpEdit.daten, setz = (k, p) => { if (p.length) D[k] = p; else delete D[k]; };
+  setz(paar, pkt);
+  const zurueck = paar.split(">").reverse().join(">");
+  if (wpEdit.gegen && wpRouten(wpEdit.linie).some(([, R]) => abschnitte(R).some(a => a.paar === zurueck))) setz(zurueck, [...pkt].reverse());
+}
+const wpMerken = () => wpEdit.verlauf.push(JSON.stringify(wpEdit.daten));
+function wpLeiste() {
+  const L = $("wpLeiste"), ids = Object.keys(DB.Linien).filter(l => wpRouten(l).length).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  L.hidden = !admin || !ids.length;
+  if (L.hidden) { L.innerHTML = ""; return; }
+  if (!wpEdit) {
+    L.innerHTML = `<button type="button" id="wpAuf">Fahrweg bearbeiten</button>`;
+    $("wpAuf").onclick = () => wpStart(ids.find(l => linienAn.has(l)) || ids[0]);
+    return;
+  }
+  const w = wpEdit.wahl, geaendert = wpEdit.verlauf.length > 0;
+  L.innerHTML = `<select id="wpLinie" aria-label="Linie">${ids.map(l => `<option value="${esc(l)}"${l === wpEdit.linie ? " selected" : ""}>Linie ${esc(DB.Linien[l].LineText)}</option>`).join("")}</select>
+    <select id="wpRoute" aria-label="Richtung">${wpRouten(wpEdit.linie).map(([r, R]) => { const h = R.Stations; return `<option value="${esc(r)}"${r === wpEdit.route ? " selected" : ""}>${esc(ST[haltId(h[0])]?.kurz || "")} → ${esc(ST[haltId(h.at(-1))]?.kurz || "")} (${esc(r)})</option>`; }).join("")}</select>
+    <label><input type="checkbox" id="wpGegen"${wpEdit.gegen ? " checked" : ""}> Gegenrichtung mit ändern</label>
+    <button type="button" id="wpLoeschen"${w ? "" : " disabled"}>Wegpunkt löschen</button>
+    <button type="button" id="wpZurueck"${geaendert ? "" : " disabled"}>Rückgängig</button>
+    <button type="button" class="an" id="wpSpeichern"${geaendert ? "" : " disabled"}>Speichern</button>
+    <button type="button" id="wpAbbruch">${geaendert ? "Abbrechen" : "Fertig"}</button>
+    <p role="status">${esc(wpEdit.text || (w ? `Wegpunkt gewählt: ${wpName(w.paar)}. Ziehen verschiebt ihn.` : "Zieh die Linie mit Maus oder Finger auf die richtige Straße. Punkt antippen, um ihn zu löschen."))}</p>`;
+  $("wpLinie").onchange = e => { if (!wpVerwerfen()) { wpLeiste(); return; } wpStart(e.target.value); };
+  $("wpRoute").onchange = e => { wpEdit.route = e.target.value; wpEdit.wahl = null; wpLeiste(); zeigeKarte(); };
+  $("wpGegen").onchange = e => { wpEdit.gegen = e.target.checked; };
+  $("wpLoeschen").onclick = () => { const v = wpEdit.wahl; if (!v) return; wpMerken(); wpSetzen(v.paar, (wpEdit.daten[v.paar] || []).filter((_, i) => i !== v.i)); wpEdit.wahl = null; wpEdit.text = ""; wpLeiste(); zeigeKarte(); };
+  $("wpZurueck").onclick = () => { wpEdit.daten = JSON.parse(wpEdit.verlauf.pop()); wpEdit.wahl = null; wpEdit.text = ""; wpLeiste(); zeigeKarte(); };
+  $("wpAbbruch").onclick = () => { if (wpVerwerfen()) wpEnde(); };
+  $("wpSpeichern").onclick = wpSpeichern;
+}
+async function wpSpeichern() {
+  if (!wpEdit || !admin) return;
+  const lid = wpEdit.linie; $("wpSpeichern").disabled = true;
+  try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a?.token) admin = a; } catch (e) {} // in einem anderen Tab neu angemeldet
+  try {
+    const r = await fetch(QUELLE + "/wegpunkte", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify({ linie: lid, wege: wpEdit.daten }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { wpEdit.text = "Anmeldung abgelaufen. Bitte in einem neuen Tab anmelden und hier noch einmal speichern."; }
+    else if (!r.ok) wpEdit.text = "Nicht gespeichert: " + (d.fehler || r.status);
+    else { WP = d.wegpunkte || {}; wpEdit.daten = structuredClone(WP[lid] || {}); wpEdit.verlauf = []; wpEdit.wahl = null; wpEdit.text = "Gespeichert. Alle sehen den neuen Fahrweg."; }
+  } catch (e) { wpEdit.text = "Nicht gespeichert: Worker nicht erreichbar."; }
+  wpLeiste(); zeigeKarte();
+}
+async function wegpunkteLaden() { try { const d = await holen("/wegpunkte"); WP = d.wegpunkte || {}; } catch (e) { /* ohne Wegpunkte: kürzester Weg */ } }
+function wpSvg(P) {
+  let g = "";
+  for (const ab of abschnitte(wpRoute())) for (const t of wegTeile(wpEdit.linie, ab)) { let p = ""; for (let i = 0; i < t.length; i += 2) p += P({ x: t[i], z: t[i + 1] }).map(v => v.toFixed(1)).join(",") + " "; g += `<polyline points="${p}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 6" stroke-linejoin="round" style="pointer-events:none"/>`; }
+  for (const ab of abschnitte(wpRoute())) (wpEdit.daten[ab.paar] || []).forEach(([x, z], i) => { const [a, b] = P({ x, z }), an = wpEdit.wahl?.paar === ab.paar && wpEdit.wahl.i === i; g += `<circle class="wpp" cx="${a}" cy="${b}" r="${an ? 11 : 8}" fill="${an ? "#ffb000" : "#fff"}" stroke="#0b0d10" stroke-width="3" style="cursor:move"/>`; });
+  return g;
+}
+{
+  const svg = $("karte"); let z = null;
+  const welt = e => { const r = svg.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top, x: ansicht.cx + (e.clientX - r.left - r.width / 2) / ansicht.k, z: ansicht.cz + (e.clientY - r.top - r.height / 2) / ansicht.k }; };
+  // Was liegt unter dem Finger? Erst Wegpunkte, dann die Linie
+  const treffer = (m, weit) => {
+    let best = null;
+    const abs = abschnitte(wpRoute());
+    for (const ab of abs) (wpEdit.daten[ab.paar] || []).forEach(([x, y], i) => { const d = Math.hypot(x - m.x, y - m.z) * ansicht.k; if (d < weit + 6 && (!best || d < best.d)) best = { d, paar: ab.paar, i, neu: false }; });
+    if (best) return best;
+    for (const ab of abs) wegTeile(wpEdit.linie, ab).forEach((t, i) => { for (let q = 0; q + 3 < t.length; q += 2) { const dx = t[q + 2] - t[q], dz = t[q + 3] - t[q + 1], l = dx * dx + dz * dz, f = l ? Math.max(0, Math.min(1, ((m.x - t[q]) * dx + (m.z - t[q + 1]) * dz) / l)) : 0, d = Math.hypot(t[q] + dx * f - m.x, t[q + 1] + dz * f - m.z) * ansicht.k; if (d < weit && (!best || d < best.d)) best = { d, paar: ab.paar, i, neu: true }; } });
+    return best;
+  };
+  svg.addEventListener("pointerdown", e => {
+    if (!wpEdit || !ansicht || z || !e.isPrimary || e.button) return;
+    const t = treffer(welt(e), e.pointerType === "mouse" ? 9 : 18); if (!t) return;
+    e.stopImmediatePropagation(); e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    z = { ...t, id: e.pointerId, x: e.clientX, y: e.clientY, bewegt: false };
+  }, true);
+  svg.addEventListener("pointermove", e => {
+    if (!z || !wpEdit || e.pointerId !== z.id) return;
+    e.stopImmediatePropagation();
+    if (!z.bewegt) {
+      if (Math.hypot(e.clientX - z.x, e.clientY - z.y) < 6) return;
+      if (z.neu && (wpEdit.daten[z.paar] || []).length >= 20) { wpEdit.text = "Höchstens 20 Wegpunkte je Abschnitt."; wpLeiste(); z = null; return; }
+      wpMerken(); z.bewegt = true; z.basis = (wpEdit.daten[z.paar] || []).map(p => [...p]); if (z.neu) z.basis.splice(z.i, 0, [0, 0]);
+    }
+    const m = welt(e), pkt = z.basis.map(p => [...p]); pkt[z.i] = [Math.round(m.x), Math.round(m.z)];
+    wpSetzen(z.paar, pkt); wpEdit.wahl = { paar: z.paar, i: z.i }; zeigeKarte();
+  }, true);
+  const los = e => {
+    if (!z || e.pointerId !== z.id) return;
+    e.stopImmediatePropagation();
+    if (wpEdit) {
+      if (!z.bewegt) wpEdit.wahl = z.neu ? null : { paar: z.paar, i: z.i };
+      else { // Punkt auf die Straße setzen, die er getroffen hat
+        const pkt = (wpEdit.daten[z.paar] || []).map(p => [...p]), n = NETZ?.andocken(...pkt[z.i]);
+        if (n != null) { pkt[z.i] = [Math.round(NETZ.X[n]), Math.round(NETZ.Z[n])]; wpSetzen(z.paar, pkt); }
+      }
+      wpEdit.text = "";
+    }
+    z = null; wpLeiste(); zeigeKarte();
+  };
+  svg.addEventListener("pointerup", los, true); svg.addEventListener("pointercancel", los, true);
+}
+addEventListener("beforeunload", e => { if (wpEdit?.verlauf.length) e.preventDefault(); });
+
 // Zoomen und Verschieben
 {
   const svg = $("karte"); let zug = null;
@@ -2912,7 +3058,7 @@ async function fahrplanLaden() {
     if (d && d.Linien && d.Stationen) {
       DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien,
         Baustellen: liste2(d.Baustellen), Stoerungen: liste2(d.Stoerungen), Steigaenderungen: liste2(d.Steigaenderungen) };
-      aufbauen(); hstAuswahl(); steigeFuellen(); mFormFuellen();
+      aufbauen(); hstAuswahl(); steigeFuellen(); mFormFuellen(); if (!wpEdit) wpLeiste();
       $("linienliste").innerHTML = "";
       { const nl = Object.keys(DB.Linien).length; $("datenstand").textContent = `Fahrplan vom Spielserver – ${nl} ${nl === 1 ? "Linie" : "Linien"}, ${namen.length} Haltestellen`; }
       if (letzteSuche) letzteSuche = { ...letzteSuche, a: ST[letzteSuche.a.id] || letzteSuche.a, b: ST[letzteSuche.b.id] || letzteSuche.b };
@@ -2950,8 +3096,8 @@ zeigeErgebnis();
 vektorLaden();
 adminAnzeigen();
 if (quelleOk) {
-  fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden(); prognoseLaden(); inhalteLaden();
-  setInterval(inhalteLaden, 60 * 1000);
+  fahrplanLaden(); echtzeitLaden(); meldungenLaden(); strassenLaden(); prognoseLaden(); inhalteLaden(); wegpunkteLaden();
+  setInterval(inhalteLaden, 60 * 1000); setInterval(wegpunkteLaden, 60 * 1000);
   setInterval(prognoseLaden, 10 * 60 * 1000);
   setInterval(echtzeitLaden, ECHTZEIT_TAKT * 1000);
   setInterval(meldungenLaden, 30 * 1000);

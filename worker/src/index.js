@@ -11,6 +11,8 @@
 // GET  /strassen  (Website)            -> Straßennetz für die Livekarte
 // GET  /meldungen (alle)               -> live eingetragene Störungen, Baustellen, Steigänderungen
 // POST /meldungen (angemeldet)         -> { neu: {...} }, { aendern: id, meldung: {...} } oder { loeschen: id }
+// GET  /wegpunkte (alle)               -> { wegpunkte: { Linie: { "VON>NACH": [[x, z], …] } } } Wegpunkte der Linienwege auf der Karte
+// POST /wegpunkte (angemeldet)         -> { linie, wege: { "VON>NACH": [[x, z], …] } } ersetzt alle Wegpunkte dieser Linie
 // POST /login/discord { token }      -> { token, name, rolle }  token = Admin-Anmeldung vom Bewerbungs-Worker (Discord, mode=intern),
 //      wird über die Service-Bindung BEWERBUNG geprüft. Wer dort Admin ist (ADMIN_DISCORD_IDS / ADMIN_ROLE_IDS), darf hier rein.
 // POST /login     (alt, abgeschaltet)  -> Anmeldung mit Passwort gibt es nicht mehr
@@ -205,6 +207,25 @@ export class Speicher extends DurableObject {
   manuellAktiv() {
     const jetzt = Date.now();
     return this.manuell.filter(m => m.ende > jetzt);
+  }
+  // Wegpunkte der Linienwege: legt fest, über welche Straßen eine Linie zwischen zwei Halten gezeichnet wird
+  async wegpunkte(req) {
+    const alle = (await this.ctx.storage.get("wegpunkte")) || {};
+    if (req.method !== "POST") return json({ wegpunkte: alle });
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const d = await req.json().catch(() => ({})), linie = String(d?.linie ?? "");
+    if (!/^[\w .\/-]{1,20}$/.test(linie) || linie === "__proto__" || !d.wege || typeof d.wege !== "object") return json({ fehler: "Linie oder Wege fehlen" }, 400);
+    const neu = {};
+    for (const [k, pkt] of Object.entries(d.wege).slice(0, 300)) {
+      if (!/^\w{1,20}>\w{1,20}$/.test(k) || !Array.isArray(pkt)) continue;
+      const ok = pkt.slice(0, 20).filter(q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isFinite(v) && Math.abs(v) < 1e6)).map(q => q.map(Math.round));
+      if (ok.length) neu[k] = ok;
+    }
+    if (Object.keys(neu).length) alle[linie] = neu; else delete alle[linie];
+    if (Object.keys(alle).length > 200 || JSON.stringify(alle).length > 100000) return json({ fehler: "zu viele Wegpunkte" }, 400);
+    await this.ctx.storage.put("wegpunkte", alle);
+    return json({ ok: true, wegpunkte: alle });
   }
   async manuellPost(req) {
     const s = await this.sitzung(req);
@@ -661,6 +682,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     if (pfad === "/prognose") return json({ prognose: this.prognose, wetter: this.wetter ? this.wetter.zustand : null });
     if (pfad === "/manuell") return this.manuellPost(req);
+    if (pfad === "/wegpunkte") return this.wegpunkte(req);
     if (pfad === "/dienstplan") return this.dienstplan(req);
     if (pfad === "/" || pfad === "/datenzentrale") return this.infoSeite();
     if (pfad === "/echtzeit") {
@@ -718,7 +740,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
