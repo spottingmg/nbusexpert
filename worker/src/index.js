@@ -37,6 +37,7 @@
 // GET  /bild/<id> (alle)               -> Foto
 // GET  /archiv  (angemeldet)           -> { tage: ["2026-12-21", …] } Betriebstage mit gespeicherter Echtzeit (neueste zuerst)
 // GET  /archiv?tag=JJJJ-MM-TT (angem.) -> { tag, fahrten: { Umlauf: { Linie, Route, Fahrzeug, Fahrer, Ist, IstAn, Verspaetung, … } } }
+// GET  /verlauf (alle)                 -> { tage } bzw. ?tag=JJJJ-MM-TT -> { tag, fahrten } wie /archiv, aber ohne Fahrerdaten
 //      Betriebstag = Berliner Datum, Fahrten zwischen 0 und 3 Uhr zählen zum Vortag. Aufbewahrung ARCHIV_TAGE (0 = unbegrenzt).
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
@@ -142,9 +143,8 @@ export class Speicher extends DurableObject {
       for (const k of Object.keys(this.archivZuletzt)) if (!liste.slice(-2).includes(k.split(":")[1])) delete this.archivZuletzt[k];
     }
   }
-  async archiv(req) {
-    const s = await this.sitzung(req);
-    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+  async archiv(req, oeffentlich = false) {
+    if (!oeffentlich && !(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
     const tag = new URL(req.url).searchParams.get("tag");
     if (!tag) {
       const tage = new Set((await this.ctx.storage.get("archivtage")) || []);
@@ -156,6 +156,11 @@ export class Speicher extends DurableObject {
     const fahrten = {};
     for (const [k, v] of m) fahrten[k.split(":")[2]] = v;
     for (const [k, v] of Object.entries(this.archivOffen || {})) if (k.split(":")[1] === tag) fahrten[k.split(":")[2]] = v;
+    if (oeffentlich) { // für Fahrgäste: nur, was /echtzeit am Tag selbst auch gezeigt hat, nie Fahrer oder Dienst
+      const felder = ["Linie", "Route", "Fahrzeug", "Ist", "IstAn", "Verspaetung", "VerspaetungSek", "Station", "beendet", "Fertig"];
+      const nur = o => Object.fromEntries(felder.filter(x => o[x] !== undefined).map(x => [x, o[x]]));
+      for (const [u, v] of Object.entries(fahrten)) fahrten[u] = { ...nur(v), ...(v.Ersetzt && typeof v.Ersetzt === "object" ? { Ersetzt: { ...nur(v.Ersetzt), EntfallAb: v.Ersetzt.EntfallAb } } : {}) };
+    }
     return json({ tag, fahrten });
   }
 
@@ -649,6 +654,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/login") return this.login(req);
     if (pfad === "/login/discord") return this.loginDiscord(req);
     if (pfad === "/archiv") return this.archiv(req);
+    if (pfad === "/verlauf") return this.archiv(req, true);
     if (pfad === "/logout") { const s = await this.sitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
     if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
@@ -740,7 +746,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
