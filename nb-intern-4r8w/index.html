@@ -1213,7 +1213,7 @@ function wetterFaktor() {
 }
 // ===================== Folgefahrt: Echtzeit auch für die nächste Fahrt des Busses (NextTrip) =====================
 // Der Bus meldet nur seine aktuelle Fahrt. Die nächste beginnt frühestens nach Ankunft + Wendezeit, nie vor Plan.
-const FOLGE_FAHRTEN = 1;  // so viele Fahrten nach der aktuellen bekommen Echtzeit
+const FOLGE_FAHRTEN = 2;  // so viele Fahrten nach der aktuellen bekommen Echtzeit
 const WENDE_MIN = 2;      // Mindestwendezeit in Minuten (ist im Fahrplan weniger vorgesehen, gilt der Fahrplan)
 let FOLGE = {};           // [Umlauf] = Echtzeit, abgeleitet von der Fahrt davor
 function folgenBilden() {
@@ -1226,7 +1226,7 @@ function folgenBilden() {
       const f = vor.next ? fahrt(String(vor.next)) : null;
       if (!f || RT[f.id] || FOLGE[f.id] || stoerung(f).ausfall) break;
       if (diff(f.start % 1440, vor.ende % 1440) < -1) break; // Fahrplanfehler: Folgefahrt beginnt vor der Ankunft
-      ve = FOLGE[f.id] = { Station: 0, Verspaetung: 0, VerspaetungSek: 0, Fahrzeug: e.Fahrzeug, Stand: e.Stand, beendet: false, folge: { vor, ve } };
+      ve = FOLGE[f.id] = { Station: 0, Verspaetung: 0, VerspaetungSek: 0, Fahrzeug: e.Fahrzeug, Stand: e.Stand, beendet: false, folge: { vor, ve, jetzt: u } };
       vor = f;
     }
   }
@@ -1446,7 +1446,7 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   const ausfall = stoerung(f).ausfall;
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
-  $("dInfo").innerHTML = (e?.folge ? `Echtzeit: Wagen ${esc(e.Fahrzeug)} fährt noch Fahrt ${esc(e.folge.vor.id)} Richtung ${esc(e.folge.vor.ziel)} und danach diese Fahrt – ${vText(aktuell(f, e))}` : e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)}${zielVon(e.Fahrzeug) ? ` – Ziel: ${esc(zielVon(e.Fahrzeug))}` : ""} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (standZeit ? ` – Stand ${standZeit}` : "");
+  $("dInfo").innerHTML = (e?.folge ? `Echtzeit: Wagen ${esc(e.Fahrzeug)} fährt gerade Fahrt ${esc(e.folge.jetzt)} Richtung ${esc(fahrt(e.folge.jetzt)?.ziel || "")}, diese Fahrt ist die ${e.folge.vor.id === e.folge.jetzt ? "nächste" : "übernächste"} – ${vText(aktuell(f, e))}` : e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (standZeit ? ` – Stand ${standZeit}` : "");
   if (haupt?.Ersetzt && !alt) $("dInfo").innerHTML = `<b class="sonder">Sonderfahrt</b> ab ${esc(ST[f.halte[Math.min(+haupt.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang || "")} – ` + $("dInfo").innerHTML;
   if (alt) $("dInfo").innerHTML = `Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
   const man = manuellFuer(f);
@@ -1608,7 +1608,7 @@ function zeigeKarte() {
   const leit = location.hash === "#leitstelle" && !!admin;
   for (const [lid, L] of Object.entries(DB.Linien)) {
     if (!linienAn.has(lid)) continue; // Linienverläufe nur, wenn oben ausgewählt
-    if (VKARTE?.linien?.[lid]) continue; // echter Fahrweg kommt aus der Vektorkarte
+    if (VKARTE && (WEGE || VKARTE.linien)?.[lid]) continue; // Fahrweg über die Straßen kommt aus der Vektorkarte
     for (const R0 of Object.values(L.Routes || {})) {
       const pts = (R0.Stations || []).map(h => ST[Array.isArray(h) ? h[0] : h.Id]).filter(Boolean).map(s => P(s).map(v => v.toFixed(1)).join(",")).join(" ");
       g += `<polyline points="${pts}" fill="none" stroke="var(--bg)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
@@ -1677,13 +1677,14 @@ function vektorPfade() {
     pfade[name] = p;
   }
   pfade.linien = {};
-  for (const [l, segs] of Object.entries(VKARTE.linien || {})) { const p = new Path2D(); segs.forEach(a => poly(p, a, false)); pfade.linien[l] = p; }
-  if (VKARTE.direkt?.length) { pfade.direkt = new Path2D(); poly(pfade.direkt, VKARTE.direkt, false); }
+  for (const [l, segs] of Object.entries(WEGE || VKARTE.linien || {})) { const p = new Path2D(); segs.forEach(a => poly(p, a, false)); pfade.linien[l] = p; }
+  if (!WEGE && VKARTE.direkt?.length) { pfade.direkt = new Path2D(); poly(pfade.direkt, VKARTE.direkt, false); }
   return pfade;
 }
 const dunkel = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
 function vektorZeichnen(c, W, H, dpr) {
   if (!VKARTE) return false;
+  if (linienAn.size) { try { wegeBerechnen(); } catch (e) { console.warn("Fahrwege:", e); } }
   if (!vPfade) vPfade = vektorPfade();
   const { cx, cz, k } = ansicht, nacht = dunkel();
   c.save();
@@ -1716,6 +1717,109 @@ function vektorZeichnen(c, W, H, dpr) {
     c.restore();
   }
   return true;
+}
+// ===================== Fahrwege: kürzester Straßenweg von Halt zu Halt, für jede Linie automatisch =====================
+// Straßennetz = Mittellinien der Karte (axis); wo sie fehlen (z. B. ZOB), ergänzen die Straßen und Fahrwege der Fahrerkarte.
+const NETZ_RAND = 45, NETZ_DOPPELT = 14, HALT_WEIT = 260; // Studs: Straßen verbinden / als gleiche Straße zählen / Halt zu weit weg
+const NEBENSTRASSE = 1.3; // Straßen ohne eingezeichneten Linienweg zählen länger, damit Busse auf den Hauptstraßen bleiben
+let NETZ = null, WEGE = null, wegeStand = "";
+function netzBauen() {
+  const seg = [], Z = 200, gitter = new Map();
+  const zellen = (x0, z0, x1, z1, r) => { const o = []; for (let i = Math.floor((Math.min(x0, x1) - r) / Z); i <= Math.floor((Math.max(x0, x1) + r) / Z); i++) for (let j = Math.floor((Math.min(z0, z1) - r) / Z); j <= Math.floor((Math.max(z0, z1) + r) / Z); j++) o.push(i + "," + j); return o; };
+  const lot = (s, x, z) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, t = Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / s.l / s.l)); return { t, d: Math.hypot(s.x0 + dx * t - x, s.z0 + dz * t - z) }; };
+  const nahe = (x, z, r, ohne) => { const o = new Set(); for (const c of zellen(x, z, x, z, r)) for (const s of gitter.get(c) || []) if (s.weg !== ohne) o.add(s); return [...o].map(s => ({ s, ...lot(s, x, z) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d); };
+  let weg = 0;
+  const dazu = (a, pruefen) => {
+    const teile = [];
+    for (let i = 0; i + 3 < a.length; i += 2) {
+      const l = Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]); if (l < 0.5) continue;
+      const n = pruefen ? Math.max(1, Math.ceil(l / 60)) : 1; // lange Stücke teilen, damit nur Fehlendes ergänzt wird
+      for (let k = 0; k < n; k++) {
+        const x0 = a[i] + (a[i + 2] - a[i]) * k / n, z0 = a[i + 1] + (a[i + 3] - a[i + 1]) * k / n, x1 = a[i] + (a[i + 2] - a[i]) * (k + 1) / n, z1 = a[i + 1] + (a[i + 3] - a[i + 1]) * (k + 1) / n;
+        if (pruefen && nahe((x0 + x1) / 2, (z0 + z1) / 2, NETZ_DOPPELT).length) continue;
+        teile.push({ x0, z0, x1, z1, l: l / n, weg, schnitt: [] });
+      }
+    }
+    for (const s of teile) { seg.push(s); for (const c of zellen(s.x0, s.z0, s.x1, s.z1, 0)) { if (!gitter.has(c)) gitter.set(c, []); gitter.get(c).push(s); } }
+    weg++;
+  };
+  for (const a of VKARTE.ebenen.axis || []) dazu(a, false);
+  for (const [, a] of VKARTE.strassen || []) dazu(a, true);
+  for (const l of Object.values(VKARTE.linien || {})) for (const a of l) dazu(a, true);
+  // Liegt das Straßenstück auf einem eingezeichneten Linienweg?
+  const wegPunkte = new Set(), G = 25;
+  for (const l of Object.values(VKARTE.linien || {})) for (const a of l) for (let i = 0; i + 3 < a.length; i += 2) {
+    const n = Math.max(1, Math.ceil(Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]) / 12));
+    for (let k = 0; k <= n; k++) wegPunkte.add(Math.floor((a[i] + (a[i + 2] - a[i]) * k / n) / G) + "," + Math.floor((a[i + 1] + (a[i + 3] - a[i + 1]) * k / n) / G));
+  }
+  const amWeg = (x, z) => { const i = Math.floor(x / G), j = Math.floor(z / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (wegPunkte.has((i + a) + "," + (j + b))) return true; return false; };
+  const faktor = (a, b) => amWeg((X[a] + X[b]) / 2, (Zz[a] + Zz[b]) / 2) ? 1 : NEBENSTRASSE;
+  // Knoten = Punkte (auf 1 Stud gerundet); Straßen verbinden sich an Kreuzungen und wo ein Ende eine andere Straße berührt
+  const id = new Map(), X = [], Zz = [], nb = [];
+  const knoten = (x, z) => { const k = Math.round(x) + "," + Math.round(z); let i = id.get(k); if (i == null) { i = X.length; id.set(k, i); X.push(x); Zz.push(z); nb.push([]); } return i; };
+  const kante = (a, b, faktor = 1) => { if (a !== b) { const d = Math.hypot(X[a] - X[b], Zz[a] - Zz[b]) * faktor; nb[a].push([b, d]); nb[b].push([a, d]); } };
+  const auf = (s, t) => { const n = knoten(s.x0 + (s.x1 - s.x0) * t, s.z0 + (s.z1 - s.z0) * t); s.schnitt.push([t, n]); return n; };
+  const quer = [], grad = new Map(), key = (x, z) => Math.round(x) + "," + Math.round(z);
+  for (const s of seg) for (const k of [key(s.x0, s.z0), key(s.x1, s.z1)]) grad.set(k, (grad.get(k) || 0) + 1);
+  for (const s of seg) {
+    for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z1]]) {
+      const ende = grad.get(key(x, z)) === 1, gesehen = new Set();
+      for (const q of nahe(x, z, ende ? NETZ_RAND : 2, s.weg)) { if (gesehen.has(q.s.weg)) continue; gesehen.add(q.s.weg); quer.push([knoten(x, z), auf(q.s, q.t)]); }
+      if (ende) for (const q of nahe(x, z, NETZ_RAND)) if (q.s.weg === s.weg && q.d < 2 && q.s !== s) quer.push([knoten(x, z), auf(q.s, q.t)]); // Schleife in sich
+    }
+    const da = new Set(); for (const c of zellen(s.x0, s.z0, s.x1, s.z1, 0)) for (const o of gitter.get(c) || []) da.add(o);
+    for (const o of da) { // Kreuzung zweier Straßenstücke
+      if (o === s || o.weg <= s.weg) continue;
+      const ax = s.x1 - s.x0, az = s.z1 - s.z0, bx = o.x1 - o.x0, bz = o.z1 - o.z0, n = ax * bz - az * bx; if (Math.abs(n) < 1e-6) continue;
+      const t = ((o.x0 - s.x0) * bz - (o.z0 - s.z0) * bx) / n, u = ((o.x0 - s.x0) * az - (o.z0 - s.z0) * ax) / n;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) quer.push([auf(s, t), auf(o, u)]);
+    }
+  }
+  return { seg, nahe, knoten, kante, faktor, auf, quer, X, Z: Zz, nb };
+}
+function kuerzester(N, von, nach) {
+  const D = new Map([[von, 0]]), vor = new Map(), H = [[0, von]], fertig = new Set();
+  const rein = e => { let i = H.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+  const raus = () => { const o = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (;;) { let k = 2 * i + 1; if (k >= H.length) break; if (k + 1 < H.length && H[k + 1][0] < H[k][0]) k++; if (H[i][0] <= H[k][0]) break; [H[k], H[i]] = [H[i], H[k]]; i = k; } } return o; };
+  while (H.length) {
+    const [d, n] = raus(); if (fertig.has(n)) continue; fertig.add(n);
+    if (n === nach) { const w = []; for (let k = n; k != null; k = vor.get(k)) w.push(N.X[k], N.Z[k]); const o = []; for (let i = w.length - 2; i >= 0; i -= 2) o.push(w[i], w[i + 1]); return o; }
+    for (const [m, l] of N.nb[n]) if (d + l < (D.get(m) ?? Infinity)) { D.set(m, d + l); vor.set(m, n); rein([d + l, m]); }
+  }
+  return null;
+}
+// WEGE[Linie] = [[x, z, x, z, …], …]; neu berechnet, sobald sich Karte oder Fahrplan ändern
+function wegeBerechnen() {
+  if (!VKARTE?.ebenen?.axis) return null;
+  const halt = h => { const s = ST[Array.isArray(h) ? h[0] : h.Id], p = s && (s.plat[String(Array.isArray(h) ? h[4] : h.Plat)] || s); return p && (p.x || p.z) ? { x: p.x, z: p.z } : null; };
+  const paare = new Map(), linien = {};
+  for (const [lid, L] of Object.entries(DB.Linien || {})) {
+    linien[lid] = new Set();
+    for (const R of Object.values(L.Routes || {})) {
+      const hs = (R.Stations || []).map(halt).filter(Boolean);
+      for (let i = 1; i < hs.length; i++) { const a = hs[i - 1], b = hs[i]; if (Math.hypot(a.x - b.x, a.z - b.z) < 1) continue; const k = [a.x, a.z, b.x, b.z].map(Math.round).join(); paare.set(k, [a, b]); linien[lid].add(k); }
+    }
+  }
+  const stand = JSON.stringify(Object.entries(linien).map(([l, s]) => [l, ...s]));
+  if (WEGE && wegeStand === stand) return WEGE;
+  const N = netzBauen(), ort = new Map();
+  for (const ab of paare.values()) for (const p of ab) { // Halt auf die nächste Straße setzen
+    const k = Math.round(p.x) + "," + Math.round(p.z); if (ort.has(k)) continue;
+    const q = N.nahe(p.x, p.z, HALT_WEIT)[0]; ort.set(k, q ? N.auf(q.s, q.t) : null);
+  }
+  for (const s of N.seg) { // Straßenstücke an allen Verbindungen und Halten teilen
+    const p = [[0, N.knoten(s.x0, s.z0)], ...s.schnitt, [1, N.knoten(s.x1, s.z1)]].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < p.length; i++) N.kante(p[i - 1][1], p[i][1], N.faktor(p[i - 1][1], p[i][1]));
+  }
+  for (const [a, b] of N.quer) N.kante(a, b);
+  const weg = new Map();
+  for (const [k, [a, b]] of paare) {
+    const na = ort.get(Math.round(a.x) + "," + Math.round(a.z)), nb = ort.get(Math.round(b.x) + "," + Math.round(b.z));
+    weg.set(k, (na != null && nb != null && na !== nb && kuerzester(N, na, nb)) || [a.x, a.z, b.x, b.z]); // ohne Straße: gerade Linie
+  }
+  WEGE = {}; for (const [l, ks] of Object.entries(linien)) WEGE[l] = [...ks].map(k => weg.get(k));
+  wegeStand = stand; vPfade = null;
+  return WEGE;
 }
 async function vektorLaden() {
   try {
