@@ -357,12 +357,12 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <p class="hint">Eigene Prognose für Fahrten und Abschnitte, z. B. bei Stau oder spontanen Sperrungen. Sie geht der automatischen Prognose vor und gilt für Fahrgäste sofort. Fahrgäste sehen sie wie eine normale Prognose (nur der Grund steht als „Verzögerung“ im Fahrtverlauf); nur hier in der Leitstelle ist sie gepunktet unterstrichen.</p>
     <div class="pform">
       <label class="fld"><span>Linie</span><select id="mLinie"></select></label>
-      <label class="fld"><span>Art</span><select id="mArt"><option value="plus">braucht länger (+ Min)</option><option value="fest">Verspätung mindestens</option></select></label>
+      <label class="fld"><span>Art</span><select id="manArt"><option value="plus">braucht länger (+ Min)</option><option value="fest">Verspätung mindestens</option></select></label>
       <label class="fld"><span>Minuten</span><input id="mMin" type="number" step="1" min="-30" max="240" value="2"></label>
       <label class="fld"><span>ab Halt</span><select id="mAb"></select></label>
-      <label class="fld"><span>bis Halt</span><select id="mBis"></select></label>
+      <label class="fld"><span>bis Halt</span><select id="manBis"></select></label>
       <label class="fld"><span>gültig</span><select id="mDauer"><option value="30">30 Minuten</option><option value="60">1 Stunde</option><option value="120" selected>2 Stunden</option><option value="240">4 Stunden</option><option value="480">8 Stunden</option></select></label>
-      <label class="fld breit"><span>Grund (für Fahrgäste)</span><input id="mGrund" placeholder="z. B. Stau auf der Bundesstraße" maxlength="120"></label>
+      <label class="fld breit"><span>Grund (für Fahrgäste)</span><input id="manGrund" placeholder="z. B. Stau auf der Bundesstraße" maxlength="120"></label>
       <div class="fld breit"><span>Fahrten</span>
         <div class="seg" role="radiogroup" aria-label="Welche Fahrten">
           <label><input type="radio" name="mUmfang" value="eine" checked> eine Fahrt</label>
@@ -370,7 +370,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
           <label><input type="radio" name="mUmfang" value="alle"> alle Fahrten der Linie</label>
         </div>
         <select id="mFahrt" aria-label="Fahrt auswählen"></select>
-        <select id="mFahrten" multiple size="7" hidden aria-label="Fahrten auswählen (Strg/Cmd für mehrere)"></select>
+        <select id="manFahrten" multiple size="7" hidden aria-label="Fahrten auswählen (Strg/Cmd für mehrere)"></select>
       </div>
     </div>
     <div class="knopfzeile"><button type="button" class="jetzt" id="mAdd">Prognose eintragen</button><span class="hint" id="mMeldung"></span></div>
@@ -577,11 +577,11 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <label class="tog nur-s"><input type="checkbox" id="mAusfall"> Fahrten fallen aus</label>
       <div class="fld nur-s"><label for="mFahrten">Nur diese Fahrten (Umlaufnummern)</label><input id="mFahrten" placeholder="z. B. 349041, 349042"></div>
       <div class="fld nur-s"><label for="mKurse">oder nur diese Kurse (gilt nur ohne Fahrten)</label><input id="mKurse" placeholder="z. B. 08"></div>
-      <div class="fld nur-s"><label>Teilausfall: Halt entfällt an (nur bei den gewählten Fahrten)</label><div class="chips" id="mEntfallS"></div></div>
+      <div class="fld nur-s"><label id="mEntfallSL">Teilausfall: Halt entfällt an (nur bei den gewählten Fahrten)</label><div class="hliste" id="mEntfallS" role="group" aria-labelledby="mEntfallSL"></div></div>
       <p class="hint nur-s">Fahrten eingetragen → nur diese Fahrten. Sonst Kurse → alle Fahrten dieser Kurse. Sonst die ganze Linie.</p>
       <div class="fld nur-b"><label for="mTitel">Überschrift</label><input id="mTitel" placeholder="z. B. Bauarbeiten Koppelweg"></div>
       <div class="fld nur-b"><label for="mText">Beschreibung</label><input id="mText" placeholder="z. B. Bitte Eichenplatz nutzen"></div>
-      <div class="fld nur-b"><label>Halt entfällt an</label><div class="chips" id="mEntfall"></div></div>
+      <div class="fld nur-b"><label id="mEntfallL">Halt entfällt an</label><div class="hliste" id="mEntfall" role="group" aria-labelledby="mEntfallL"></div></div>
       <div class="fld nur-t"><label for="mStation">Haltestelle</label><select id="mStation"></select></div>
       <div class="row2 nur-t"><div class="fld"><label for="mSteig">Neuer Steig</label><input id="mSteig" placeholder="z. B. 3"></div><div class="fld"><label for="mLinienT">Linien (leer = alle)</label><input id="mLinienT" placeholder="z. B. 349"></div></div>
       <div class="row2"><div class="fld"><label for="mVon">Von</label><input id="mVon" type="date"></div><div class="fld"><label for="mBis">Bis</label><input id="mBis" type="date"></div></div>
@@ -606,6 +606,11 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .nutzer{margin-top:24px;border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;max-width:640px}
 .nutzer[hidden]{display:none}.nutzer h2{font-size:20px}.nutzer .chips button{border:0;background:none;cursor:pointer;color:var(--rot);font-size:16px;padding:0 0 0 4px}
 @media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.fld .hliste{border:1px solid var(--line);border-radius:4px;background:var(--panel);max-height:330px;overflow-y:auto}
+.fld .hliste label{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;margin:0;font-size:15px;line-height:1.3;color:var(--ink);cursor:pointer}
+.fld .hliste label+label{border-top:1px solid var(--line)}
+.fld .hliste label:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.fld .hliste label:has(input:checked){background:color-mix(in srgb,var(--ink) 11%,transparent);font-weight:600}
+.fld .hliste input[type=checkbox]{width:20px;height:20px;min-width:20px;flex:none;padding:0;margin:0;accent-color:var(--acc)}
 .mform{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:20px}
 .mform h2{font-size:20px;margin-bottom:4px}
 .mform[data-art=Stoerungen] .nur-b:not(.nur-s),.mform[data-art=Stoerungen] .nur-t{display:none}
@@ -2430,21 +2435,21 @@ function manHalte(erzwingen = false) {
   for (const R of Object.values(DB.Linien[l]?.Routes || {})) for (const x of R.Stations || []) { const id = Array.isArray(x) ? x[0] : x.Id; if (ST[id] && !halte.includes(id)) halte.push(id); }
   const opt = halte.map(id => `<option value="${esc(id)}">${esc(ST[id].lang)}</option>`).join("");
   if ($("mAb").dataset.l !== l || erzwingen) {
-    $("mAb").innerHTML = `<option value="">Start der Fahrt</option>` + opt; $("mBis").innerHTML = `<option value="">Ende der Fahrt</option>` + opt;
+    $("mAb").innerHTML = `<option value="">Start der Fahrt</option>` + opt; $("manBis").innerHTML = `<option value="">Ende der Fahrt</option>` + opt;
     $("mAb").dataset.l = l;
     // Fahrten: laufende und alle weiteren bis Betriebsschluss (laufende zuerst markiert)
     const t = jetzt();
     const fs = FAHRTEN.filter(f => f.linie === l && f.ende >= t - 5).sort((a, b) => a.start - b.start);
     const html = fs.map(f => `<option value="${esc(f.id)}">${hm(f.start)} ${esc(ST[f.halte[0].st]?.kurz || "")} → ${esc(f.ziel)} – Kurs ${esc(f.kurs)} – ${esc(f.id)}${RT[f.id] && !RT[f.id].beendet ? ` – läuft (Wagen ${esc(RT[f.id].Fahrzeug || "?")})` : ""}</option>`).join("") || `<option value="" disabled>heute keine Fahrten mehr</option>`;
-    const alt1 = $("mFahrt").value, altN = [...$("mFahrten").selectedOptions].map(o => o.value);
-    $("mFahrt").innerHTML = html; $("mFahrten").innerHTML = html;
+    const alt1 = $("mFahrt").value, altN = [...$("manFahrten").selectedOptions].map(o => o.value);
+    $("mFahrt").innerHTML = html; $("manFahrten").innerHTML = html;
     if (alt1 && fs.some(f => f.id === alt1)) $("mFahrt").value = alt1;
-    for (const o of $("mFahrten").options) o.selected = altN.includes(o.value);
+    for (const o of $("manFahrten").options) o.selected = altN.includes(o.value);
   }
 }
 $("mLinie").onchange = () => manHalte();
 const manUmfang = () => document.querySelector('input[name=mUmfang]:checked').value;
-function manUmfangZeigen() { const u = manUmfang(); $("mFahrt").hidden = u !== "eine"; $("mFahrten").hidden = u !== "mehrere"; }
+function manUmfangZeigen() { const u = manUmfang(); $("mFahrt").hidden = u !== "eine"; $("manFahrten").hidden = u !== "mehrere"; }
 document.querySelectorAll("input[name=mUmfang]").forEach(r => r.onchange = manUmfangZeigen);
 // aus dem Fahrtverlauf: Formular mit dieser Fahrt und dem nächsten Halt vorbelegen
 function manFuerFahrt(f) {
@@ -2454,7 +2459,7 @@ function manFuerFahrt(f) {
   document.querySelector('input[name=mUmfang][value=eine]').checked = true; manUmfangZeigen();
   $("mFahrt").value = f.id;
   const e = RT[f.id], k = e && !e.beendet ? Math.min(+e.Station || 0, f.halte.length - 1) : 0;
-  $("mAb").value = k > 0 ? f.halte[k].st : ""; $("mBis").value = "";
+  $("mAb").value = k > 0 ? f.halte[k].st : ""; $("manBis").value = "";
   $("manBox").scrollIntoView({ behavior: "smooth", block: "start" });
   setTimeout(() => $("mMin").focus(), 350);
 }
@@ -2478,11 +2483,11 @@ async function manSenden(body) {
 }
 $("mAdd").onclick = () => {
   const u = manUmfang();
-  const fahrten = u === "alle" ? [] : u === "eine" ? [$("mFahrt").value].filter(Boolean) : [...$("mFahrten").selectedOptions].map(o => o.value);
+  const fahrten = u === "alle" ? [] : u === "eine" ? [$("mFahrt").value].filter(Boolean) : [...$("manFahrten").selectedOptions].map(o => o.value);
   if (u !== "alle" && !fahrten.length) { $("mMeldung").textContent = u === "eine" ? "Fahrt auswählen." : "Mindestens eine Fahrt auswählen (Strg/Cmd für mehrere)."; return; }
   const min = +$("mMin").value;
   if (!min) { $("mMeldung").textContent = "Minuten eintragen."; return; }
-  manSenden({ neu: { linie: $("mLinie").value, fahrten, ab: $("mAb").value, bis: $("mBis").value, art: $("mArt").value, min, grund: $("mGrund").value.trim(), ende: Date.now() + +$("mDauer").value * 60000 } });
+  manSenden({ neu: { linie: $("mLinie").value, fahrten, ab: $("mAb").value, bis: $("manBis").value, art: $("manArt").value, min, grund: $("manGrund").value.trim(), ende: Date.now() + +$("mDauer").value * 60000 } });
 };
 
 // ===================== Dienstplan (Shiftplan) =====================
