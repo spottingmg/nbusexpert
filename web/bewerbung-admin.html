@@ -240,7 +240,7 @@ function sammelLeiste() {
   L.hidden = !n;
   if (!n) { L.innerHTML = ""; return; }
   const fertig = rows.filter(r => gewaehlt.has(r.id)).every(r => r.status === "accepted");
-  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act">${fertig ? '<button class="btn mini" id="sMsg">Nachricht senden</button><button class="btn sec mini" id="sJa">Rolle erneut vergeben</button>' : '<button class="btn gruen mini" id="sJa">Annehmen</button>'}<button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
+  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act">${fertig ? '<button class="btn mini" id="sMsg">Nachricht schreiben</button><button class="btn sec mini" id="sJa">Rolle erneut vergeben</button>' : '<button class="btn gruen mini" id="sJa">Annehmen</button>'}<button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
   if (fertig) $("sMsg").onclick = () => sammelFragen("nachricht");
   $("sJa").onclick = () => sammelFragen("accepted"); $("sNein").onclick = () => sammelFragen("rejected");
   $("sWeg").onclick = () => { gewaehlt.clear(); liste(); };
@@ -253,38 +253,43 @@ function sammelFragen(d) {
     <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "submitted" || msg ? "" : ` – ${r.status === "expired" ? "Zeit abgelaufen" : r.status === "accepted" ? "schon angenommen" : "schon abgelehnt"}`}${r.red && !msg ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
     <div id="sForm">${d === "accepted" ? '<p class="hint">Die Fahrer-Rolle wird automatisch vergeben.</p>' : ""}
     <label class="hint" for="sText">${nein ? "Nachricht an die Bewerber (optional, sehen sie auf der Bewerbungsseite)" : `Nachricht in #Bewerbungen${msg ? "" : " (leer = keine Nachricht)"}`}</label><textarea id="sText" maxlength="${nein ? 600 : 1500}"></textarea>
-    ${nein ? "" : `<p class="hint" style="margin:8px 0 0">Darunter werden automatisch gepingt: <b>${wahl.map(r => esc(kurzname(r))).join(", ")}</b><br>Absender: dein Discord-Name und dein Profilbild.</p>`}</div>
+    ${nein ? "" : `<p class="hint" style="margin:8px 0 0">Darunter werden automatisch gepingt: <b>${wahl.map(r => esc(kurzname(r))).join(", ")}</b><br>Du bekommst den fertigen Text zum Kopieren und postest ihn selbst.</p>`}</div>
     <p class="err" id="sErr" role="alert" hidden></p>
     <div class="act"><button class="btn ${msg ? "" : nein ? "rot" : "gruen"}" id="sLos"></button><button class="btn sec" id="sAb">Abbrechen</button></div>`;
   const los = $("sLos"), knopf = () => {
     const t = $("sText").value.trim();
-    los.textContent = msg ? "Nachricht senden" : nein ? `${wer} ablehnen` : t ? "Annehmen und Nachricht senden" : `${wer} annehmen`;
+    los.textContent = msg ? "Weiter" : nein ? `${wer} ablehnen` : t ? "Annehmen und weiter" : `${wer} annehmen`;
     los.disabled = msg && !t;
   };
   $("sText").oninput = knopf; knopf();
   D.oncancel = e => { if (sammelLaeuft) e.preventDefault(); };
   $("sAb").onclick = () => D.close();
-  los.onclick = () => msg ? sammelNachricht(wahl.map(r => r.id)) : sammelStart(d, wahl);
+  los.onclick = () => msg ? kopieZeigen(wahl.map(r => r.id)) : sammelStart(d, wahl);
   D.showModal();
 }
 function sammelSperren(an) { sammelLaeuft = an; $("sLos").disabled = $("sAb").disabled = $("sText").disabled = an; }
 async function sammelNeu() { await laden(); await meNeu(); if (sel) detail(sel); else start(); }
-// Sammelnachricht in #Bewerbungen; bei Fehler bleibt der Text stehen und kann erneut gesendet werden
-async function sammelNachricht(ids, titel = "") {
-  if (sammelLaeuft) return;
-  sammelSperren(true); $("sErr").hidden = true; $("sLos").textContent = "Wird gesendet …";
-  try {
-    const r = await api("/api/admin/action", { action: "channel_message", ids, text: $("sText").value.trim() });
-    sammelSperren(false); ids.forEach(id => gewaehlt.delete(id));
-    $("sTitel").textContent = `${titel}Nachricht gesendet, ${r.erwaehnt} gepingt`;
-    $("sLos").hidden = $("sForm").hidden = true; $("sAb").textContent = "Schließen";
-    await sammelNeu();
-  } catch (e) {
-    sammelLaeuft = false; if (!tok) return $("sdlg").close();
-    sammelSperren(false); $("sErr").hidden = false; $("sErr").textContent = e.message;
-    $("sLos").textContent = "Nachricht erneut senden"; $("sLos").onclick = () => sammelNachricht(ids, titel); $("sText").oninput = null;
-    $("sAb").textContent = "Schließen";
-  }
+// Fertige Nachricht mit Pings zum Kopieren: der Admin postet sie selbst in #Bewerbungen und ist damit der Absender
+const KANAL = "https://discord.com/channels/1579566356699807746/1579627610688983070";
+function kopieZeigen(ids, titel = "") {
+  const pings = [...new Set(ids.map(id => rows.find(r => r.id === id)?.uid).filter(Boolean))].map(u => `<@${u}>`).join(" ");
+  const text = $("sText").value.trim() + "\n\n" + pings, zuLang = text.length - 2000, E = $("sErr");
+  E.hidden = !(zuLang > 0 || !pings);
+  E.textContent = !pings ? "Die Discord-IDs fehlen noch. Seite in einer Minute neu laden und unter „Angenommen“ noch einmal versuchen." : `Mit den Pings ${zuLang} Zeichen zu lang für Discord. Bitte den Text kürzen.`;
+  if (titel) $("sTitel").textContent = titel;
+  if (!E.hidden) { $("sAb").textContent = "Schließen"; $("sLos").textContent = "Weiter"; $("sLos").onclick = () => kopieZeigen(ids, titel); return; }
+  if (!titel) $("sTitel").textContent = "Nachricht kopieren";
+  $("sForm").innerHTML = `<label class="hint" for="sKopie">Fertige Nachricht für #Bewerbungen</label><textarea id="sKopie" readonly rows="6"></textarea>
+    <p class="hint" style="margin:8px 0 0">1. Kopieren &nbsp; 2. Kanal öffnen &nbsp; 3. Einfügen und abschicken. Aus den Zahlen macht Discord beim Senden die Namen und pingt alle.</p>`;
+  $("sKopie").value = text;
+  const los = $("sLos"), ab = $("sAb");
+  los.className = "btn"; los.disabled = false; los.textContent = "Text kopieren"; ab.textContent = "Schließen";
+  if (!$("sKanal")) los.insertAdjacentHTML("afterend", `<a class="btn sec" id="sKanal" href="${KANAL}" target="_blank" rel="noopener">#Bewerbungen öffnen</a>`);
+  los.onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { $("sKopie").focus(); $("sKopie").select(); try { ok = document.execCommand("copy"); } catch { /* bleibt markiert */ } }
+    los.textContent = ok ? "Kopiert" : "Text ist markiert, bitte selbst kopieren";
+  };
 }
 async function sammelStart(d, wahl) {
   if (sammelLaeuft) return;
@@ -308,7 +313,7 @@ async function sammelStart(d, wahl) {
   sammelSperren(false);
   const titel = `${gut.length} von ${wahl.length} ${ja ? "angenommen" : "abgelehnt"}${probleme ? `, ${probleme} mit Hinweis` : ""}`;
   $("sTitel").textContent = titel;
-  if (ja && text && gut.length) return sammelNachricht(gut, titel + ". ").then(() => $("sErr").hidden || sammelNeu());
+  if (ja && text && gut.length) { kopieZeigen(gut, titel); return sammelNeu(); }
   los.hidden = $("sForm").hidden = true; ab.textContent = "Schließen";
   await sammelNeu();
 }

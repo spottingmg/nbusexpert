@@ -641,7 +641,7 @@ const short = s => (s.length > 42 ? s.slice(0, 40) + "…" : s);
 
 async function adminList(req, env) {
   const { results } = await env.DB.prepare(
-    `SELECT id, discord_name, discord_created, discord_joined, roblox_name, roblox_created, status, created_at, started_at, submitted_at,
+    `SELECT id, discord_id, discord_name, discord_created, discord_joined, roblox_name, roblox_created, status, created_at, started_at, submitted_at,
             mc_score, mc_max, timed_out, pauses, focus_lost, hidden_ms, answers, ai, decided_at
      FROM applications ORDER BY COALESCE(submitted_at, started_at, created_at) DESC LIMIT 500`).all();
   // Nur angemeldet, Roblox bestätigt oder gestartet ohne eine einzige Antwort: gehört nicht in die Liste
@@ -649,7 +649,7 @@ async function adminList(req, env) {
   const rows = results.filter(a => !["verify", "ready", "in_progress"].includes(a.status) && !(a.status === "expired" && !beantwortet(a))).map(a => {
     const fl = computeFlags(a);
     return {
-      id: a.id, discord: a.discord_name, roblox: a.roblox_name, status: a.status, created: a.created_at,
+      id: a.id, uid: a.discord_id, discord: a.discord_name, roblox: a.roblox_name, status: a.status, created: a.created_at,
       submitted: a.submitted_at, mc: a.mc_max ? `${a.mc_score}/${a.mc_max}` : null, answered: beantwortet(a),
       red: fl.filter(x => x.lvl === "rot").length, yellow: fl.filter(x => x.lvl === "gelb").length,
     };
