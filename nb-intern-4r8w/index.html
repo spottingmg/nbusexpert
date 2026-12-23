@@ -1071,7 +1071,11 @@ const hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math
 const toMin = s => { const r = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return r ? +r[1] * 60 + +r[2] : null; };
 
 let ST = {}, FAHRTEN = [], VERB = [], namen = [], bedient = new Set();
-let INTERN = new Set(); // Betriebshof ohne Fahrgäste: nur Anfang der Ausfahrt oder Ende der Einfahrt – Fahrgäste sehen ihn nirgends
+// NoPassengerEntry = true an einem Halt der Route: Fahrgäste sehen ihn nirgends, nur Leitstelle und Dienstplan
+let INTERN = new Set(); // Haltestellen, die ausschließlich so vorkommen (z. B. Betriebshof)
+const ohneFahrgast = h => { const v = (Array.isArray(h) ? h[5] : h)?.NoPassengerEntry; return v === true || v === "true"; };
+// Halt, der Fahrgästen statt Halt k genannt wird: der nächste sichtbare, sonst der letzte sichtbare
+const sichtHalt = (f, k) => leitAnsicht() ? f.halte[Math.min(k, f.halte.length - 1)] : f.halte.find((h, i) => i >= k && !h.intern) || f.halte.findLast(h => !h.intern);
 const istHof = id => /betriebshof|depot|abstell/i.test(ST[id]?.lang || "");
 const ziel = c => DB.Ziele[c]?.Interior || DB.Ziele[c]?.Front?.replace(/<[^>]*>/g, "") || "";
 const pos = p => p && typeof p === "object" ? { x: +p.x || 0, z: +p.z || 0 } : null;
@@ -1166,31 +1170,28 @@ function aufbauen() {
       const halte = (R.Stations || []).map(h => Array.isArray(h) ? [...h, {}] : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat, h])
         .filter(([st]) => ST[st])
         .map(([st, arr, dep, dest, plat, o]) => ({ st, an: arr >= 0 ? s0 + arr : null, ab: dep >= 0 ? s0 + dep : null, ziel: String(dest ?? ""), steig: String(plat ?? ""),
-          entfall: !!o.Entfall, zusatz: !!o.Zusatzhalt, durch: !!o.Durchfahrt }));
+          entfall: !!o.Entfall, zusatz: !!o.Zusatzhalt, durch: !!o.Durchfahrt, intern: ohneFahrgast(o) }));
       if (halte.length < 2) continue;
       halte.at(-1).an ??= halte.at(-1).ab;
-      FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ziel: ziel(halte[0].ziel) });
+      FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ziel: ziel((halte.find(h => !h.intern) || halte[0]).ziel) });
     }
   }
-  // Heißt wie ein Betriebshof und kommt nur ganz am Anfang oder Ende eines Umlaufs vor (nie unterwegs)
-  { const da = new Set(FAHRTEN.map(f => f.id)), hatVor = new Set(FAHRTEN.map(f => f.next).filter(n => da.has(n))), sonst = new Set(), rand = new Set();
-    for (const f of FAHRTEN) f.halte.forEach((h, i) => (i === 0 && !hatVor.has(f.id) || i === f.halte.length - 1 && !da.has(f.next) ? rand : sonst).add(h.st));
-    for (const [, L] of Object.entries(DB.Linien || {})) for (const R of Object.values(L.Routes || {})) (R.Stations || []).slice(1, -1).forEach(h => sonst.add(Array.isArray(h) ? h[0] : h.Id));
-    INTERN = new Set([...rand].filter(id => istHof(id) && !sonst.has(id)));
-    if (INTERN.size) for (const f of FAHRTEN) if (INTERN.has(f.halte[0].st) && f.halte[1]) f.ziel = ziel(f.halte[1].ziel); }
+  { const nur = new Set(), sonst = new Set();
+    for (const L of Object.values(DB.Linien || {})) for (const R of Object.values(L.Routes || {})) for (const h of R.Stations || []) (ohneFahrgast(h) ? nur : sonst).add(String(Array.isArray(h) ? h[0] : h.Id));
+    INTERN = new Set([...nur].filter(id => !sonst.has(id))); }
   VERB = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) {
     if (!tag && stoerung(f).ausfall) continue; // ausgefallene Fahrten nicht anbieten
     for (let i = 0; i < f.halte.length - 1; i++) {
-      const a = f.halte[i], b = f.halte[i + 1];
-      if (INTERN.has(a.st) || INTERN.has(b.st)) continue;
-      VERB.push({ f, i, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag,
-        vonZu: haltStatus(f, i) === "Entfall" || haltStatus(f, i) === "Durchfahrt", nachZu: haltStatus(f, i + 1) === "Entfall" || haltStatus(f, i + 1) === "Durchfahrt" });
+      const a = f.halte[i], j = f.halte.findIndex((h, k) => k > i && !h.intern), b = f.halte[j];
+      if (a.intern || !b) continue;
+      VERB.push({ f, i, j, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag,
+        vonZu: haltStatus(f, i) === "Entfall" || haltStatus(f, i) === "Durchfahrt", nachZu: haltStatus(f, j) === "Entfall" || haltStatus(f, j) === "Durchfahrt" });
     }
   }
   VERB.sort((a, b) => a.ab - b.ab || a.an - b.an);
   namen = Object.values(ST).filter(x => !INTERN.has(x.id)).sort((a, b) => a.lang.localeCompare(b.lang, "de"));
-  bedient = new Set(FAHRTEN.flatMap(f => f.halte.map(h => h.st)).filter(id => !INTERN.has(id)));
+  bedient = new Set(FAHRTEN.flatMap(f => f.halte.filter(h => !h.intern).map(h => h.st)));
 }
 const fahrt = id => FAHRTEN.find(f => f.id === id);
 const lzeit = h => h.ab ?? h.an;
@@ -1376,7 +1377,7 @@ function suche(von, nach, t0) {
   if (E[nach] == null) return null;
   const legs = []; let s = nach, n = 0;
   while (s !== von && n++ < 20) { const j = J[s]; legs.unshift(j); s = j.ein.von; }
-  return legs.map(({ ein, aus }) => ({ f: ein.f, tag: ein.tag, i: ein.i, j: aus.i + 1, ab: ein.ab, an: aus.an }));
+  return legs.map(({ ein, aus }) => ({ f: ein.f, tag: ein.tag, i: ein.i, j: aus.j, ab: ein.ab, an: aus.an }));
 }
 function suchenListe(von, nach, t0, an) {
   const out = []; let t = t0;
@@ -1471,8 +1472,8 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = "Richtung " + f.ziel;
   $("dInfo").innerHTML = (e?.folge ? `Echtzeit: Wagen ${esc(e.Fahrzeug)} fährt gerade Fahrt ${esc(e.folge.jetzt)} Richtung ${esc(fahrt(e.folge.jetzt)?.ziel || "")}, diese Fahrt ist die ${e.folge.vor.id === e.folge.jetzt ? "nächste" : "übernächste"} – ${vText(aktuell(f, e))}` : e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (standZeit ? ` – Stand ${standZeit}` : "");
-  if (haupt?.Ersetzt && !alt) $("dInfo").innerHTML = `<b class="sonder">Sonderfahrt</b> ab ${esc(ST[f.halte[Math.min(+haupt.Ersetzt.EntfallAb || 0, f.halte.length - 1)].st]?.lang || "")} – ` + $("dInfo").innerHTML;
-  if (alt) $("dInfo").innerHTML = `Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[f.halte[Math.min(entfallAb, f.halte.length - 1)].st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
+  if (haupt?.Ersetzt && !alt) $("dInfo").innerHTML = `<b class="sonder">Sonderfahrt</b> ab ${esc(ST[sichtHalt(f, +haupt.Ersetzt.EntfallAb || 0)?.st]?.lang || "")} – ` + $("dInfo").innerHTML;
+  if (alt) $("dInfo").innerHTML = `Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[sichtHalt(f, entfallAb)?.st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
   const man = manuellFuer(f);
   // Leitstelle: Hinweis auf die manuelle Prognose; Fahrgäste: nur der Grund als normale Verspätungsursache
   $("dMeld").innerHTML = meldHtml(meldungen(f)) + man.map(m => leitAnsicht()
@@ -1481,8 +1482,9 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   $("dLauf").innerHTML = haupt?.Ersetzt ? `<button type="button" id="dLaufBtn">${alt ? `Wagen ${esc(haupt.Fahrzeug || "")} anzeigen (Sonderfahrt)` : `Wagen ${esc(haupt.Ersetzt.Fahrzeug || "")} anzeigen (Halt entfällt)`}</button>` : "";
   if ($("dLaufBtn")) $("dLaufBtn").onclick = () => zeigeFahrt(f, von, bis, alt ? "neu" : "alt");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
+  const zeigHalt = h => !h.intern || leitAnsicht(), erster = f.halte.findIndex(zeigHalt), letzter = f.halte.findLastIndex(zeigHalt);
   $("dListe").innerHTML = `<li class="kopf"><span class="tt"><span class="ta">an</span><span class="ta">ab</span></span><span></span><span></span><span class="stg"><b>fett</b> = Echtzeit – dünn = Prognose</span></li>` + f.halte.map((h, i) => {
-    if (INTERN.has(h.st) && !leitAnsicht()) return "";
+    if (!zeigHalt(h)) return "";
     const t = lzeit(h), status = haltStatus(f, i), weg = ausfall || status === "Entfall" || i >= entfallAb;
     const m = weg ? null : alt ? modell(f, alt) : modell(f, e);
     const zAn = m && m[i] && (!alt || i < alt.Station) ? m[i].an : null, zAb = m && m[i] && (!alt || i < alt.Station) ? m[i].ab : null;
@@ -1490,11 +1492,11 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
     const teil = i >= von && i <= bis ? "" : ' style="opacity:.45"';
     const sg = steigHeute(f, i);
     const rechts = weg ? `<span class="weg">${ausfall ? "fällt aus" : "! Halt entfällt"}</span>` : status === "Durchfahrt" ? `<span class="stg">Durchfahrt</span>` : `<span class="stg">${status === "Zusatzhalt" ? '<span class="weg">Zusatzhalt</span> – ' : ""}Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(sg.steig)}</span>`;
-    const anZ = i > 0 && h.an != null ? (weg ? `<span class="zt"><s>${hm(h.an)}</s></span>` : zt(h.an, zAn, "an")) : "";
-    const abZ = i < f.halte.length - 1 && h.ab != null ? (weg ? `<span class="zt"><s>${hm(h.ab)}</s></span>` : zt(h.ab, zAb, "ab")) : "";
+    const anZ = i > erster && h.an != null ? (weg ? `<span class="zt"><s>${hm(h.an)}</s></span>` : zt(h.an, zAn, "an")) : "";
+    const abZ = i < letzter && h.ab != null ? (weg ? `<span class="zt"><s>${hm(h.ab)}</s></span>` : zt(h.ab, zAb, "ab")) : "";
     // gefahrene Halte einklappen (bis auf den letzten), damit man wenig scrollen muss
     const S = e && !alt && !e.nurManuell ? (e.beendet ? 0 : e.Station) : 0;
-    if (!alle && S > 2 && i < S - 1) return i === 0 ? `<li class="mehr"><button type="button" id="dAlle">${S - 1} gefahrene Halte anzeigen</button></li>` : "";
+    if (!alle && S > 2 && i < S - 1) return i === erster ? `<li class="mehr"><button type="button" id="dAlle">${f.halte.slice(0, S - 1).filter(zeigHalt).length} gefahrene Halte anzeigen</button></li>` : "";
     return `<li class="${cls}"${teil}><span class="tt"><span class="ta">${anZ}</span><span class="ta">${abZ}</span></span><span class="pt"></span><span>${weg ? `<s>${esc(ST[h.st].lang)}</s>` : esc(ST[h.st].lang)}</span>${rechts}</li>`;
   }).join("");
   if ($("dAlle")) $("dAlle").onclick = () => zeigeFahrt(f, von, bis, lauf, true);
@@ -1537,12 +1539,12 @@ function zeigeTafel() {
   const nun = jetzt(), t = live || gewaehlt == null ? nun : gewaehlt;
   if (live) $("abZeit").value = hm(jetzt());
   $("abTitel").textContent = ST[id].lang;
-  { const ls = new Map(); for (const f of FAHRTEN) if (f.halte.some(h => h.st === id)) ls.set(f.L.LineText, f.L);
+  { const ls = new Map(); for (const f of FAHRTEN) if (f.halte.some(h => h.st === id && !h.intern)) ls.set(f.L.LineText, f.L);
     $("abLinien").innerHTML = [...ls.values()].sort((a, b) => String(a.LineText).localeCompare(String(b.LineText), "de", { numeric: true })).map(L => `<span class="lchip"><i style="background:${esc(L.LineColor)}"></i>${esc(L.LineText)}</span>`).join(""); } $("abUhr").textContent = live ? hm(jetzt()) : "ab " + hm(t);
   const rows = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
-    if (h.st !== id || h.ab == null || (steig && h.steig !== steig)) return;
-    if (!f.halte.slice(i + 1).some(x => x.st !== id && !INTERN.has(x.st))) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
+    if (h.st !== id || h.intern || h.ab == null || (steig && h.steig !== steig)) return;
+    if (!f.halte.slice(i + 1).some(x => x.st !== id && !x.intern)) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
     const e = tag ? null : echtzeitVon(f), pv = e ? prog(f, i, e) : null, v = pv ?? 0, ab = h.ab + tag;
     if (ab + v < t - 0.5) return;
     // Echtzeit auch für schon abgefahrene Fahrten (Ist-Zeit), wenn eine frühere Uhrzeit gewählt ist
@@ -1579,7 +1581,8 @@ function zeigeLinien() {
   $("linienliste").innerHTML = Object.entries(DB.Linien).map(([lid, L]) => {
     const op = DB.Betreiber[L.LineOperator];
     const dirs = Object.entries(L.Routes).map(([rn, R]) => {
-      const hs = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]).filter(h => !INTERN.has(String(h[0])));
+      const hs = (R.Stations || []).filter(h => !ohneFahrgast(h)).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]);
+      if (hs.length < 2) return ""; // reine Dienstfahrt
       const zl = ziel(hs[0]?.[3]);
       return `<div class="dir"><h3>Route ${esc(rn)} Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
     }).join("");
@@ -1836,7 +1839,7 @@ const wpVon = lid => wpEdit?.linie === lid ? wpEdit.daten : WP[lid] || {};
 const haltId = h => String(Array.isArray(h) ? h[0] : h.Id);
 const haltOrt = h => { const s = ST[haltId(h)], p = s && (s.plat[String(Array.isArray(h) ? h[4] : h.Plat)] || s); return p && (p.x || p.z) ? { x: p.x, z: p.z } : null; };
 // Abschnitte einer Route: [{ paar: "VON>NACH", a, b }]
-const abschnitte = R => { const hs = (R?.Stations || []).filter(h => haltOrt(h) && !INTERN.has(haltId(h))), o = []; for (let i = 1; i < hs.length; i++) { const a = haltOrt(hs[i - 1]), b = haltOrt(hs[i]); if (haltId(hs[i - 1]) !== haltId(hs[i]) && Math.hypot(a.x - b.x, a.z - b.z) >= 1) o.push({ paar: haltId(hs[i - 1]) + ">" + haltId(hs[i]), a, b }); } return o; };
+const abschnitte = R => { const hs = (R?.Stations || []).filter(h => haltOrt(h) && !ohneFahrgast(h)), o = []; for (let i = 1; i < hs.length; i++) { const a = haltOrt(hs[i - 1]), b = haltOrt(hs[i]); if (haltId(hs[i - 1]) !== haltId(hs[i]) && Math.hypot(a.x - b.x, a.z - b.z) >= 1) o.push({ paar: haltId(hs[i - 1]) + ">" + haltId(hs[i]), a, b }); } return o; };
 const wegCache = new Map();
 // Weg eines Abschnitts als Teilstücke zwischen Halt, Wegpunkten und Halt
 function wegTeile(lid, ab) {
@@ -2124,19 +2127,19 @@ async function strassenLaden() {
 function fahrzeugListe(fz) {
   const extra = extraFahrzeuge();
   $("fzliste").innerHTML = (fz.length || extra.length) ? fz.map(({ id, e, f }) => {
-    const v = aktuell(f, e), naechste = f.halte[Math.min(e.Station, f.halte.length - 1)];
+    const v = aktuell(f, e), naechste = sichtHalt(f, +e.Station || 0);
     const kmh = e.Geschwindigkeit != null ? Math.round(+e.Geschwindigkeit) : null, a = e.Auslastung != null ? +e.Auslastung : null;
     return `<article class="fz${folgen === id ? " folgt" : ""}" data-id="${esc(id)}" tabindex="0">
       <div class="k1">${linieBadge(f.L)} <span>${esc(zielVon(e.Fahrzeug) || f.ziel)}</span></div>
       <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${v >= 5 ? "rot" : "gruen"}">+${v}</b>Minuten</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
-      <div class="k3">Wagen ${esc(e.Fahrzeug || "–")} – nächster Halt ${esc(ST[naechste.st]?.lang || "")}</div>
+      <div class="k3">Wagen ${esc(e.Fahrzeug || "–")}${naechste ? ` – nächster Halt ${esc(ST[naechste.st]?.lang || "")}` : ""}</div>
       <button type="button" data-fahrt="${esc(id)}">Fahrtverlauf</button>
     </article>`;
   }).join("") + extra.map(({ n, f }) => {
     const L = DB.Linien[f.Linie], kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null, a = f.Auslastung != null ? +f.Auslastung : null;
     const nr = f.Linie || frontText(f.ZielLinie);
     const R = L && L.Routes && L.Routes[f.Route], hs = R ? (R.Stations || []).map(h => Array.isArray(h) ? h[0] : h.Id) : [];
-    const naechster = hs.length && f.Station != null ? ST[hs[Math.min(+f.Station, hs.length - 1)]]?.lang : "";
+    const naechster = hs.length && f.Station != null && (leitAnsicht() || !ohneFahrgast(R.Stations[Math.min(+f.Station, hs.length - 1)])) ? ST[hs[Math.min(+f.Station, hs.length - 1)]]?.lang : "";
     const art = f.Relativ ? "Relative Fahrt" : f.Linie ? "Ohne Fahrplan" : "Sonderziel";
     return `<article class="fz" data-fz="${esc(n)}">
       <div class="k1">${nr ? (L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`) : ""} <span>${esc(frontText(f.Front) || "ohne Ziel")}</span></div>
