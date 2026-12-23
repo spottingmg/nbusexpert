@@ -1240,8 +1240,8 @@ const diff = (a, b) => { let d = a - b; if (d < -720) d += 1440; else if (d > 72
 // Gefahrene Halte: Ist-Zeiten so, wie der Bus sie sendet (Türöffnung = Ankunft, Halt verlassen = Abfahrt).
 // Kommende Halte: Prognose aus den gelernten Fahr- und Haltezeiten vergangener Fahrten (PROG vom Worker, je Linie/Route/Halt
 // und Tageszeit). Abfahrten nie vor Plan, Ankünfte dürfen früher sein; der nächste Halt mischt die Fahrplanlage des Busses mit ein.
-// Die automatische Prognose weicht höchstens PROG_MAX Minuten vom Plan ab. Ausnahme: Der Bus ist nachweislich später (gemessen);
-// dann gilt höchstens diese Verspätung. Mehr geht nur über die manuelle Prognose der Leitstelle.
+// Die automatische Prognose weicht höchstens PROG_MAX Minuten von der gemessenen Fahrplanlage des Busses ab (pünktlich: -3 bis +3,
+// gemessen +8: +5 bis +11). Mehr geht nur über die manuelle Prognose der Leitstelle.
 const PROG_MAX = 3;
 let PROG = {}, WETTER = null, MANUELL = [], manuellStand = "";
 // manuelle Prognosen der Leitstelle für Fahrt f: [{ von, bis (Halt-Index), art, min, grund }]
@@ -1296,6 +1296,12 @@ function folgeStart(f, e) {
   if (!an) return -Infinity;
   return rel(an.t % 1440, f.start) + Math.max(0, Math.min(WENDE_MIN, diff(f.start % 1440, vor.ende % 1440)));
 }
+// gemessene Verspätung, die nach der Wende noch übrig ist (ohne den prognostizierten Anteil der Fahrt davor)
+function folgeLage(f, e) {
+  const { vor, ve } = e.folge, m = modell(vor, ve); if (!m) return 0;
+  const pause = Math.max(0, diff(f.start % 1440, vor.ende % 1440));
+  return Math.max(0, m.lage + Math.min(WENDE_MIN, pause) - pause);
+}
 const echtzeitVon = f => SICHT ? verlaufVon(f, SICHT.datum) : RT[f.id] || FOLGE[f.id] || manuellE(f);
 const STD_HALT = 0.3; // Minuten Haltezeit, solange nichts gelernt ist
 const rel = (t, plan) => plan + diff(t, plan); // Uhrzeit (0..1440) neben die Planzeit legen (über Mitternacht)
@@ -1320,8 +1326,8 @@ function modell(f, e) {
   const plusAn = k => man.filter(m => m.art === "plus" && k === Math.max(m.von, S)).reduce((a, m) => a + m.min, 0);
   const festAb = k => man.filter(m => m.art === "fest" && k >= m.von && k <= m.bis).reduce((a, m) => Math.max(a, m.min), -Infinity);
   const istMan = k => man.some(m => m.art === "plus" ? k >= Math.max(m.von, S) : k >= m.von && k <= m.bis);
-  let dep = null, hoch = Math.max(PROG_MAX, vBus), tief = Math.min(-PROG_MAX, vBus); // erlaubte Abweichung der Prognose
-  const belegt = v => { hoch = Math.max(hoch, v); tief = Math.min(tief, v); };       // gemessen oder von der Leitstelle vorgegeben
+  let dep = null, lage = e.folge ? folgeLage(f, e) : vBus, hoch = lage + PROG_MAX, tief = lage - PROG_MAX; // erlaubte Abweichung der Prognose
+  const belegt = v => { lage = v; hoch = v + PROG_MAX; tief = v - PROG_MAX; }; // Fahrplanlage gemessen oder von der Leitstelle vorgegeben
   const grenze = (t, plan) => Math.max(plan + tief, Math.min(plan + hoch, t));
   for (let k = 0; k < n; k++) {
     const h = f.halte[k], r = { an: null, ab: null }, planAn = h.an ?? h.ab, planAb = h.ab ?? h.an;
@@ -1332,7 +1338,10 @@ function modell(f, e) {
       if (k < n - 1 && istAb != null) r.ab = { t: rel(+istAb, planAb), echt: true };
       if (k === n - 1 && !r.an && istAb != null) r.an = { t: rel(+istAb, planAn), echt: true }; // Endhalt: Ankunft = letzte Meldung
       dep = r.ab ? r.ab.t : r.an ? r.an.t : dep;
-      if (k === S - 1 && (r.ab || r.an)) belegt(r.ab ? r.ab.t - planAb : r.an.t - planAn); // letzte gemessene Fahrplanlage
+      if (k === S - 1 && (r.ab || r.an)) { // letzte gemessene Abfahrt und laufende Meldung des Busses
+        const v = r.ab ? r.ab.t - planAb : r.an.t - planAn;
+        lage = v; hoch = Math.max(v, vBus) + PROG_MAX; tief = Math.min(v, vBus) - PROG_MAX;
+      }
     } else if (!e.beendet) {
       const nowRel = rel(now, planAb);
       if (k > 0) {
@@ -1353,9 +1362,9 @@ function modell(f, e) {
         const planHalt = h.an != null && h.ab != null ? Math.max(0, h.ab - h.an) : 0;
         const halt = durch ? 0 : gelernt(f, k, "d", Math.max(planHalt, STD_HALT), planAb);
         let t = r.an ? Math.max(planAb, grenze(r.an.t + halt, planAb)) : planAb;
-        const auto = t;
-        if (k === S && !e.nurManuell) t = Math.max(t, nowRel); // steht noch: zählt hoch
         if (k === 0 && e.folge) t = Math.max(t, folgeStart(f, e)); // Bus ist noch auf der Fahrt davor
+        if (k === S && !e.nurManuell && nowRel > t) { t = nowRel; belegt(t - planAb); } // steht noch: zählt hoch
+        const auto = t;
         if (k === 0) t += plusAn(0);
         const fest = festAb(k); if (fest > -Infinity) t = Math.max(t, planAb + fest);
         if (t !== auto) belegt(t - planAb);
@@ -1367,6 +1376,7 @@ function modell(f, e) {
   }
   // nur Prognose der Leitstelle (keine Echtzeit): Zeiten nur im betroffenen Abschnitt zeigen
   if (e.nurManuell) for (const r of out) { if (r.an && !r.an.manuell) r.an = null; if (r.ab && !r.ab.manuell) r.ab = null; }
+  out.lage = lage;
   modellCache.set(e, { schl, m: out });
   return out;
 }
