@@ -239,47 +239,78 @@ function sammelLeiste() {
   if (box) { const k = da.filter(r => gewaehlt.has(r.id)).length; box.checked = k > 0 && k === da.length; box.indeterminate = k > 0 && k < da.length; }
   L.hidden = !n;
   if (!n) { L.innerHTML = ""; return; }
-  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act"><button class="btn gruen mini" id="sJa">Annehmen</button><button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
+  const fertig = rows.filter(r => gewaehlt.has(r.id)).every(r => r.status === "accepted");
+  L.innerHTML = `<b>${n} Bewerbung${n === 1 ? "" : "en"} ausgewählt</b><div class="act">${fertig ? '<button class="btn mini" id="sMsg">Nachricht senden</button><button class="btn sec mini" id="sJa">Rolle erneut vergeben</button>' : '<button class="btn gruen mini" id="sJa">Annehmen</button>'}<button class="btn rot mini" id="sNein">Ablehnen</button><button class="btn sec mini" id="sWeg">Auswahl aufheben</button></div>`;
+  if (fertig) $("sMsg").onclick = () => sammelFragen("nachricht");
   $("sJa").onclick = () => sammelFragen("accepted"); $("sNein").onclick = () => sammelFragen("rejected");
   $("sWeg").onclick = () => { gewaehlt.clear(); liste(); };
 }
+const kurzname = r => "@" + String(r.discord || "").replace(/ \(@.*\)$/, "");
 function sammelFragen(d) {
-  const ja = d === "accepted", wahl = rows.filter(r => gewaehlt.has(r.id) && waehlbar(r)), D = $("sdlg"); if (!wahl.length) return;
+  const nein = d === "rejected", msg = d === "nachricht", wahl = rows.filter(r => gewaehlt.has(r.id) && waehlbar(r)), D = $("sdlg"); if (!wahl.length) return;
   const n = wahl.length, wer = `${n} Bewerbung${n === 1 ? "" : "en"}`;
-  D.innerHTML = `<h2 id="sTitel">${wer} ${ja ? "annehmen" : "ablehnen"}?</h2>
-    <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "submitted" ? "" : ` – ${r.status === "expired" ? "Zeit abgelaufen" : r.status === "accepted" ? "schon angenommen" : "schon abgelehnt"}`}${r.red ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
-    <div id="sForm"><p class="hint">Jede Person bekommt eine Direktnachricht vom Bot.${ja ? " Die Fahrer-Rolle wird automatisch vergeben." : ""}</p>
-    <label class="hint" for="sText">Gemeinsame Nachricht an alle (optional)</label><textarea id="sText" maxlength="600"></textarea></div>
-    <div class="act"><button class="btn ${ja ? "gruen" : "rot"}" id="sLos">${wer} ${ja ? "annehmen" : "ablehnen"}</button><button class="btn sec" id="sAb">Abbrechen</button></div>`;
+  D.innerHTML = `<h2 id="sTitel">${msg ? `Nachricht an ${n} Angenommene${n === 1 ? "n" : ""}` : `${wer} ${nein ? "ablehnen" : "annehmen"}?`}</h2>
+    <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "submitted" || msg ? "" : ` – ${r.status === "expired" ? "Zeit abgelaufen" : r.status === "accepted" ? "schon angenommen" : "schon abgelehnt"}`}${r.red && !msg ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
+    <div id="sForm">${d === "accepted" ? '<p class="hint">Die Fahrer-Rolle wird automatisch vergeben.</p>' : ""}
+    <label class="hint" for="sText">${nein ? "Nachricht an die Bewerber (optional, sehen sie auf der Bewerbungsseite)" : `Nachricht in #Bewerbungen${msg ? "" : " (leer = keine Nachricht)"}`}</label><textarea id="sText" maxlength="${nein ? 600 : 1500}"></textarea>
+    ${nein ? "" : `<p class="hint" style="margin:8px 0 0">Darunter werden automatisch gepingt: <b>${wahl.map(r => esc(kurzname(r))).join(", ")}</b><br>Absender: dein Discord-Name und dein Profilbild.</p>`}</div>
+    <p class="err" id="sErr" role="alert" hidden></p>
+    <div class="act"><button class="btn ${msg ? "" : nein ? "rot" : "gruen"}" id="sLos"></button><button class="btn sec" id="sAb">Abbrechen</button></div>`;
+  const los = $("sLos"), knopf = () => {
+    const t = $("sText").value.trim();
+    los.textContent = msg ? "Nachricht senden" : nein ? `${wer} ablehnen` : t ? "Annehmen und Nachricht senden" : `${wer} annehmen`;
+    los.disabled = msg && !t;
+  };
+  $("sText").oninput = knopf; knopf();
   D.oncancel = e => { if (sammelLaeuft) e.preventDefault(); };
   $("sAb").onclick = () => D.close();
-  $("sLos").onclick = () => sammelStart(d, wahl);
+  los.onclick = () => msg ? sammelNachricht(wahl.map(r => r.id)) : sammelStart(d, wahl);
   D.showModal();
+}
+function sammelSperren(an) { sammelLaeuft = an; $("sLos").disabled = $("sAb").disabled = $("sText").disabled = an; }
+async function sammelNeu() { await laden(); await meNeu(); if (sel) detail(sel); else start(); }
+// Sammelnachricht in #Bewerbungen; bei Fehler bleibt der Text stehen und kann erneut gesendet werden
+async function sammelNachricht(ids, titel = "") {
+  if (sammelLaeuft) return;
+  sammelSperren(true); $("sErr").hidden = true; $("sLos").textContent = "Wird gesendet …";
+  try {
+    const r = await api("/api/admin/action", { action: "channel_message", ids, text: $("sText").value.trim() });
+    sammelSperren(false); ids.forEach(id => gewaehlt.delete(id));
+    $("sTitel").textContent = `${titel}Nachricht gesendet, ${r.erwaehnt} gepingt`;
+    $("sLos").hidden = $("sForm").hidden = true; $("sAb").textContent = "Schließen";
+    await sammelNeu();
+  } catch (e) {
+    sammelLaeuft = false; if (!tok) return $("sdlg").close();
+    sammelSperren(false); $("sErr").hidden = false; $("sErr").textContent = e.message;
+    $("sLos").textContent = "Nachricht erneut senden"; $("sLos").onclick = () => sammelNachricht(ids, titel); $("sText").oninput = null;
+    $("sAb").textContent = "Schließen";
+  }
 }
 async function sammelStart(d, wahl) {
   if (sammelLaeuft) return;
-  sammelLaeuft = true;
-  const text = $("sText").value.trim(), los = $("sLos"), ab = $("sAb"); let ok = 0, probleme = 0;
-  los.disabled = ab.disabled = $("sText").disabled = true;
+  const ja = d === "accepted", text = $("sText").value.trim(), los = $("sLos"), ab = $("sAb"), gut = []; let probleme = 0;
+  sammelSperren(true);
   for (const [i, r] of wahl.entries()) { // nacheinander, damit Discord nicht bremst
     los.textContent = `${i + 1} von ${wahl.length} …`;
     const li = [...$("sListe").children].find(x => x.dataset.id === r.id);
     try {
-      const e = await api("/api/admin/action", { action: "decide", id: r.id, decision: d, reply: text });
-      ok++; gewaehlt.delete(r.id);
-      const p = []; if (d === "accepted" && e.role !== "vergeben") p.push("Rolle " + (e.role || "nicht eingerichtet")); if (e.dm && e.dm !== "Direktnachricht gesendet") p.push("Nachricht " + e.dm);
-      li.textContent = `${r.discord}: ${d === "accepted" ? "angenommen" : "abgelehnt"}${p.length ? " – " + p.join(", ") : ""}`;
-      if (p.length) { probleme++; li.className = "f"; }
+      const e = await api("/api/admin/action", { action: "decide", id: r.id, decision: d, reply: ja ? "" : text });
+      gut.push(r.id); gewaehlt.delete(r.id);
+      const rolle = ja && e.role !== "vergeben" ? ` – Rolle ${e.role || "nicht eingerichtet"}` : "";
+      li.textContent = `${r.discord}: ${ja ? "angenommen" : "abgelehnt"}${rolle}`;
+      if (rolle) { probleme++; li.className = "f"; }
     } catch (e) {
       probleme++; li.className = "f"; li.textContent = `${r.discord}: nicht gespeichert – ${e.message}`;
       if (!tok) { sammelLaeuft = false; $("sdlg").close(); return; } // abgemeldet
     }
     await new Promise(f => setTimeout(f, 500));
   }
-  sammelLaeuft = false;
-  $("sTitel").textContent = `${ok} von ${wahl.length} ${d === "accepted" ? "angenommen" : "abgelehnt"}${probleme ? `, ${probleme} mit Hinweis` : ""}`;
-  los.hidden = $("sForm").hidden = true; ab.disabled = false; ab.textContent = "Schließen";
-  await laden(); await meNeu(); if (sel) detail(sel); else start();
+  sammelSperren(false);
+  const titel = `${gut.length} von ${wahl.length} ${ja ? "angenommen" : "abgelehnt"}${probleme ? `, ${probleme} mit Hinweis` : ""}`;
+  $("sTitel").textContent = titel;
+  if (ja && text && gut.length) return sammelNachricht(gut, titel + ". ").then(() => $("sErr").hidden || sammelNeu());
+  los.hidden = $("sForm").hidden = true; ab.textContent = "Schließen";
+  await sammelNeu();
 }
 function liste() {
   const n = k => rows.filter(r => k === "alle" || (k === "laufend" ? r.status === "in_progress" : r.status === k)).length;

@@ -729,6 +729,23 @@ async function adminAction(req, env, ctx, s, body) {
     await audit(env, actor, "ankündigung", null, `${neu.length} erwähnt${body.everyone ? ", @everyone" : ""}: ${text.slice(0, 200)}`);
     return json(req, env, { ok: true, erwaehnt: neu.length });
   }
+  if (act === "channel_message") { // Sammelnachricht an angenommene Bewerber, Absender = Name und Bild des Admins (Webhook)
+    if (!env.DISCORD_BOT_TOKEN || !env.BEWERBUNG_CHANNEL_ID) return err(req, env, "DISCORD_BOT_TOKEN oder BEWERBUNG_CHANNEL_ID fehlt im Worker.");
+    const text = String(body.text || "").trim();
+    if (!text) return err(req, env, "Bitte einen Text eingeben.");
+    const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(String))].filter(x => /^[A-Za-z0-9_-]{6,20}$/.test(x));
+    if (!ids.length || ids.length > 50) return err(req, env, "Bitte 1 bis 50 angenommene Bewerbungen auswählen.");
+    const { results: leute } = await env.DB.prepare(`SELECT id, discord_id FROM applications WHERE status = 'accepted' AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+    if (!leute.length) return err(req, env, "Keine der ausgewählten Bewerbungen ist angenommen.");
+    const users = [...new Set(leute.map(l => l.discord_id))];
+    const content = text + "\n\n" + users.map(u => `<@${u}>`).join(" ");
+    if (content.length > 2000) return err(req, env, `Die Nachricht ist mit den Erwähnungen ${content.length - 2000} Zeichen zu lang.`);
+    const grund = await alsAdminSenden(env, s, { content, allowed_mentions: { parse: [], users } });
+    if (grund) return err(req, env, "Nicht gesendet: " + grund);
+    await env.DB.batch(leute.map(l => env.DB.prepare("UPDATE applications SET announced_at = ? WHERE id = ?").bind(now(), l.id)));
+    await audit(env, actor, "sammelnachricht", null, `${users.length} erwähnt: ${text.slice(0, 200)}`);
+    return json(req, env, { ok: true, erwaehnt: users.length });
+  }
   if (act === "setup_command") {
     const r = await setupCommand(env);
     await audit(env, actor, "discord_befehl", null, r);
@@ -765,9 +782,7 @@ async function adminAction(req, env, ctx, s, body) {
       role = r.ok ? "vergeben" : "fehlgeschlagen (HTTP " + r.status + ")";
       await audit(env, actor, "discord_rolle", id, role);
     }
-    const dm = await benachrichtigen(env, a.discord_id, d, String(body.reply || "").trim());
-    await audit(env, actor, "benachrichtigt", id, dm);
-    return json(req, env, { ok: true, role, dm });
+    return json(req, env, { ok: true, role });
   }
   if (act === "reopen") {
     const min = clampInt(body.minutes, 5, 60);
@@ -979,24 +994,33 @@ async function discordGrund(r) {
   }[j.code] || (r.status === 401 ? "Bot-Token ungültig – DISCORD_BOT_TOKEN prüfen" : null);
   return `${t || "Discord-Fehler"} (HTTP ${r.status}${j.code ? ", Code " + j.code : ""})`;
 }
-// Ergebnis an den Bewerber: nur per Direktnachricht (NOTIFY_CHANNEL_ID wird nur manuell genutzt)
-async function benachrichtigen(env, discordId, entscheidung, reply) {
-  if (!env.DISCORD_BOT_TOKEN) return "kein Bot-Token – nicht benachrichtigt";
-  const ja = entscheidung === "accepted";
-  const text = (ja ? "🎉 **Deine Bewerbung als Busfahrer bei N-Bus wurde angenommen!** Willkommen im Team."
-    : "Deine Bewerbung als Busfahrer bei N-Bus wurde leider **abgelehnt**. Danke, dass du dir die Zeit genommen hast.")
-    + (reply ? `\n\n**Nachricht vom Team:**\n${reply.slice(0, 600)}` : "")
-    + (env.FRONTEND_URL ? `\n\nDetails: ${env.FRONTEND_URL}` : "");
-  let grund;
+// Nachricht im Bewerbungs-Kanal mit Servername und Profilbild des angemeldeten Admins. Gibt null oder den Fehlergrund zurück.
+async function alsAdminSenden(env, s, payload) {
+  const D = "https://discord.com/api/v10", H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
+  const recht = async r => { const g = await discordGrund(r); return r.status === 403 ? "Dem Bot fehlt im Kanal das Recht „Webhooks verwalten“ oder „Kanal ansehen“. " + g : g; };
   try {
-    const c = await fetch("https://discord.com/api/v10/users/@me/channels", {
-      method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" },
-      body: JSON.stringify({ recipient_id: discordId }) });
-    if (c.ok) { grund = await botSenden(env, (await c.json()).id, { content: text }); if (!grund) return "Direktnachricht gesendet"; }
-    else grund = await discordGrund(c);
-  } catch { grund = "Discord nicht erreichbar"; }
-  // Kein automatischer Post im Kanal: dort wird nur manuell über den Ankündigungs-Knopf gesendet
-  return `nicht zugestellt: ${grund}`;
+    const l = await fetch(`${D}/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`, { headers: H });
+    if (!l.ok) return await recht(l);
+    let hook = (await l.json()).find(w => w.token && w.application_id === env.DISCORD_CLIENT_ID);
+    if (!hook) {
+      const c = await fetch(`${D}/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`, { method: "POST", headers: H, body: JSON.stringify({ name: "N-Bus Team" }) });
+      if (!c.ok) return await recht(c);
+      hook = await c.json();
+    }
+    let name = String(s.name || "").replace(/ \(@.*\)$/, ""), bild;
+    const m = await fetch(`${D}/guilds/${env.DISCORD_GUILD_ID}/members/${s.discord_id}`, { headers: H });
+    if (m.ok) {
+      const x = await m.json(), u = x.user || {};
+      name = x.nick || u.global_name || u.username || name;
+      if (x.avatar) bild = `https://cdn.discordapp.com/guilds/${env.DISCORD_GUILD_ID}/users/${s.discord_id}/avatars/${x.avatar}.png?size=256`;
+      else if (u.avatar) bild = `https://cdn.discordapp.com/avatars/${s.discord_id}/${u.avatar}.png?size=256`;
+    }
+    name = name.trim().slice(0, 80);
+    if (!name || /discord|clyde/i.test(name)) name = "N-Bus Team"; // diese Wörter erlaubt Discord im Absender nicht
+    const r = await fetch(`${D}/webhooks/${hook.id}/${hook.token}?wait=true`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, username: name, avatar_url: bild }) });
+    return r.ok ? null : await discordGrund(r);
+  } catch { return "Discord nicht erreichbar"; }
 }
 // Neue Bewerbung abgegeben: kurzer Hinweis ans Team (optional TEAM_CHANNEL_ID)
 async function teamHinweis(env, appId) {
