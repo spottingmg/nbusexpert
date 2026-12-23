@@ -1069,6 +1069,8 @@ const hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math
 const toMin = s => { const r = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return r ? +r[1] * 60 + +r[2] : null; };
 
 let ST = {}, FAHRTEN = [], VERB = [], namen = [], bedient = new Set();
+let INTERN = new Set(); // Betriebshof ohne Fahrgäste: nur Anfang der Ausfahrt oder Ende der Einfahrt – Fahrgäste sehen ihn nirgends
+const istHof = id => /betriebshof|depot|abstell/i.test(ST[id]?.lang || "");
 const ziel = c => DB.Ziele[c]?.Interior || DB.Ziele[c]?.Front?.replace(/<[^>]*>/g, "") || "";
 const pos = p => p && typeof p === "object" ? { x: +p.x || 0, z: +p.z || 0 } : null;
 const farbe = c => typeof c === "string" ? c : "#888888";
@@ -1168,18 +1170,25 @@ function aufbauen() {
       FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ziel: ziel(halte[0].ziel) });
     }
   }
+  // Heißt wie ein Betriebshof und kommt nur ganz am Anfang oder Ende eines Umlaufs vor (nie unterwegs)
+  { const da = new Set(FAHRTEN.map(f => f.id)), hatVor = new Set(FAHRTEN.map(f => f.next).filter(n => da.has(n))), sonst = new Set(), rand = new Set();
+    for (const f of FAHRTEN) f.halte.forEach((h, i) => (i === 0 && !hatVor.has(f.id) || i === f.halte.length - 1 && !da.has(f.next) ? rand : sonst).add(h.st));
+    for (const [, L] of Object.entries(DB.Linien || {})) for (const R of Object.values(L.Routes || {})) (R.Stations || []).slice(1, -1).forEach(h => sonst.add(Array.isArray(h) ? h[0] : h.Id));
+    INTERN = new Set([...rand].filter(id => istHof(id) && !sonst.has(id)));
+    if (INTERN.size) for (const f of FAHRTEN) if (INTERN.has(f.halte[0].st) && f.halte[1]) f.ziel = ziel(f.halte[1].ziel); }
   VERB = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) {
     if (!tag && stoerung(f).ausfall) continue; // ausgefallene Fahrten nicht anbieten
     for (let i = 0; i < f.halte.length - 1; i++) {
       const a = f.halte[i], b = f.halte[i + 1];
+      if (INTERN.has(a.st) || INTERN.has(b.st)) continue;
       VERB.push({ f, i, von: a.st, nach: b.st, ab: lzeit(a) + tag, an: (b.an ?? b.ab) + tag, tag,
         vonZu: haltStatus(f, i) === "Entfall" || haltStatus(f, i) === "Durchfahrt", nachZu: haltStatus(f, i + 1) === "Entfall" || haltStatus(f, i + 1) === "Durchfahrt" });
     }
   }
   VERB.sort((a, b) => a.ab - b.ab || a.an - b.an);
-  namen = Object.values(ST).sort((a, b) => a.lang.localeCompare(b.lang, "de"));
-  bedient = new Set(FAHRTEN.flatMap(f => f.halte.map(h => h.st)));
+  namen = Object.values(ST).filter(x => !INTERN.has(x.id)).sort((a, b) => a.lang.localeCompare(b.lang, "de"));
+  bedient = new Set(FAHRTEN.flatMap(f => f.halte.map(h => h.st)).filter(id => !INTERN.has(id)));
 }
 const fahrt = id => FAHRTEN.find(f => f.id === id);
 const lzeit = h => h.ab ?? h.an;
@@ -1471,6 +1480,7 @@ function zeigeFahrt(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle = o
   if ($("dLaufBtn")) $("dLaufBtn").onclick = () => zeigeFahrt(f, von, bis, alt ? "neu" : "alt");
   $("dListe").style.setProperty("--lc", f.L.LineColor);
   $("dListe").innerHTML = `<li class="kopf"><span class="tt"><span class="ta">an</span><span class="ta">ab</span></span><span></span><span></span><span class="stg"><b>fett</b> = Echtzeit – dünn = Prognose</span></li>` + f.halte.map((h, i) => {
+    if (INTERN.has(h.st) && !leitAnsicht()) return "";
     const t = lzeit(h), status = haltStatus(f, i), weg = ausfall || status === "Entfall" || i >= entfallAb;
     const m = weg ? null : alt ? modell(f, alt) : modell(f, e);
     const zAn = m && m[i] && (!alt || i < alt.Station) ? m[i].an : null, zAb = m && m[i] && (!alt || i < alt.Station) ? m[i].ab : null;
@@ -1530,7 +1540,7 @@ function zeigeTafel() {
   const rows = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
     if (h.st !== id || h.ab == null || (steig && h.steig !== steig)) return;
-    if (!f.halte.slice(i + 1).some(x => x.st !== id)) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
+    if (!f.halte.slice(i + 1).some(x => x.st !== id && !INTERN.has(x.st))) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
     const e = tag ? null : echtzeitVon(f), pv = e ? prog(f, i, e) : null, v = pv ?? 0, ab = h.ab + tag;
     if (ab + v < t - 0.5) return;
     // Echtzeit auch für schon abgefahrene Fahrten (Ist-Zeit), wenn eine frühere Uhrzeit gewählt ist
@@ -1567,7 +1577,7 @@ function zeigeLinien() {
   $("linienliste").innerHTML = Object.entries(DB.Linien).map(([lid, L]) => {
     const op = DB.Betreiber[L.LineOperator];
     const dirs = Object.entries(L.Routes).map(([rn, R]) => {
-      const hs = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]);
+      const hs = (R.Stations || []).map(h => Array.isArray(h) ? h : [h.Id, h.Arr, h.Dep, h.Dest, h.Plat]).filter(h => !INTERN.has(String(h[0])));
       const zl = ziel(hs[0]?.[3]);
       return `<div class="dir"><h3>Route ${esc(rn)} Richtung ${esc(zl)}</h3><ul class="stops" style="--lc:${esc(L.LineColor)}">${hs.map(s => `<li><span class="dot"></span><span>${esc(ST[s[0]]?.lang || s[0])}</span><span class="o">${s[1] < 0 ? "Start" : "+" + s[1] + " Min"}</span></li>`).join("")}</ul></div>`;
     }).join("");
@@ -1632,7 +1642,7 @@ function zeigeKarte() {
   const gewaehlt = linienHalte();
   const belegt = [];
   const frei = (x, y, w) => !belegt.some(r => x < r[0] + r[2] && x + w > r[0] && Math.abs(y - r[1]) < 15);
-  const sortiert = Object.values(ST).filter(s => gewaehlt ? gewaehlt.has(s.id) || k > 0.3 : k > 0.3).sort((a, b) => (gewaehlt ? gewaehlt.has(b.id) - gewaehlt.has(a.id) : bedient.has(b.id) - bedient.has(a.id)));
+  const sortiert = Object.values(ST).filter(s => !INTERN.has(s.id)).filter(s => gewaehlt ? gewaehlt.has(s.id) || k > 0.3 : k > 0.3).sort((a, b) => (gewaehlt ? gewaehlt.has(b.id) - gewaehlt.has(a.id) : bedient.has(b.id) - bedient.has(a.id)));
   for (const s of sortiert) {
     const [x, y] = P(s), b = gewaehlt ? gewaehlt.has(s.id) : bedient.has(s.id);
     if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
@@ -1824,7 +1834,7 @@ const wpVon = lid => wpEdit?.linie === lid ? wpEdit.daten : WP[lid] || {};
 const haltId = h => String(Array.isArray(h) ? h[0] : h.Id);
 const haltOrt = h => { const s = ST[haltId(h)], p = s && (s.plat[String(Array.isArray(h) ? h[4] : h.Plat)] || s); return p && (p.x || p.z) ? { x: p.x, z: p.z } : null; };
 // Abschnitte einer Route: [{ paar: "VON>NACH", a, b }]
-const abschnitte = R => { const hs = (R?.Stations || []).filter(haltOrt), o = []; for (let i = 1; i < hs.length; i++) { const a = haltOrt(hs[i - 1]), b = haltOrt(hs[i]); if (haltId(hs[i - 1]) !== haltId(hs[i]) && Math.hypot(a.x - b.x, a.z - b.z) >= 1) o.push({ paar: haltId(hs[i - 1]) + ">" + haltId(hs[i]), a, b }); } return o; };
+const abschnitte = R => { const hs = (R?.Stations || []).filter(h => haltOrt(h) && !INTERN.has(haltId(h))), o = []; for (let i = 1; i < hs.length; i++) { const a = haltOrt(hs[i - 1]), b = haltOrt(hs[i]); if (haltId(hs[i - 1]) !== haltId(hs[i]) && Math.hypot(a.x - b.x, a.z - b.z) >= 1) o.push({ paar: haltId(hs[i - 1]) + ">" + haltId(hs[i]), a, b }); } return o; };
 const wegCache = new Map();
 // Weg eines Abschnitts als Teilstücke zwischen Halt, Wegpunkten und Halt
 function wegTeile(lid, ab) {
@@ -2580,7 +2590,7 @@ function diensteSchneiden(F, o, hof) {
   const ziel = (o.minS + o.maxS) / 2, halb = (o.maxS - o.minS) / 2 || 1, H = [...hof].map(h => ST[h]).filter(Boolean);
   const weit = id => H.length ? Math.min(...H.map(h => Math.hypot(ST[id].x - h.x, ST[id].z - h.z))) : 0;
   const maxWeit = Math.max(1, ...Object.keys(ST).filter(id => bedient.has(id)).map(weit));
-  const laenge = (i, j) => { const d = F[j - 1].an - F[i].ab + o.ruest, x = (d - ziel) / halb; return x * x + (d > o.maxS ? 4 + (d - o.maxS) / 5 : d < o.minS ? 1 + (o.minS - d) / 30 : 0); };
+  const laenge = (i, j) => { const d = F[j - 1].an - F[i].ab + o.ruest + (F[j - 1].art === "ein" && !istHof(F[j - 1].nach) ? o.ruest : 0), x = (d - ziel) / halb; return x * x + (d > o.maxS ? 4 + (d - o.maxS) / 5 : d < o.minS ? 1 + (o.minS - d) / 30 : 0); };
   const schnitt = i => 0.3 + 10 * weit(F[i].von) / maxWeit + (F[i].linie !== F[i - 1].linie ? 0.3 : 0) + (F[i - 1].art === "aus" || F[i].art === "ein" ? 5 : 0) + (F[i].leer ? 1 : 0) - Math.min(60, F[i].ab - F[i - 1].an) / 60;
   const K = [0], vor = [0];
   for (let j = 1; j <= F.length; j++) { K[j] = Infinity; for (let i = 0; i < j; i++) { const k = K[i] + laenge(i, j) + (i ? schnitt(i) : 0); if (k < K[j]) { K[j] = k; vor[j] = i; } } }
@@ -2590,8 +2600,11 @@ function diensteSchneiden(F, o, hof) {
 function fahrtVon(schl) { for (const u of PLAN.umlaeufe) { const t = u.fahrten.find(x => x.id + "@" + x.ab === schl); if (t) return t; } return null; }
 function dienstInfo(d) {
   const ts = d.fahrten.map(fahrtVon).filter(Boolean);
-  const beginn = ts[0].ab - PLAN.opt.ruest, ende = ts.at(-1).an;
-  return { ts, beginn, ende, dauer: ende - beginn, linien: ts.filter((t, k) => !k || ts[k - 1].linie !== t.linie).map(t => t.linie), abOrt: ts[0].von, endOrt: ts.at(-1).nach, leer: ts.filter(t => t.leer).length };
+  // Dienste mit Ausfahrt beginnen, Dienste mit Einfahrt enden im Betriebshof. Steht er (noch) nicht in der Route,
+  // zählen die 5 Minuten davor und danach als Weg zwischen Betriebshof und erstem oder letztem Fahrgasthalt.
+  const hofAb = ts[0].art === "aus", hofAn = ts.at(-1).art === "ein";
+  const beginn = ts[0].ab - PLAN.opt.ruest, ende = ts.at(-1).an + (hofAn && !istHof(ts.at(-1).nach) ? PLAN.opt.ruest : 0);
+  return { ts, beginn, ende, dauer: ende - beginn, linien: ts.filter((t, k) => !k || ts[k - 1].linie !== t.linie).map(t => t.linie), abOrt: ts[0].von, endOrt: ts.at(-1).nach, hofAb, hofAn, leer: ts.filter(t => t.leer).length };
 }
 function alleFahrer() { return [...new Set([...(DP.discordFahrer || []), ...(DP.fahrer || [])])].sort((a, b) => a.localeCompare(b, "de")); }
 const dpLin = l => DB.Linien[l]?.LineText || l;
@@ -2602,9 +2615,11 @@ function dpNachbarn(d) { const x = PLAN.dienste.filter(y => y.umlauf === d.umlau
 // Ablauf eines Dienstes: Übernahme, Fahrten, Linienwechsel, Übergabe
 function dpAblauf(d, i) {
   const n = dpNachbarn(d), wer = x => x.id + (x.fahrer ? ` (${x.fahrer})` : ""), o = [];
-  if (n.vor) o.push({ hinweis: `Bus übernehmen am ${halteName(i.abOrt)} von ${wer(n.vor)}` });
-  i.ts.forEach((t, k) => { const v = i.ts[k - 1]; if (v && v.linie !== t.linie) o.push({ hinweis: `Linienwechsel ${dpLin(v.linie)} → ${dpLin(t.linie)} am ${halteName(t.von)}, ${hmx(v.an)}–${hmx(t.ab)}` }); o.push({ t }); });
-  if (n.nach) o.push({ hinweis: `Bus übergeben am ${halteName(i.endOrt)} an ${wer(n.nach)}` });
+  if (i.hofAb) o.push({ hinweis: `${hmx(i.beginn)} Dienstbeginn im Betriebshof, Bus übernehmen` + (istHof(i.abOrt) ? "" : `, erster Halt für Fahrgäste: ${halteName(i.abOrt)}`) });
+  else if (n.vor) o.push({ hinweis: `Bus übernehmen von ${wer(n.vor)}, Haltestelle ${halteName(i.abOrt)}` });
+  i.ts.forEach((t, k) => { const v = i.ts[k - 1]; if (v && v.linie !== t.linie) o.push({ hinweis: `Linienwechsel ${dpLin(v.linie)} → ${dpLin(t.linie)}, Haltestelle ${halteName(t.von)}, ${hmx(v.an)}–${hmx(t.ab)}` }); o.push({ t }); });
+  if (i.hofAn) o.push({ hinweis: (istHof(i.endOrt) ? "" : `Letzter Halt für Fahrgäste: ${halteName(i.endOrt)}, dann `) + `Bus im Betriebshof abstellen, Dienstende ${hmx(i.ende)}` });
+  else if (n.nach) o.push({ hinweis: `Bus übergeben an ${wer(n.nach)}, Haltestelle ${halteName(i.endOrt)}` });
   return o;
 }
 const linBadge = l => linieBadge(DB.Linien[l] || { LineText: l, LineColor: "#555", TextColor: "#fff" });
@@ -2613,7 +2628,7 @@ function dpZeigen() {
   $("dpSpeichern").hidden = $("dpDrucken").hidden = !PLAN || !PLAN.dienste.length;
   if (!PLAN) { ziel.innerHTML = `<div class="empty"><h3>Noch kein Plan für diesen Tag</h3>Zeitraum wählen und „Plan erstellen“ tippen.</div>`; return; }
   if (!PLAN.dienste.length) { ziel.innerHTML = `<div class="empty"><h3>Keine Fahrten</h3>Im gewählten Zeitraum fährt keine Linie.</div>`; return; }
-  const alleT = PLAN.umlaeufe.flatMap(u => u.fahrten), aVon = Math.floor((Math.min(...alleT.map(t => t.ab)) - 10) / 60) * 60, aBis = Math.ceil((Math.max(...alleT.map(t => t.an)) + 5) / 60) * 60;
+  const alleT = PLAN.umlaeufe.flatMap(u => u.fahrten), aVon = Math.floor((Math.min(...alleT.map(t => t.ab)) - 10) / 60) * 60, aBis = Math.ceil((Math.max(...alleT.map(t => t.an)) + 10) / 60) * 60;
   const o = PLAN.opt, span = aBis - aVon, pct = t => ((t - aVon) / span * 100).toFixed(3) + "%", br = (a, b) => Math.max(0.35, (b - a) / span * 100).toFixed(3) + "%";
   const infos = PLAN.dienste.map(d => ({ d, ...dienstInfo(d) }));
   const konflikt = new Set();
@@ -2647,7 +2662,7 @@ function dpZeigen() {
   <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Umlauf / Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
   ${infos.map(i => {
     const u = PLAN.umlaeufe.find(x => x.id === i.d.umlauf);
-    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${u.kurs ? ` (Kurs ${esc(u.kurs)})` : ""}${u.bus ? " – Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" → ")}</span><span>${i.ts[0].art === "aus" ? "Ausfahrt " : ""}${esc(halteName(i.abOrt))} → ${i.ts.at(-1).art === "ein" ? "Einfahrt " : ""}${esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
+    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${u.kurs ? ` (Kurs ${esc(u.kurs)})` : ""}${u.bus ? " – Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" → ")}</span><span>${i.hofAb ? "Betriebshof (Ausfahrt)" : esc(halteName(i.abOrt))} → ${i.hofAn ? "Betriebshof (Einfahrt)" : esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
       <select data-dfahrer="${i.d.id}" class="${konflikt.has(i.d.id) ? "konflikt" : ""}" aria-label="Fahrer für ${i.d.id}">${fahrerOpt(i.d.fahrer)}</select>
       <button type="button" class="auf" data-dauf="${i.d.id}" aria-label="Fahrten von ${i.d.id} anzeigen" aria-expanded="false">${IC.chev}</button>
       <div class="ddet" hidden id="det-${i.d.id}">${dpAblauf(i.d, i).map(({ t, hinweis }) => hinweis ? `<div class="dhin">${esc(hinweis)}</div>` : `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${t.art ? `<b>${dpArt(t)}</b> ` : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>${esc(dpNr(t))}</span></div>`).join("")}</div></div>`;
@@ -2710,9 +2725,9 @@ $("dpDrucken").onclick = () => {
   document.querySelector(".druck")?.remove();
   const div = document.createElement("div"); div.className = "druck dkarten";
   div.innerHTML = PLAN.dienste.map(d => { const i = dienstInfo(d), u = PLAN.umlaeufe.find(x => x.id === d.umlauf);
-    return `<div class="dkarte"><h3>Dienst ${d.id} – ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} – Fahrer: <b>${esc(d.fahrer || "–")}</b> – Umlauf ${d.umlauf} – Bus <b>${esc(u.bus || "–")}</b> – Dienstbeginn ${hmx(i.beginn)} in ${esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
+    return `<div class="dkarte"><h3>Dienst ${d.id} – ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} – Fahrer: <b>${esc(d.fahrer || "–")}</b> – Umlauf ${d.umlauf} – Bus <b>${esc(u.bus || "–")}</b> – Dienstbeginn ${hmx(i.beginn)} ${i.hofAb ? "im Betriebshof" : "in " + esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
     <table><tr><th>Zeit</th><th>Linie</th><th>Kurs</th><th>Fahrt</th><th>von → nach</th></tr>${dpAblauf(d, i).map(({ t, hinweis }) => hinweis ? `<tr><td colspan="5"><b>${esc(hinweis)}</b></td></tr>` : `<tr><td>${hmx(t.ab)}–${hmx(t.an)}</td><td>${esc(DB.Linien[t.linie]?.LineText || t.linie)}</td><td>${esc(t.kurs || "")}</td><td>${esc(t.extra ? "Route " + t.route : t.id)}</td><td>${t.leer ? "(Leerfahrt) " : ""}${t.art ? dpArt(t) + ": " : ""}${esc(ST[t.von]?.lang || t.von)} → ${esc(ST[t.nach]?.lang || t.nach)}</td></tr>`).join("")}</table>
-    <p>Dienstende ${hmx(i.ende)} in ${esc(ST[i.endOrt]?.lang || i.endOrt)}</p></div>`; }).join("");
+    <p>Dienstende ${hmx(i.ende)} ${i.hofAn ? "im Betriebshof" : "in " + esc(ST[i.endOrt]?.lang || i.endOrt)}</p></div>`; }).join("");
   document.body.appendChild(div); print();
 };
 
