@@ -83,7 +83,6 @@ local function senden(pfad: string, daten): boolean
 		end
 	elseif fehlerGemeldet[pfad] then
 		fehlerGemeldet[pfad] = nil
-		print("[IBIS Export] " .. pfad .. " geht wieder")
 	end
 	return erfolg
 end
@@ -144,7 +143,7 @@ end
 -------------------------------------------------------------------------------- Takt
 task.spawn(function()
 	while true do
-		if senden("/fahrplan", fahrplan()) then print("[IBIS Export] Fahrplan gesendet") end
+		if senden("/fahrplan", fahrplan()) then end
 		task.wait(TAKT_FAHRPLAN)
 	end
 end)
