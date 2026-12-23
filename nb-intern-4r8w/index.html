@@ -653,6 +653,11 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
       <div id="nListe"></div>
     </div>
     <div class="ibox">
+      <h2>Stellenanzeige</h2>
+      <p class="hint" id="adText"></p>
+      <div class="knopfzeile"><button type="button" class="klein" id="adKnopf"></button><span class="hint" id="adStatus" role="status"></span></div>
+    </div>
+    <div class="ibox">
       <h2>Texte der Website</h2>
       <p class="hint">Ändere die Texte direkt hier. „Standard“ holt den ursprünglichen Text zurück.</p>
       <div id="tListe"></div>
@@ -723,6 +728,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .pic.hatfoto{padding:0;min-height:260px}.ad .pic.hatfoto::before,.ad .pic.hatfoto::after,.ad .pic.hatfoto svg{display:none}
 .ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ad p[data-t]{white-space:pre-line}
+.adaus .ad,.adaus .titem:has([data-tk^="ad."]),.adaus .fslot:has([data-fplatz="ad.bild"]){display:none!important}
 main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
@@ -3009,8 +3015,12 @@ document.querySelectorAll("[data-t]").forEach(el => {
   TDEF[k] = el.hasAttribute("data-liste") ? [...el.children].map(li => li.textContent.trim()).join("\n") : el.textContent.trim().replace(/\s*\n\s*/g, " ");
   TLAB[k] = el.dataset.tl || k;
 });
+// Stellenanzeige gelöscht? ("ad.aus" bei den Texten; im Browser gemerkt, damit sie beim Laden nicht kurz aufblitzt)
+const adAus = an => document.documentElement.classList.toggle("adaus", an);
+try { adAus(localStorage.getItem("nbus-adaus") === "1"); } catch (e) {}
 const textVon = k => INH.texte[k] ?? TDEF[k];
 function texteAnwenden() {
+  const aus = !!INH.texte["ad.aus"]; adAus(aus); try { localStorage.setItem("nbus-adaus", aus ? "1" : ""); } catch (e) {}
   document.querySelectorAll("[data-t]").forEach(el => {
     const v = textVon(el.dataset.t) || "";
     if (el.hasAttribute("data-liste")) el.innerHTML = v.split("\n").map(x => x.trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("");
@@ -3031,6 +3041,7 @@ async function inhalteLaden() {
     const v = location.hash.slice(1);
     if (v === "linien") zeigeLinien();
     if (v === "neuigkeiten") zeigeNews();
+    if (v === "inhalte" && admin && ![...$("tListe").querySelectorAll("[data-tk]")].some(t => t.value !== t.defaultValue)) { tListeZeigen(); fListeZeigen(); nListeZeigen(); adZeigen(); }
   } catch (e) { /* ohne Inhalte: Standardtexte */ }
 }
 const datumText = ms => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
@@ -3127,7 +3138,7 @@ function tListeZeigen() {
 }
 $("tSpeichern").onclick = async () => {
   const texte = {};
-  $("tListe").querySelectorAll("[data-tk]").forEach(t => { const k = t.dataset.tk, v = t.value.trim(); texte[k] = !v || v === TDEF[k] ? null : v; });
+  $("tListe").querySelectorAll("[data-tk]").forEach(t => { if (t.value === t.defaultValue) return; /* nur geänderte Felder senden */ const k = t.dataset.tk, v = t.value.trim(); texte[k] = !v || v === TDEF[k] ? null : v; });
   $("tStatus").textContent = "Wird gespeichert …";
   try { await inhaltSenden({ texte }); $("tStatus").textContent = "Gespeichert – alle sehen die neuen Texte."; tListeZeigen(); } catch (e) { $("tStatus").textContent = e.message; }
 };
@@ -3149,7 +3160,17 @@ function fListeZeigen() {
     try { await inhaltSenden({ bilder: { [b.dataset.fweg]: null } }); $("fStatus").textContent = "Foto entfernt."; fListeZeigen(); } catch (e) { $("fStatus").textContent = e.message; }
   });
 }
-function inhAdminZeigen() { nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
+function adZeigen() {
+  const aus = !!INH.texte["ad.aus"];
+  $("adText").textContent = aus ? "Gelöscht. Auf der Website wird keine Stellenanzeige gezeigt. Texte und Foto sind noch gespeichert." : "Steht auf allen öffentlichen Seiten unten.";
+  $("adKnopf").textContent = aus ? "Stellenanzeige wieder anzeigen" : "Stellenanzeige löschen";
+}
+$("adKnopf").onclick = async () => {
+  const weg = !INH.texte["ad.aus"]; $("adKnopf").disabled = true;
+  try { await inhaltSenden({ texte: { "ad.aus": weg ? "1" : null } }); $("adStatus").textContent = weg ? "Gelöscht." : "Wieder sichtbar."; } catch (e) { $("adStatus").textContent = e.message; }
+  $("adKnopf").disabled = false; adZeigen();
+};
+function inhAdminZeigen() { adZeigen(); nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
 
 // ===================== Navigation, Takt =====================
 const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte"];
