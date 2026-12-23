@@ -288,7 +288,7 @@ async function kartenZeigen() {
   if (!$("sForm")) return;
   $("sErr").hidden = !ohne.length; $("sErr").textContent = ohne.join(" – ");
   $("sForm").innerHTML = zeilen.length ? `<label class="hint" for="sKopie">${zeilen.length} Zeile${zeilen.length === 1 ? "" : "n"} für „Fahrerkarten = {“ in Studio</label><textarea id="sKopie" readonly rows="${Math.max(6, zeilen.length + 1)}" wrap="off" style="font-family:Consolas,Menlo,monospace;font-size:14px"></textarea>
-    <p class="hint" style="margin:8px 0 0">In Studio vor der schließenden Klammer einfügen. Wer dort schon steht, behält seine alte Zeile.</p>` : "";
+    <p class="hint" style="margin:8px 0 0">In Studio vor der schließenden Klammer einfügen. Zeilen von Fahrern, die dort schon stehen, bitte weglassen, sonst gilt die neue Nummer.</p>` : "";
   if (!zeilen.length) return;
   $("sKopie").value = zeilen.join("\n");
   const los = $("sLos"); los.disabled = false;
