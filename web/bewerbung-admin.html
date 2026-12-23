@@ -251,7 +251,7 @@ function sammelFragen(d) {
   const n = wahl.length, wer = `${n} Bewerbung${n === 1 ? "" : "en"}`;
   D.innerHTML = `<h2 id="sTitel">${msg ? `Nachricht an ${n} Angenommene${n === 1 ? "n" : ""}` : `${wer} ${nein ? "ablehnen" : "annehmen"}?`}</h2>
     <ul id="sListe">${wahl.map(r => `<li data-id="${esc(r.id)}">${esc(r.discord)} (Roblox: ${esc(r.roblox || "–")})${r.status === "submitted" || msg ? "" : ` – ${r.status === "expired" ? "Zeit abgelaufen" : r.status === "accepted" ? "schon angenommen" : "schon abgelehnt"}`}${r.red && !msg ? ` – ${r.red} rote${r.red === 1 ? "r Hinweis" : " Hinweise"}` : ""}</li>`).join("")}</ul>
-    <div id="sForm">${d === "accepted" ? '<p class="hint">Die Fahrer-Rolle wird automatisch vergeben.</p>' : ""}
+    <div id="sForm">${d === "accepted" ? '<p class="hint">Die Rolle „Fahrschüler“ wird automatisch vergeben.</p>' : ""}
     <label class="hint" for="sText">${nein ? "Nachricht an die Bewerber (optional, sehen sie auf der Bewerbungsseite)" : `Nachricht in #Bewerbungen${msg ? "" : " (leer = keine Nachricht)"}`}</label><textarea id="sText" maxlength="${nein ? 600 : 1500}"></textarea>
     ${nein ? "" : `<p class="hint" style="margin:8px 0 0">Darunter werden automatisch gepingt: <b>${wahl.map(r => esc(kurzname(r))).join(", ")}</b><br>Du bekommst den fertigen Text zum Kopieren und postest ihn selbst.</p>`}</div>
     <p class="err" id="sErr" role="alert" hidden></p>
