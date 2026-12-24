@@ -178,6 +178,7 @@ section[hidden]{display:none}
         <h2>Verbindungen</h2>
       </div>
       <div id="panelAb">
+        <button type="button" class="zurueck" id="zurVb" hidden><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Zur Verbindung</button>
         <h2 class="tafel-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 13h16M8 16h1m6 0h1M7 19v2m10-2v2M4 7h16"/></svg>Abfahrtstafel</h2><div class="abform">
           <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
           <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle</option></select></div>
@@ -219,6 +220,7 @@ section[hidden]{display:none}
 .vplan li{display:grid;grid-template-columns:48px 18px minmax(0,1fr) auto;column-gap:12px;position:relative}
 .vplan .vz{font-weight:700;font-size:16px;text-align:right}.vplan .vz .zt{align-items:flex-end}
 .vplan .vh{font-weight:700;font-size:17px;line-height:1.25;overflow-wrap:break-word}
+.vplan .vh button{padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer;position:relative}.vplan .vh button::after{content:"";position:absolute;inset:-9px -6px}.vplan .vh button:hover{text-decoration:underline;text-underline-offset:3px}.vplan .vh button:active{transform:none}
 .vplan .vs{font-size:14px;color:var(--mut);white-space:nowrap;line-height:21px}
 .vplan .vp{position:relative}
 .vplan .vp::before{content:"";position:absolute;left:6px;width:6px;top:0;bottom:0;background:var(--lc)}
@@ -1527,6 +1529,7 @@ function zeigeErgebnis() {
     const um = ev => { if (ev.target.closest(".ib")) return; ev.preventDefault(); vbOffen.has(key) ? vbOffen.delete(key) : vbOffen.add(key); kopf.focus({ preventScroll: true }); zeigeErgebnis(); };
     kopf.onclick = um; kopf.onkeydown = e => { if (e.key === "Enter" || e.key === " ") um(e); };
     el.querySelectorAll(".vlinie").forEach(b => { const l = legs[+b.dataset.l]; b.onclick = () => zeigeFahrt(l.f, l.i, l.j, undefined, undefined, legDatum(l)); });
+    el.querySelectorAll(".vh button").forEach(b => b.onclick = () => vbAbfahrten(b.dataset.st, +b.dataset.t, b.dataset.fokus));
     const t = el.querySelector(".vteil button"); if (t) t.onclick = () => vbTeilen(legs, t);
   });
 }
@@ -1546,13 +1549,22 @@ function vbUmstieg(a, b) {
   return `<span>Umstieg</span><b${zeit < UMSTIEG ? ' class="rot"' : ""}>${vbDauer(zeit)}${zeit < UMSTIEG ? ", Anschluss knapp" : ""}</b>`;
 }
 function vbPlan(legs) {
-  const halt = (l, i, art) => `<li class="${art}" style="--lc:${esc(l.f.L.LineColor)}"><span class="vz">${zt(art === "ab" ? l.ab : l.an, legRt(l, art), art)}</span><span class="vp"></span><span class="vh">${esc(ST[l.f.halte[i].st].lang)}</span><span class="vs">Steig ${legSteig(l, i)}</span></li>`;
+  const halt = (l, i, art) => `<li class="${art}" style="--lc:${esc(l.f.L.LineColor)}"><span class="vz">${zt(art === "ab" ? l.ab : l.an, legRt(l, art), art)}</span><span class="vp"></span><span class="vh"><button type="button" data-st="${esc(l.f.halte[i].st)}" data-t="${art === "ab" ? l.ab : l.an}" data-fokus="${esc(vbKey(legs))}#${legs.indexOf(l)}${art}" title="Abfahrten anzeigen" aria-label="${esc(ST[l.f.halte[i].st].lang)}, Abfahrten anzeigen">${esc(ST[l.f.halte[i].st].lang)}</button></span><span class="vs">Steig ${legSteig(l, i)}</span></li>`;
   return `<ol class="vplan">${legs.map((l, n) => {
     const zw = l.f.halte.slice(l.i + 1, l.j).filter((h, k) => !h.intern && !["Entfall", "Durchfahrt"].includes(mitTag(legDatum(l), () => haltStatus(l.f, l.i + 1 + k)))).length;
     const m = mitTag(legDatum(l), () => meldungen(l.f));
     return halt(l, l.i, "ab") + `<li class="fa" style="--lc:${esc(l.f.L.LineColor)}"><span></span><span class="vp"></span><div><button type="button" class="vlinie" data-l="${n}" data-fokus="${esc(vbKey(legs))}#${n}" aria-label="Linie ${esc(l.f.L.LineText)} Richtung ${esc(zielAb(l.f, l.i))}, Fahrtverlauf öffnen">${linieBadge(l.f.L)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="vr">Richtung ${esc(zielAb(l.f, l.i))}</span><span class="vd">${vbDauer(l.an - l.ab)}, ${zw ? zw + (zw > 1 ? " Zwischenhalte" : " Zwischenhalt") : "ohne Zwischenhalt"}</span></button>${m.length ? `<div class="vmeld">${meldHtml(m)}</div>` : ""}</div></li>`
       + halt(l, l.j, "an") + (legs[n + 1] ? `<li class="um"><span></span><span class="vp"></span><div>${vbUmstieg(l, legs[n + 1])}</div></li>` : "");
   }).join("")}</ol><div class="vteil"><button type="button" data-fokus="${esc(vbKey(legs))}#t"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><span>Verbindung teilen</span></button></div>`;
+}
+// Haltestelle in der Übersicht angetippt: Abfahrtstafel dieser Haltestelle ab der Uhrzeit der Verbindung
+let vbZurueck = null; // von dort zurück zur selben Stelle der Verbindung
+function vbAbfahrten(st, t, fokus) {
+  vbZurueck = { fokus, y: scrollY };
+  $("abHst").value = st; steigeFuellen(); abMehr = 12;
+  $("abDatum").value = nrTag(heute() + Math.floor(t / 1440)); $("abZeit").value = hm(t);
+  $("abJetzt").setAttribute("aria-pressed", "false");
+  tab("ab"); $("zurVb").hidden = false; $("zurVb").focus({ preventScroll: true }); $("zurVb").scrollIntoView({ block: "start" });
 }
 async function vbTeilen(legs, knopf) {
   const name = i => ST[i].lang, a = legs[0], z = legs.at(-1);
@@ -3268,7 +3280,11 @@ function tab(n) {
   $("panelAb").hidden = !ab; $("ergebnis").hidden = ab; $("vbKopf").hidden = ab;
   if (ab) zeigeTafel(); else zeigeErgebnis();
 }
-$("zurAb").onclick = () => tab("ab");
+$("zurAb").onclick = () => { $("zurVb").hidden = true; tab("ab"); };
+$("zurVb").onclick = () => {
+  const z = vbZurueck; $("zurVb").hidden = true; tab("vb");
+  if (z) { scrollTo(0, z.y); [...$("ergebnis").querySelectorAll("[data-fokus]")].find(x => x.dataset.fokus === z.fokus)?.focus({ preventScroll: true }); }
+};
 // Menü auf dem Handy
 $("menuKnopf").onclick = () => { const o = document.querySelector("header").classList.toggle("offen"); $("menuKnopf").setAttribute("aria-expanded", String(o)); };
 $("nav").addEventListener("click", e => { if (e.target.closest("a")) { document.querySelector("header").classList.remove("offen"); $("menuKnopf").setAttribute("aria-expanded", "false"); } });
@@ -3443,7 +3459,7 @@ main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
 .ad .pic.hatfoto{min-height:0}
 .ad .pic.hatfoto .placeholder,.ad .pic .foto[hidden]{display:none}
 .news:not(:has(img)){grid-template-columns:1fr}
-#vbKopf{scroll-margin-top:90px}
+#vbKopf,#zurVb{scroll-margin-top:90px}#zurVb{margin-bottom:16px}#zurVb[hidden]{display:none}
 @media(max-width:860px){header nav{background:var(--kopf)}}
 </style>
 <script>
