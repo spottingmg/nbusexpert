@@ -161,14 +161,14 @@ section[hidden]{display:none}
       <h1 class="title" data-t="suche.titel" data-tl="Verbindung: Überschrift">Verbindung suchen</h1>
       <p class="sub" data-t="suche.text" data-tl="Verbindung: Einleitung">Verbindungen und Abfahrten im Netz der Neustädter Busgesellschaft</p>
       <form class="form" id="suchform" autocomplete="off">
-        <div class="fld cb"><label for="von">Von</label><input id="von" role="combobox" aria-expanded="false" aria-controls="von-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="von-liste" role="listbox" hidden></ul></div>
+        <div class="fld cb"><label for="von">Von</label><input id="von" enterkeyhint="done" role="combobox" aria-expanded="false" aria-controls="von-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="von-liste" role="listbox" hidden></ul></div>
         <button type="button" class="swap" id="tausch" aria-label="Start und Ziel tauschen"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg></button>
-        <div class="fld cb"><label for="nach">Nach</label><input id="nach" role="combobox" aria-expanded="false" aria-controls="nach-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="nach-liste" role="listbox" hidden></ul></div>
+        <div class="fld cb"><label for="nach">Nach</label><input id="nach" enterkeyhint="done" role="combobox" aria-expanded="false" aria-controls="nach-liste" aria-autocomplete="list" placeholder="Haltestelle suchen"><span class="pfeil" aria-hidden="true"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><ul class="lb" id="nach-liste" role="listbox" hidden></ul></div>
         <div class="row2">
           <div class="fld"><label for="zeit">Uhrzeit</label><input id="zeit" type="time"></div>
           <div class="fld"><label>&nbsp;</label><div class="seg" role="group" aria-label="Abfahrt oder Ankunft"><button type="button" id="modAb" aria-pressed="true">Ab</button><button type="button" id="modAn" aria-pressed="false">An</button></div></div>
         </div>
-        <button class="go" type="submit">Verbindungen suchen</button>
+        <button class="go" type="button" id="suchKnopf">Verbindungen suchen</button>
       </form>
       <p class="hint" id="hinweis"></p>
     </div>
@@ -1476,7 +1476,7 @@ const ort = s => s.lang.includes(",") ? s.lang.split(",")[0].trim() : "Weitere O
 function combobox(inp) {
   const lb = $(inp.id + "-liste"); let treffer = [], aktiv = -1;
   const zu = () => { lb.hidden = true; inp.setAttribute("aria-expanded", "false"); aktiv = -1; };
-  const waehlen = s => { inp.value = s.lang; inp.dataset.id = s.id; zu(); if (inp.id === "von" && ST[s.id]) { $("abHst").value = s.id; steigeFuellen(); if (!$("panelAb").hidden) zeigeTafel(); } };
+  const waehlen = s => { inp.value = s.lang; inp.dataset.id = s.id; zu(); };
   function zeichnen(filter) {
     const q = (filter || "").trim().toLowerCase();
     treffer = namen.filter(s => !q || s.lang.toLowerCase().includes(q) || s.kurz.toLowerCase().includes(q) || s.id.toLowerCase() === q);
@@ -1497,7 +1497,7 @@ function combobox(inp) {
   inp.addEventListener("input", () => { inp.dataset.id = ""; aktiv = 0; zeichnen(inp.value); });
   inp.addEventListener("keydown", e => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (lb.hidden) { zeichnen(""); return; } aktiv = Math.max(0, Math.min(treffer.length - 1, aktiv + (e.key === "ArrowDown" ? 1 : -1))); zeichnen(inp.dataset.id ? "" : inp.value); }
-    else if (e.key === "Enter" && !lb.hidden && treffer[aktiv]) { e.preventDefault(); waehlen(treffer[aktiv]); }
+    else if (e.key === "Enter") { e.preventDefault(); if (!lb.hidden && treffer[aktiv]) waehlen(treffer[aktiv]); else { zu(); inp.blur(); } } // sucht nicht, das macht nur der Knopf
     else if (e.key === "Escape" || e.key === "Tab") zu();
   });
   lb.addEventListener("pointerdown", e => { const o = e.target.closest(".op"); if (o) { e.preventDefault(); waehlen(treffer[+o.dataset.i]); } });
@@ -1573,12 +1573,14 @@ async function vbTeilen(legs, knopf) {
   const s = knopf.querySelector("span");
   try { await navigator.clipboard.writeText(text); s.textContent = "Kopiert"; } catch (e) { s.textContent = "Teilen nicht möglich"; }
 }
-$("suchform").onsubmit = e => {
-  e.preventDefault();
+// gesucht wird nur über den Knopf, nicht mit Enter oder "OK" der Handytastatur
+$("suchform").onsubmit = e => e.preventDefault();
+$("suchKnopf").onclick = () => {
   const a = findeHst($("von").value, $("von")), b = findeHst($("nach").value, $("nach"));
   if (!a || !b) { $("hinweis").textContent = "Haltestelle nicht gefunden. Bitte aus der Liste wählen."; return; }
   $("von").value = a.lang; $("von").dataset.id = a.id; $("nach").value = b.lang; $("nach").dataset.id = b.id; $("hinweis").textContent = "";
   letzteSuche = { a, b, t: toMin($("zeit").value) ?? Math.floor(jetzt()), an: modusAn }; vbOffen.clear();
+  $("abHst").value = a.id; steigeFuellen(); // Abfahrtstafel daneben: Starthaltestelle
   tab("vb"); if(innerWidth<=900)$("vbKopf").scrollIntoView({block:"start"});
 };
 
