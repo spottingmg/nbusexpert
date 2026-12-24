@@ -193,6 +193,7 @@ section[hidden]{display:none}
       </div>
       <div id="ergebnis" aria-live="polite" hidden></div>
     </div>
+    <div class="startnews" id="startNews" hidden><h2>Neuigkeiten</h2><div id="startNewsListe"></div><a href="#neuigkeiten" id="startNewsAlle">Alle Neuigkeiten</a></div>
   </div>
 </section>
 
@@ -3211,7 +3212,7 @@ async function inhalteLaden() {
   try {
     const d = await holen("/inhalte");
     const neu = JSON.stringify(d); if (neu === inhStand) return;
-    inhStand = neu; INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] };
+    inhStand = neu; INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] }; zeigeStartNews();
     texteAnwenden();
     $("linienliste").innerHTML = "";
     const v = location.hash.slice(1);
@@ -3221,10 +3222,19 @@ async function inhalteLaden() {
   } catch (e) { /* ohne Inhalte: Standardtexte */ }
 }
 const datumText = ms => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
+const newsHtml = n => `<article class="news">${n.bild ? `<img src="${bildUrl(n.bild)}" alt="" loading="lazy">` : ""}
+    <div class="nt"><time>${datumText(n.datum)}</time><h2>${esc(n.titel)}</h2>${n.text ? `<p>${esc(n.text)}</p>` : ""}</div></article>`;
 function zeigeNews() {
-  $("newsliste").innerHTML = INH.news.length ? INH.news.map(n => `<article class="news">${n.bild ? `<img src="${bildUrl(n.bild)}" alt="" loading="lazy">` : ""}
-    <div class="nt"><time>${datumText(n.datum)}</time><h2>${esc(n.titel)}</h2>${n.text ? `<p>${esc(n.text)}</p>` : ""}</div></article>`).join("")
+  $("newsliste").innerHTML = INH.news.length ? INH.news.map(newsHtml).join("")
     : `<div class="empty"><h3>Noch keine Neuigkeiten</h3>Hier erscheinen Neuigkeiten vom N-Bus-Team.</div>`;
+}
+
+// Fahrplanauskunft: die neuesten Neuigkeiten unter der Suche (Handy: unter der Abfahrtstafel)
+const START_NEWS = 3;
+function zeigeStartNews() {
+  $("startNews").hidden = !INH.news.length;
+  $("startNewsListe").innerHTML = [...INH.news].sort((a, b) => b.datum - a.datum).slice(0, START_NEWS).map(newsHtml).join("");
+  $("startNewsAlle").hidden = INH.news.length <= START_NEWS;
 }
 
 // Foto im Browser verkleinern (längste Seite 1600 px), dann als WebP bzw. JPEG hochladen
@@ -3255,7 +3265,7 @@ async function inhaltSenden(body) {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); throw new Error("Anmeldung abgelaufen – bitte neu anmelden."); }
   if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
-  inhStand = JSON.stringify(d); INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] };
+  inhStand = JSON.stringify(d); INH = { texte: d.texte || {}, bilder: d.bilder || {}, news: d.news || [] }; zeigeStartNews();
   texteAnwenden(); $("linienliste").innerHTML = "";
   return d;
 }
@@ -3588,6 +3598,9 @@ main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
 .ad .pic.hatfoto{min-height:0}
 .ad .pic.hatfoto .placeholder,.ad .pic .foto[hidden]{display:none}
 .news:not(:has(img)){grid-template-columns:1fr}
+.startnews{min-width:0}.startnews>h2{margin:0 0 16px;font-size:24px;letter-spacing:-.03em}.startnews .news{padding:18px 0}.startnews .news h2{font-size:19px}.startnews .news{overflow-wrap:anywhere}
+.startnews .news:has(img){grid-template-columns:96px 1fr;gap:16px}.startnews>a{display:inline-block;padding:12px 0;color:inherit}.startnews [hidden],.startnews[hidden]{display:none}
+@media(min-width:901px){#v-suche .grid{grid-template-rows:auto 1fr}#v-suche .rechts{grid-column:2;grid-row:1/span 2}.startnews{grid-column:1;grid-row:2}}
 #vbKopf,#zurVb{scroll-margin-top:90px}#zurVb{margin-bottom:16px}#zurVb[hidden]{display:none}
 @media(max-width:860px){header nav{background:var(--kopf)}}
 </style>
