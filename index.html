@@ -663,6 +663,8 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .fld .hliste label{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;margin:0;font-size:15px;line-height:1.3;color:var(--ink);cursor:pointer}
 .mlin:empty{display:none}.fld .mlin{margin-top:8px}.fld .hliste .leer{margin:0;padding:12px 14px}
 .fld .hliste label+label{border-top:1px solid var(--line)}
+.hliste label span{flex:1}.hliste small{display:flex;gap:12px;flex:none;color:var(--mut);font-size:13px;font-weight:400;white-space:nowrap}.hliste small b{min-width:44px;text-align:right;color:inherit}
+.fld .hliste .weg{position:sticky;top:0;z-index:1;margin:0;padding:9px 14px;background:var(--bg);border-bottom:1px solid var(--line);font-size:13px;line-height:1.35;color:var(--mut)}.hliste .weg b{display:block;font-size:14px;color:var(--ink)}
 .fld .hliste label:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.fld .hliste label:has(input:checked){background:color-mix(in srgb,var(--ink) 11%,transparent);font-weight:600}
 .fld .hliste input[type=checkbox]{width:20px;height:20px;min-width:20px;flex:none;padding:0;margin:0;accent-color:var(--acc)}
 .mform{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:20px}
@@ -1168,11 +1170,15 @@ const betrifftRoute = (x, f) => !liste(x.Routen).length || enthaelt(x.Routen, f.
 let LIVE = { Baustellen: [], Stoerungen: [], Steigaenderungen: [] };
 const alle = art => [...(DB[art] || []), ...(LIVE[art] || [])];
 const baustellenAktiv = (lid, f) => alle("Baustellen").filter(b => imZeitraum(b) && betrifftLinie(b, lid) && (!f || betrifftRoute(b, f)));
+// Halt im Fahrtverlauf: Ringlinien fahren manche Stationen zweimal an, deshalb zählt auch das wievielte Mal
+const haltKey = (f, i) => { let n = 0; for (let k = 0; k <= i; k++) if (f.halte[k].st === f.halte[i].st) n++; return `${f.linie}/${f.route}/${f.halte[i].st}/${n}`; };
+// Entfällt dieser Halt laut Meldung? Einzelne Halte (EntfallHalte) gehen vor, sonst gilt die Station in allen Richtungen
+const entfaelltLaut = (x, f, i) => liste(x.EntfallHalte).length ? enthaelt(x.EntfallHalte, haltKey(f, i)) : enthaelt(x.Entfall, f.halte[i].st);
 function haltStatus(f, i) {
   const h = f.halte[i]; if (!h) return null;
   let entfall = h.entfall, zusatz = h.zusatz;
-  for (const b of baustellenAktiv(f.linie, f)) { entfall ||= enthaelt(b.Entfall, h.st); zusatz ||= h.durch && enthaelt(b.Zusatzhalt, h.st); }
-  if (!entfall) for (const s of alle("Stoerungen")) if (s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && enthaelt(s.Entfall, h.st)) entfall = true;
+  for (const b of baustellenAktiv(f.linie, f)) { entfall ||= entfaelltLaut(b, f, i); zusatz ||= h.durch && enthaelt(b.Zusatzhalt, h.st); }
+  if (!entfall) for (const s of alle("Stoerungen")) if (s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && entfaelltLaut(s, f, i)) entfall = true;
   return entfall ? "Entfall" : zusatz ? "Zusatzhalt" : h.durch ? "Durchfahrt" : "Halt";
 }
 function steigHeute(f, i) {
@@ -1205,14 +1211,14 @@ function meldungen(f) {
   const m = [], st = stoerung(f), e = rtVon(f), t = heute();
   if (st.ausfall) m.push({ art: "ausfall", titel: "Fahrt fällt aus", text: st.gruende.join(" – ") });
   else st.gruende.forEach(g => m.push({ art: "grund", titel: g }));
-  const teil = f.halte.filter((h, i) => alle("Stoerungen").some(s => s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && enthaelt(s.Entfall, h.st)));
+  const teil = f.halte.filter((h, i) => !h.intern && alle("Stoerungen").some(s => s.Entfall && imZeitraum(s) && stoerungTrifft(s, f) && entfaelltLaut(s, f, i)));
   if (!st.ausfall && teil.length) m.push({ art: "ausfall", titel: "Teilausfall", text: "Halt entfällt: " + teil.map(h => ST[h.st]?.lang || h.st).join(", ") });
   if (e && e.Grund && !st.gruende.includes(e.Grund)) m.push({ art: "grund", titel: String(e.Grund) });
   for (const b of alle("Baustellen")) {
     if (!betrifftLinie(b, f.linie) || !betrifftRoute(b, f)) continue;
     const von = tagVon(b.Von) ?? -Infinity, bis = tagVon(b.Bis) ?? Infinity, ab = tagVon(b.AnkuendigenAb) ?? von - 14;
     if (t > bis || t < ab) continue;
-    const halte = liste(b.Entfall).filter(id => f.halte.some(h => h.st === id)).map(id => ST[id]?.lang || id);
+    const halte = [...new Set(f.halte.filter((h, i) => !h.intern && entfaelltLaut(b, f, i)).map(h => ST[h.st]?.lang || h.st))];
     if (!halte.length && !b.Titel && !b.Text) continue;
     const aktiv = t >= von;
     m.push({ art: aktiv ? "baustelle" : "ankuendigung", titel: (aktiv ? "" : `Ab ${b.Von}: `) + (b.Titel || "Baustelle"),
@@ -2204,15 +2210,48 @@ function mFormFuellen() {
 // Linie im Dropdown wählen (mehrere möglich, erscheinen darunter); Haltausfälle bieten nur die Halte dieser Linien an
 let mLin = [];
 const linieText = id => DB.Linien?.[id]?.LineText || DB.Intern?.[id]?.LineText || id;
-// Halte der Linien in Fahrtreihenfolge: erst der längste Fahrweg, dann was nur auf anderen Wegen liegt
-function halteDerLinien(ids) {
-  const out = new Set();
-  for (const id of ids) {
-    const wege = new Map();
-    for (const f of FAHRTEN) if (f.linie === id && !wege.has(f.route)) wege.set(f.route, f.halte.filter(h => !h.intern).map(h => h.st));
-    [...wege].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).forEach(([, w]) => w.forEach(st => out.add(st)));
+// Fahrtverläufe einer Linie aus dem Fahrplan, je Richtung einer. Kurze Wege (Aus- und Einrücker), die ganz in einem
+// längeren liegen, gehören zu diesem: ihr Halt entfällt mit. Ringlinien wechseln unterwegs das Ziel.
+function fahrtverlaeufe(lid, nur) {
+  const wege = new Map(), out = [];
+  for (const f of FAHRTEN) if (f.linie === lid && !wege.has(f.route) && (!nur || nur(f))) wege.set(f.route, f);
+  const sicht = f => f.halte.map((h, i) => ({ h, i })).filter(x => !x.h.intern);
+  for (const f of [...wege.values()].sort((a, b) => sicht(b).length - sicht(a).length || a.route.localeCompare(b.route))) {
+    const s = sicht(f); if (s.length < 2) continue;
+    const v = out.find(o => { let k = 0; for (const e of o.halte) if (k < s.length && e.st === s[k].h.st) k++; return k === s.length; });
+    if (v) { let k = 0; v.routen.push(f.route); for (const e of v.halte) if (k < s.length && e.st === s[k].h.st) e.keys.push(haltKey(f, s[k++].i)); continue; }
+    const start = s[0].h.ab ?? s[0].h.an;
+    out.push({ linie: lid, f, routen: [f.route], halte: s.map(({ h, i }, n) => ({ st: h.st, steig: h.steig, min: (h.ab ?? h.an) - start,
+      ziel: n === s.length - 1 && s.length > 1 ? zielAb(f, s[n - 1].i) : zielAb(f, i), keys: [haltKey(f, i)] })) });
   }
-  return [...out].map(id => ST[id]).filter(Boolean);
+  // derselbe Steig in dieselbe Richtung auf einem anderen Fahrweg (z. B. Einsetzer) ist derselbe Halt
+  const gleich = new Map();
+  for (const h of out.flatMap(v => v.halte)) { const k = [h.st, h.steig, h.ziel].join("|"); gleich.set(k, [...(gleich.get(k) || []), ...h.keys]); }
+  for (const h of out.flatMap(v => v.halte)) h.keys = [...new Set(gleich.get([h.st, h.steig, h.ziel].join("|")))].sort();
+  return out.sort((a, b) => b.halte.length - a.halte.length || a.f.route.localeCompare(b.f.route));
+}
+// Text für die Meldungsliste: Halte mit Richtung, wenn nicht alle Richtungen betroffen sind
+function entfallText(m) {
+  const keys = new Set(liste(m.EntfallHalte)), name = id => ST[id]?.lang || id;
+  if (!keys.size) return liste(m.Entfall).map(name).join(", ");
+  const jeZiel = new Map(), linien = [...new Set([...keys].map(k => k.split("/")[0]))];
+  const alleHalte = linien.flatMap(l => fahrtverlaeufe(l).flatMap(v => v.halte)), da = new Set();
+  for (const h of alleHalte) if (h.keys.some(k => keys.has(k))) {
+    da.add(h.st); const ganz = alleHalte.filter(x => x.st === h.st).every(x => x.keys.some(k => keys.has(k))), z = ganz ? "" : h.ziel;
+    (jeZiel.get(z) || jeZiel.set(z, new Set()).get(z)).add(name(h.st));
+  }
+  const fehlt = liste(m.Entfall).filter(id => !da.has(id)).map(name); // Fahrplan inzwischen geändert
+  return [...[...jeZiel].map(([z, n]) => [...n].join(", ") + (z ? ` (Richtung ${z})` : "")), ...(fehlt.length ? [fehlt.join(", ")] : [])].join("; ");
+}
+// angekreuzte Halte: genaue Halte für die Website, dazu die Stationen für das Spiel
+function entfallLesen(box) {
+  const an = [...$(box).querySelectorAll("input:checked")];
+  const keys = [...new Set(an.flatMap(i => i.dataset.keys ? i.dataset.keys.split("|") : []))], st = [...new Set(an.map(i => i.dataset.st))];
+  return { ...(st.length ? { Entfall: st } : {}), ...(keys.length ? { EntfallHalte: keys } : {}) };
+}
+function entfallSetzen(box, m) {
+  const keys = new Set(liste(m?.EntfallHalte)), st = new Set(liste(m?.Entfall));
+  $(box).querySelectorAll("input").forEach(i => i.checked = keys.size ? (i.dataset.keys || "").split("|").some(k => keys.has(k)) : st.has(i.dataset.st));
 }
 function mLinienZeigen() {
   const stoer = $("mArt").value === "Stoerungen";
@@ -2220,15 +2259,26 @@ function mLinienZeigen() {
   $("mLinWahl").innerHTML = `<option value="">${mLin.length ? "weitere Linie hinzufügen …" : stoer ? "Linie wählen …" : "alle Linien"}</option>` + frei.map(id => `<option value="${esc(id)}">Linie ${esc(linieText(id))}</option>`).join("");
   $("mLinChips").innerHTML = mLin.map(id => `<label>Linie ${esc(linieText(id))} <button type="button" data-lweg="${esc(id)}" aria-label="Linie ${esc(linieText(id))} entfernen">×</button></label>`).join("");
   $("mLinChips").querySelectorAll("button").forEach(b => b.onclick = () => { mLin = mLin.filter(x => x !== b.dataset.lweg); mLinienZeigen(); });
-  // Störung ohne Linie, aber mit Umlaufnummern: Halte der Linien dieser Fahrten
-  const ausFahrten = [...new Set(kommaListe($("mFahrten").value).map(id => fahrt(id)?.linie).filter(Boolean))];
-  const fuelle = (box, halte, leer) => {
+  // Umlaufnummern oder Routen eingetragen: nur deren Fahrtverlauf (ohne gewählte Linie auch deren Linie)
+  const fs = kommaListe($("mFahrten").value).map(id => fahrt(id)).filter(Boolean), rt = routenEingabe();
+  const verlauf = (linien, fahrten) => linien.flatMap(l => fahrtverlaeufe(l, f => (!rt.length || rt.includes(f.route)) && (!fahrten.length || fahrten.some(x => x.linie === l && x.route === f.route))));
+  const fuelle = (box, wege, leer, stationen) => {
     const an = new Set([...$(box).querySelectorAll("input:checked")].map(i => i.value));
-    $(box).innerHTML = halte.map(s => `<label><input type="checkbox" value="${esc(s.id)}"${an.has(s.id) ? " checked" : ""}>${esc(s.lang)}</label>`).join("") || `<p class="hint leer">${leer}</p>`;
+    const zeile = (wert, st, keys, extra) => `<label><input type="checkbox" value="${esc(wert)}" data-st="${esc(st)}"${keys ? ` data-keys="${esc(keys.join("|"))}"` : ""}${an.has(wert) ? " checked" : ""}><span>${esc(ST[st]?.lang || st)}</span>${extra || ""}</label>`;
+    $(box).innerHTML = stationen ? stationen.map(s => zeile(s.id, s.id)).join("") : wege.map(v => {
+      let z = null; const t = `Linie ${linieText(v.linie)}`;
+      return v.halte.map((h, i) => {
+        const kopf = h.ziel !== z ? `<p class="weg"><b>${esc(t)} Richtung ${esc(h.ziel)}</b>${v.f.ring ? (z == null ? "Ringlinie, Hinweg" : "Ringlinie, Rückweg") : "ab " + esc(ST[v.halte[0].st]?.lang || "")}</p>` : ""; z = h.ziel;
+        return kopf + zeile(h.keys[0], h.st, h.keys, `<small>${h.steig ? `Steig ${esc(h.steig)}` : ""}<b>${h.min} Min</b></small>`);
+      }).join("");
+    }).join("") || `<p class="hint leer">${leer}</p>`;
   };
-  fuelle("mEntfallS", halteDerLinien(mLin.length ? mLin : ausFahrten), "Erst oben eine Linie wählen, dann stehen hier ihre Haltestellen.");
-  fuelle("mEntfall", mLin.length ? halteDerLinien(mLin) : namen.filter(s => bedient.has(s.id)), "Keine Haltestellen gefunden.");
+  fuelle("mEntfallS", verlauf(mLin.length ? mLin : [...new Set(fs.map(f => f.linie))], fs), rt.length || fs.length ? "Zu Linie, Route und Fahrten passt kein Fahrtverlauf." : "Erst oben eine Linie wählen, dann steht hier ihr Fahrtverlauf.");
+  fuelle("mEntfall", verlauf(mLin, []), "Zu Linie und Route passt kein Fahrtverlauf.", mLin.length ? null : namen.filter(s => bedient.has(s.id)));
 }
+const routenEingabe = () => kommaListe($("mRouten").value).map(r => /^\d$/.test(r) ? "0" + r : r);
+$("mRouten").onchange = () => mLinienZeigen();
+for (const box of ["mEntfall", "mEntfallS"]) $(box).onchange = ev => $(box).querySelectorAll("input").forEach(i => { if (i.value === ev.target.value) i.checked = ev.target.checked; });
 $("mLinWahl").onchange = () => { if ($("mLinWahl").value) { mLin.push($("mLinWahl").value); mLinienZeigen(); } };
 $("mFahrten").onchange = () => mLinienZeigen();
 function zeigeMeldungen() {
@@ -2245,9 +2295,9 @@ function zeigeMeldungen() {
     const titel = art === "Stoerungen" ? (m.Ausfall ? "Ausfall" + (m.Grund ? ": " + m.Grund : "") : m.Grund || (liste(m.Entfall).length ? "Teilausfall" : "Störung"))
       : art === "Baustellen" ? (m.Titel || "Baustelle") : `${ST[m.Station]?.lang || m.Station}: Steig ${m.Steig}`;
     const details = [
-      art === "Baustellen" && m.Text, art === "Baustellen" && liste(m.Entfall).length ? "Halt entfällt: " + liste(m.Entfall).map(id => ST[id]?.lang || id).join(", ") : "",
+      art === "Baustellen" && m.Text, art === "Baustellen" && liste(m.Entfall).length ? "Halt entfällt: " + entfallText(m) : "",
       art === "Stoerungen" && liste(m.Fahrten).length ? "Fahrten " + liste(m.Fahrten).join(", ") : "", art === "Stoerungen" && !liste(m.Fahrten).length && liste(m.Kurse).length ? "Kurse " + liste(m.Kurse).join(", ") : "",
-      art === "Stoerungen" && liste(m.Entfall).length ? "Halt entfällt: " + liste(m.Entfall).map(id => ST[id]?.lang || id).join(", ") : "",
+      art === "Stoerungen" && liste(m.Entfall).length ? "Halt entfällt: " + entfallText(m) : "",
       linien.length ? "Linie " + linien.map(linieText).join(", ") : "alle Linien",
       liste(m.Routen).length ? "Route " + liste(m.Routen).join(", ") : "",
       m.Von || m.Bis ? `${m.Von || "ab sofort"} – ${m.Bis || "unbegrenzt"}` : "ohne Enddatum",
@@ -2269,12 +2319,10 @@ function bearbeiten(id) {
   $("mGrund").value = m.Grund || ""; $("mAusfall").checked = !!m.Ausfall;
   $("mFahrten").value = liste(m.Fahrten).join(", "); $("mKurse").value = liste(m.Kurse).join(", ");
   $("mTitel").value = m.Titel || ""; $("mText").value = m.Text || "";
-  mLinienZeigen();
-  const ent = new Set(liste(m.Entfall));
-  $("mEntfall").querySelectorAll("input").forEach(i => i.checked = m.Art === "Baustellen" && ent.has(i.value));
-  $("mEntfallS").querySelectorAll("input").forEach(i => i.checked = m.Art === "Stoerungen" && ent.has(i.value));
+  $("mRouten").value = liste(m.Routen).join(", "); mLinienZeigen();
+  entfallSetzen("mEntfall", m.Art === "Baustellen" ? m : null); entfallSetzen("mEntfallS", m.Art === "Stoerungen" ? m : null);
   if (m.Station) $("mStation").value = m.Station; $("mSteig").value = m.Steig || "";
-  $("mVon").value = isoDatum(m.Von); $("mBis").value = isoDatum(m.Bis); $("mRouten").value = liste(m.Routen).join(", ");
+  $("mVon").value = isoDatum(m.Von); $("mBis").value = isoDatum(m.Bis);
   $("mSenden").textContent = "Änderung speichern"; $("mAbbruch").hidden = false;
   $("mStatus").textContent = "Meldung wird bearbeitet.";
   $("mform").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -2308,20 +2356,19 @@ async function meldungSenden(body) {
 $("mform").onsubmit = async ev => {
   ev.preventDefault();
   const art = $("mArt").value, m = { Art: art, Von: anzeigeDatum($("mVon").value), Bis: anzeigeDatum($("mBis").value) };
-  const rt = kommaListe($("mRouten").value).map(r => /^\d$/.test(r) ? "0" + r : r); if (rt.length) m.Routen = rt;
+  const rt = routenEingabe(); if (rt.length) m.Routen = rt;
   if (art === "Stoerungen") {
     Object.assign(m, { Grund: $("mGrund").value.trim() || undefined, Ausfall: $("mAusfall").checked || undefined });
     const l = [...mLin], f = kommaListe($("mFahrten").value), k = kommaListe($("mKurse").value);
-    const e = [...$("mEntfallS").querySelectorAll("input:checked")].map(i => i.value);
-    if (l.length) m.Linien = l; if (f.length) m.Fahrten = f; else if (k.length) m.Kurse = k; if (e.length) m.Entfall = e;
+    if (l.length) m.Linien = l; if (f.length) m.Fahrten = f; else if (k.length) m.Kurse = k; Object.assign(m, entfallLesen("mEntfallS"));
     if (!m.Linien && !m.Fahrten && !m.Kurse) { $("mStatus").textContent = "Bitte eine Linie wählen oder eine Fahrt bzw. einen Kurs angeben."; return; }
     if (!m.Grund && !m.Ausfall && !m.Entfall) { $("mStatus").textContent = "Bitte einen Grund eintragen, „fallen aus“ ankreuzen oder Halte für einen Teilausfall wählen."; return; }
     const unbekannt = (m.Fahrten || []).filter(id => !fahrt(id));
     if (unbekannt.length) { $("mStatus").textContent = "Unbekannte Umlaufnummer: " + unbekannt.join(", "); return; }
   } else if (art === "Baustellen") {
     Object.assign(m, { Titel: $("mTitel").value.trim() || "Baustelle", Text: $("mText").value.trim() || undefined });
-    const l = [...mLin], e = [...$("mEntfall").querySelectorAll("input:checked")].map(i => i.value);
-    if (l.length) m.Linien = l; if (e.length) m.Entfall = e;
+    const l = [...mLin];
+    if (l.length) m.Linien = l; Object.assign(m, entfallLesen("mEntfall"));
   } else {
     Object.assign(m, { Station: $("mStation").value, Steig: $("mSteig").value.trim() });
     const l = kommaListe($("mLinienT").value); if (l.length) m.Linien = l;
