@@ -22,7 +22,7 @@ button:active{transform:scale(.98)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc2);outline-offset:2px;border-radius:4px}
 .scroll{overflow-x:auto}
-.ib{width:20px;height:20px;border-radius:50%;border:0;background:var(--acc2);color:#fff;font:600 12px Arial,Helvetica,sans-serif;cursor:pointer;margin-left:8px;vertical-align:middle;flex:none}
+.ib{width:20px;height:20px;border-radius:50%;border:0;background:var(--acc2);color:var(--bg);font:600 12px Arial,Helvetica,sans-serif;cursor:pointer;margin-left:8px;vertical-align:middle;flex:none}
 .ib.rotb{background:var(--rot)}
 .pop{position:fixed;z-index:50;max-width:min(360px,calc(100vw - 24px));background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0000001f;padding:12px 14px}
 .mz{display:grid;gap:2px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.mz:first-child{border-top:0}
@@ -203,7 +203,6 @@ section[hidden]{display:none}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-selected=true]{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
 .trip{border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:12px;background:var(--bg);cursor:pointer;transition:border-color .15s var(--ease)}
-.trip:hover{border-color:var(--mut)}
 .trip .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .trip .t{font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
 .trip .d{color:var(--mut);margin-left:auto;font-size:14px}
@@ -212,9 +211,28 @@ section[hidden]{display:none}
 .bar{display:flex;gap:4px;margin:14px 0 10px;height:28px;align-items:center}
 .bar span{height:28px;border-radius:3px;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
 .bar .walk{background:var(--panel);color:var(--mut);font-weight:500}
-.legs{font-size:14px;color:var(--mut);display:grid;gap:2px}
-.legs b{color:var(--ink);font-weight:500}
-.lg{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;padding:2px 0}
+.trip{cursor:default}.vkopf{cursor:pointer}
+.vfuss{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mut)}
+.vauf{margin-left:auto;flex:none;width:36px;height:36px;border-radius:6px;background:var(--panel2);color:var(--ink);display:grid;place-items:center}
+.vauf .ico{transition:transform .15s var(--ease)}.vkopf[aria-expanded=true] .vauf .ico{transform:rotate(180deg)}
+.vplan{list-style:none;margin:18px 0 0;padding:0}
+.vplan li{display:grid;grid-template-columns:48px 18px minmax(0,1fr) auto;column-gap:12px;position:relative}
+.vplan .vz{font-weight:700;font-size:16px;text-align:right}.vplan .vz .zt{align-items:flex-end}
+.vplan .vh{font-weight:700;font-size:17px;line-height:1.25;overflow-wrap:break-word}
+.vplan .vs{font-size:14px;color:var(--mut);white-space:nowrap;line-height:21px}
+.vplan .vp{position:relative}
+.vplan .vp::before{content:"";position:absolute;left:6px;width:6px;top:0;bottom:0;background:var(--lc)}
+.vplan .ab .vp::before{top:10px}.vplan .an .vp::before{bottom:auto;height:10px}
+.vplan .ab .vp::after,.vplan .an .vp::after{content:"";position:absolute;left:0;top:5px;width:18px;height:10px;border-radius:5px;border:2px solid var(--ink);background:var(--bg)}
+.vplan .um .vp::before{width:0;left:7px;background:none;border-left:4px dotted var(--mut);top:4px;bottom:4px}
+.vplan .um{min-height:64px}.vplan .um>:nth-child(3){grid-column:3/-1;padding:10px 0 16px;font-size:14px;color:var(--mut);display:grid;gap:2px;align-content:center}
+.vplan .um b{color:var(--ink);font-weight:600}.vplan .um b.rot{color:var(--rot)}
+.vplan .fa>:nth-child(3){grid-column:3/-1;padding:10px 0 20px}
+.vlinie{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:6px;background:var(--panel);cursor:pointer;color:inherit}
+.vlinie:hover{background:var(--panel2)}.vlinie:active{transform:none}
+.vlinie .badge{justify-self:start}.vlinie .ico{grid-column:2;grid-row:1/4}.vlinie .vr{grid-column:1;font-size:15px}.vlinie .vd{grid-column:1;font-size:14px;color:var(--mut)}
+.vmeld{margin-top:2px;padding:8px 14px;border-radius:6px;background:var(--panel2)}
+.vteil{display:flex;justify-content:flex-end}.vteil button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;border:0;background:none;cursor:pointer;font-weight:600;font-size:15px}.vteil button:hover{text-decoration:underline}
 .empty{border:1px solid var(--line);border-radius:12px;padding:28px;color:var(--mut);background:var(--panel)}
 .empty h3{color:var(--ink);font-size:18px;margin-bottom:4px}
 .badge{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:24px;padding:0 6px;border-radius:3px;font-size:14px;font-weight:700;color:#fff}
@@ -877,7 +895,7 @@ main{max-width:1320px;padding-top:clamp(22px,3vw,42px)}
 .ad .pic{background:none center/cover no-repeat;min-height:200px}
 .ad .pic>*:is(.hst,.bus),.ad .pic:before,.ad .pic:after{display:none}
 .ad .cta .go1{background:var(--brand);color:white;font-weight:bold}
-.trip:hover{border-color:var(--signal)}.lb{box-shadow:0 8px 26px #0e233026}
+.lb{box-shadow:0 8px 26px #0e233026}
 @media(min-width:901px) and (max-width:1080px){.grid{grid-template-columns:minmax(335px,4fr) minmax(0,6fr)}.brow{gap:6px;padding-inline:12px;grid-template-columns:52px 44px minmax(0,1fr) 40px 72px}.abform{margin-inline:14px}}
 @media(max-width:640px){.abform{margin:0 16px 18px;grid-template-columns:minmax(72px,1fr) minmax(176px,2fr)}.abform .fld:first-child{grid-column:1/-1}.tafel-title{margin:18px 16px 14px}.brow{padding-inline:12px;gap:6px}.brow .tm{font-size:16px}.brow .z{font-size:14px}.brow .in .cd{font-size:15px}#v-suche .title{font-size:28px}.abform .fld select{font-size:16px}}
 @media(max-width:360px){.abform{margin-inline:10px;gap:4px;grid-template-columns:minmax(68px,1fr) minmax(160px,2fr)}.abform .fld input,.abform .jetzt{padding-inline:5px}.brow{padding-inline:8px;grid-template-columns:44px 40px minmax(0,1fr) auto}.brow .tm{font-size:15px}}
@@ -1491,26 +1509,64 @@ function zeigeErgebnis() {
   if (!letzteSuche) { out.innerHTML = `<div class="empty"><h3>Start und Ziel wählen</h3>Haltestellen oben auswählen und auf „Verbindungen suchen“ tippen.</div>`; return; }
   const { a, b, t, an } = letzteSuche;
   if (a.id === b.id) { out.innerHTML = `<div class="empty"><h3>Start und Ziel sind gleich</h3>Bitte eine andere Haltestelle wählen.</div>`; return; }
-  const liste = suchenListe(a.id, b.id, t, an);
+  const liste = suchenListe(a.id, b.id, t, an), fokus = out.contains(document.activeElement) ? document.activeElement.dataset.fokus : null;
   if (!liste.length) { out.innerHTML = `<div class="empty"><h3>Keine Verbindung</h3>${esc(a.lang)} und ${esc(b.lang)} werden heute und morgen nicht verbunden. Nicht jede Haltestelle hat schon eine Linie.</div>`; return; }
   out.innerHTML = liste.map((legs, k) => {
-    const ab = legs[0].ab, ank = legs.at(-1).an, dauer = ank - ab, um = legs.length - 1;
-    const v0 = rtZeit(legs[0].f, legs[0].i, "ab"), v1 = rtZeit(legs.at(-1).f, legs.at(-1).j, "an");
-    const tag = legs[0].tag ? ", morgen" : "";
-    return `<article class="trip" data-k="${k}" tabindex="0">
-      <div class="top"><span class="t">${zt(ab, v0)} – ${zt(ank, v1, "an")}</span>${[...new Set(legs.filter(l => !l.tag).map(l => l.f))].map(iKnopf).join("")}<span class="d">${dauer} Min, ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${tag}</span></div>
-      <div class="bar">${legs.map(l => `<span style="flex:${l.an - l.ab};background:${esc(l.f.L.LineColor)};color:${esc(l.f.L.TextColor)}">${esc(l.f.L.LineText)}</span>`).join("")}</div>
-      <div class="legs">${legs.map(l => { const h = l.f.halte[l.i]; const sg = steigHeute(l.f, l.i); return `<div class="lg"><b>${zt(l.ab, rtZeit(l.f, l.i, "ab"))}</b><span>ab ${esc(ST[h.st].lang)}, Steig ${sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(h.steig)}, Linie ${esc(l.f.L.LineText)} Richtung ${esc(zielAb(l.f, l.i))}</span></div><div class="lg"><b>${zt(l.an, rtZeit(l.f, l.j, "an"), "an")}</b><span>an ${esc(ST[l.f.halte[l.j].st].lang)}</span></div>`; }).join("")}</div>
+    const ab = legs[0].ab, ank = legs.at(-1).an, um = legs.length - 1, key = vbKey(legs), auf = vbOffen.has(key);
+    return `<article class="trip" data-k="${k}">
+      <div class="vkopf" role="button" tabindex="0" aria-expanded="${auf}" data-fokus="${esc(key)}">
+      <div class="top"><span class="t">${zt(ab, legRt(legs[0], "ab"))} – ${zt(ank, legRt(legs.at(-1), "an"), "an")}</span>${[...new Set(legs.filter(l => !l.tag).map(l => l.f))].map(iKnopf).join("")}<span class="d">${vbDauer(ank - ab)}, ${um ? um + " Umstieg" + (um > 1 ? "e" : "") : "direkt"}${legs[0].tag ? ", morgen" : ""}</span></div>
+      <div class="bar">${legs.map(l => `<span style="flex:${Math.max(1, l.an - l.ab)};background:${esc(l.f.L.LineColor)};color:${esc(l.f.L.TextColor)}">${esc(l.f.L.LineText)}</span>`).join("")}</div>
+      <div class="vfuss"><span>ab ${esc(ST[legs[0].f.halte[legs[0].i].st].lang)}, Steig ${legSteig(legs[0], legs[0].i)}</span><span class="vauf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+      </div>${auf ? vbPlan(legs) : ""}
     </article>`;
   }).join("");
-  out.querySelectorAll(".trip").forEach(el => { const legs = liste[+el.dataset.k]; const open = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(legs[0].f, legs[0].i, legs.at(-1).j); }; el.onclick = open; el.onkeydown = e => e.key === "Enter" && open(e); });
+  if (fokus) [...out.querySelectorAll("[data-fokus]")].find(x => x.dataset.fokus === fokus)?.focus({ preventScroll: true });
+  out.querySelectorAll(".trip").forEach(el => {
+    const legs = liste[+el.dataset.k], key = vbKey(legs), kopf = el.querySelector(".vkopf");
+    const um = ev => { if (ev.target.closest(".ib")) return; ev.preventDefault(); vbOffen.has(key) ? vbOffen.delete(key) : vbOffen.add(key); kopf.focus({ preventScroll: true }); zeigeErgebnis(); };
+    kopf.onclick = um; kopf.onkeydown = e => { if (e.key === "Enter" || e.key === " ") um(e); };
+    el.querySelectorAll(".vlinie").forEach(b => { const l = legs[+b.dataset.l]; b.onclick = () => zeigeFahrt(l.f, l.i, l.j, undefined, undefined, legDatum(l)); });
+    const t = el.querySelector(".vteil button"); if (t) t.onclick = () => vbTeilen(legs, t);
+  });
+}
+// ----- Verbindungsübersicht: Abschnitte mit Linie, Umstiege und Ziel; der Fahrtverlauf öffnet sich erst beim Tippen auf die Linie
+const vbOffen = new Set(); // aufgeklappte Verbindungen (bleiben beim Aktualisieren der Echtzeit offen)
+const vbKey = legs => legs.map(l => `${l.f.id}@${l.tag}@${l.i}-${l.j}`).join("_");
+const legDatum = l => l.tag ? nrTag(heute() + 1) : null; // Fahrten von morgen: ohne die Echtzeit und Meldungen von heute
+const legRt = (l, art) => l.tag ? null : rtZeit(l.f, art === "ab" ? l.i : l.j, art);
+const legSteig = (l, i) => { const sg = mitTag(legDatum(l), () => steigHeute(l.f, i)); return sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(sg.steig); };
+const vbDauer = m => m < 60 ? `${m} Min` : `${Math.floor(m / 60)} Std${m % 60 ? ` ${m % 60} Min` : ""}`;
+function vbUmstieg(a, b) {
+  if (String(a.f.next || "") === b.f.id && a.tag === b.tag) return `<span>Umstieg</span><b>Derselbe Bus fährt weiter als Linie ${esc(b.f.L.LineText)}</b>`;
+  // mit Echtzeit: Ankunft und Abfahrt so, wie sie prognostiziert sind (Abfahrt nie vor Plan)
+  const ra = legRt(a, "an"), rb = legRt(b, "ab");
+  const zeit = Math.floor((rb ? Math.max(rb.t, b.ab) : b.ab) + 1e-6) - Math.floor((ra ? ra.t : a.an) + 1e-6);
+  if (zeit < 0) return `<span>Umstieg</span><b class="rot">Anschluss wird voraussichtlich nicht erreicht</b>`;
+  return `<span>Umstieg</span><b${zeit < UMSTIEG ? ' class="rot"' : ""}>${vbDauer(zeit)}${zeit < UMSTIEG ? ", Anschluss knapp" : ""}</b>`;
+}
+function vbPlan(legs) {
+  const halt = (l, i, art) => `<li class="${art}" style="--lc:${esc(l.f.L.LineColor)}"><span class="vz">${zt(art === "ab" ? l.ab : l.an, legRt(l, art), art)}</span><span class="vp"></span><span class="vh">${esc(ST[l.f.halte[i].st].lang)}</span><span class="vs">Steig ${legSteig(l, i)}</span></li>`;
+  return `<ol class="vplan">${legs.map((l, n) => {
+    const zw = l.f.halte.slice(l.i + 1, l.j).filter((h, k) => !h.intern && !["Entfall", "Durchfahrt"].includes(mitTag(legDatum(l), () => haltStatus(l.f, l.i + 1 + k)))).length;
+    const m = mitTag(legDatum(l), () => meldungen(l.f));
+    return halt(l, l.i, "ab") + `<li class="fa" style="--lc:${esc(l.f.L.LineColor)}"><span></span><span class="vp"></span><div><button type="button" class="vlinie" data-l="${n}" data-fokus="${esc(vbKey(legs))}#${n}" aria-label="Linie ${esc(l.f.L.LineText)} Richtung ${esc(zielAb(l.f, l.i))}, Fahrtverlauf öffnen">${linieBadge(l.f.L)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="vr">Richtung ${esc(zielAb(l.f, l.i))}</span><span class="vd">${vbDauer(l.an - l.ab)}, ${zw ? zw + (zw > 1 ? " Zwischenhalte" : " Zwischenhalt") : "ohne Zwischenhalt"}</span></button>${m.length ? `<div class="vmeld">${meldHtml(m)}</div>` : ""}</div></li>`
+      + halt(l, l.j, "an") + (legs[n + 1] ? `<li class="um"><span></span><span class="vp"></span><div>${vbUmstieg(l, legs[n + 1])}</div></li>` : "");
+  }).join("")}</ol><div class="vteil"><button type="button" data-fokus="${esc(vbKey(legs))}#t"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><span>Verbindung teilen</span></button></div>`;
+}
+async function vbTeilen(legs, knopf) {
+  const name = i => ST[i].lang, a = legs[0], z = legs.at(-1);
+  const text = [`${name(a.f.halte[a.i].st)} → ${name(z.f.halte[z.j].st)}, ${arTagText(nrTag(heute() + (a.tag ? 1 : 0)))}`, ...legs.map(l => `${hm(l.ab)} ${name(l.f.halte[l.i].st)}, Steig ${mitTag(legDatum(l), () => steigHeute(l.f, l.i)).steig}\n  Linie ${l.f.L.LineText} Richtung ${zielAb(l.f, l.i)}\n${hm(l.an)} ${name(l.f.halte[l.j].st)}`)].join("\n");
+  if (navigator.share) { try { await navigator.share({ title: "N-Bus Verbindung", text }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const s = knopf.querySelector("span");
+  try { await navigator.clipboard.writeText(text); s.textContent = "Kopiert"; } catch (e) { s.textContent = "Teilen nicht möglich"; }
 }
 $("suchform").onsubmit = e => {
   e.preventDefault();
   const a = findeHst($("von").value, $("von")), b = findeHst($("nach").value, $("nach"));
   if (!a || !b) { $("hinweis").textContent = "Haltestelle nicht gefunden. Bitte aus der Liste wählen."; return; }
   $("von").value = a.lang; $("von").dataset.id = a.id; $("nach").value = b.lang; $("nach").dataset.id = b.id; $("hinweis").textContent = "";
-  letzteSuche = { a, b, t: toMin($("zeit").value) ?? Math.floor(jetzt()), an: modusAn };
+  letzteSuche = { a, b, t: toMin($("zeit").value) ?? Math.floor(jetzt()), an: modusAn }; vbOffen.clear();
   tab("vb"); if(innerWidth<=900)$("vbKopf").scrollIntoView({block:"start"});
 };
 
@@ -3363,7 +3419,7 @@ main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
 .brow .st .stb,.lchip{background:none;border:none;padding:0}
 .brow .tm{font-size:19px}.brow .z{font-weight:500}
 .brow .in .cd{font-size:16px}
-.brow:not(.head):hover,.trip:hover{background:var(--panel)}
+.brow:not(.head):hover{background:var(--panel)}
 .brow:not(.head){min-height:54px}
 #vbKopf{scroll-margin:90px}
 .trip,.lcard,.mk,.news{padding:22px 0;margin:0;border-top:1px solid var(--line)}
