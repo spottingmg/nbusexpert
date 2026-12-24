@@ -58,7 +58,6 @@ Die mit 🔒 trägst du als Typ **Secret** ein, die anderen als **Text**.
 | 🔒 `SAPLING_API_KEY` | *(optional)* Schlüssel für die KI-Prüfung, siehe Schritt 6 |
 | `MIN_ACCOUNT_DAYS` | *(optional)* z. B. `14`: Discord- und Roblox-Accounts müssen so viele Tage alt sein. Leer = nur ein Hinweis fürs Team. |
 | `RETENTION_DAYS` | *(optional)* Nach wie vielen Tagen nach der Entscheidung aufgeräumt wird (Standard `180`) |
-| 🔒 `DISCORD_BOT_TOKEN` | *(optional)* für Schritt 7 |
 | `DRIVER_ROLE_ID` | *(optional)* für Schritt 7 |
 
 Danach oben rechts auf **Deploy** klicken.
@@ -84,10 +83,12 @@ Ohne Schlüssel laufen nur die eingebauten Merkmale (z. B. typische Chatbot-Sät
 
 ## 7. Fahrer-Rolle automatisch vergeben (optional)
 
-1. Öffne in deiner Discord-App den Punkt **Bot → Reset Token** und kopiere den Token. Trage ihn als Secret `DISCORD_BOT_TOKEN` ein.
-2. Öffne **OAuth2 → URL Generator**. Hake `bot` und darunter **Manage Roles** an. Öffne den Link und lade den Bot auf den N-Bus-Server ein.
-3. Ziehe in den Servereinstellungen die Bot-Rolle **über** die Fahrer-Rolle.
-4. Trage die ID der Fahrer-Rolle als `DRIVER_ROLE_ID` ein.
+Das macht der normale N-Bus-Bot, der auch die Leitstelle bedient. Sein Token liegt als `DISCORD_TOKEN` im Worker `ibis-echtzeit`.
+
+1. Gib der Bot-Rolle **Rollen verwalten** und ziehe sie **über** die Rolle Fahrschüler.
+2. Gib dem Bot in #Bewerbungen **Webhooks verwalten**.
+3. Trage die ID der Rolle als `DRIVER_ROLE_ID` ein.
+4. Klicke auf der Adminseite auf **Rechte des Bots prüfen**.
 
 Ab dann bekommt ein Bewerber die Rolle automatisch, wenn du auf „Annehmen“ klickst.
 

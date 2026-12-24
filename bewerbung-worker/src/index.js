@@ -87,7 +87,6 @@ async function handle(req, env, ctx) {
   if (p === "/verknuepfen" && req.method === "GET") return Response.redirect(new URL(req.url).origin + "/auth/discord?mode=link", 302);
   if (p === "/auth/roblox" && req.method === "GET") return robloxStart(req, env, url);
   if (p === "/auth/roblox/callback" && req.method === "GET") return robloxCallback(req, env, url, ctx);
-  if (p === "/discord/interactions" && req.method === "POST") return interactions(req, env);
   if (p === "/auth/callback" && req.method === "GET") return authCallback(req, env, url, ctx);
   if (!p.startsWith("/api/")) return new Response("N-Bus Bewerbungen", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
@@ -124,9 +123,9 @@ async function handle(req, env, ctx) {
     if (p === "/api/admin/me" && req.method === "GET") {
       const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM links").first();
       const { results: neu } = await env.DB.prepare("SELECT discord_name, roblox_name FROM applications WHERE status = 'accepted' AND announced_at IS NULL ORDER BY decided_at").all();
-      return json(req, env, { name: s.name, id: s.discord_id, announce: { ready: !!(env.DISCORD_BOT_TOKEN && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
-        setup: { robloxLogin: !!env.ROBLOX_CLIENT_ID, bot: !!(env.DISCORD_BOT_TOKEN && env.DISCORD_PUBLIC_KEY), links: n?.n || 0,
-        fragen: POOL.length, interactionsUrl: new URL(req.url).origin + "/discord/interactions", robloxRedirect: robloxRedirect(req, env) } });
+      return json(req, env, { name: s.name, id: s.discord_id, announce: { ready: !!(env.BOT && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
+        setup: { robloxLogin: !!env.ROBLOX_CLIENT_ID, bot: !!env.BOT, loginNeu: !!env.DISCORD_LOGIN_SECRET, loginRedirect: env.REDIRECT_URI, links: n?.n || 0,
+        fragen: POOL.length, linkUrl: new URL(req.url).origin + "/verknuepfen", robloxRedirect: robloxRedirect(req, env) } });
     }
     if (p === "/api/admin/logout" && req.method === "POST") {
       await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(s.token_hash).run();
@@ -230,6 +229,9 @@ async function session(req, env, needAdmin) {
 // =====================================================================
 //  Discord-Login
 // =====================================================================
+// Anmeldung über die App des normalen Bots, sobald deren Client Secret als DISCORD_LOGIN_SECRET eingetragen ist.
+// Bis dahin läuft sie über die alte Bewerbungs-App (DISCORD_CLIENT_ID + DISCORD_CLIENT_SECRET).
+const loginApp = env => env.DISCORD_LOGIN_SECRET ? { id: env.DISCORD_BOT_ID, secret: env.DISCORD_LOGIN_SECRET } : { id: env.DISCORD_CLIENT_ID, secret: env.DISCORD_CLIENT_SECRET };
 async function authStart(req, env, url) {
   const m = url.searchParams.get("mode"), mode = m === "admin" || m === "link" || m === "intern" ? m : "apply";
   if (!(await rateLimit(env, "auth:" + await ipHash(req, env), 20, 600_000)))
@@ -237,7 +239,7 @@ async function authStart(req, env, url) {
   const state = randToken(24);
   await env.DB.prepare("INSERT INTO oauth_states (state, mode, expires) VALUES (?, ?, ?)").bind(state, mode, now() + 600_000).run();
   const q = new URLSearchParams({
-    client_id: env.DISCORD_CLIENT_ID, response_type: "code", redirect_uri: env.REDIRECT_URI,
+    client_id: loginApp(env).id, response_type: "code", redirect_uri: env.REDIRECT_URI,
     scope: "identify guilds.members.read", state, prompt: "none",
   });
   return new Response(null, {
@@ -267,7 +269,7 @@ async function authCallback(req, env, url, ctx) {
   if (url.searchParams.get("error")) return back(mode, { error: "abgebrochen" });
   if (!st || st.expires < now() || !code || state !== cookie) return back(mode, { error: "login" });
 
-  const basic = "Basic " + btoa(env.DISCORD_CLIENT_ID + ":" + env.DISCORD_CLIENT_SECRET);
+  const app = loginApp(env), basic = "Basic " + btoa(app.id + ":" + app.secret);
   const tr = await fetch("https://discord.com/api/v10/oauth2/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: basic },
@@ -715,14 +717,13 @@ async function adminAction(req, env, ctx, s, body) {
   const actor = s.discord_id + " " + (s.name || "");
   const act = String(body.action || "");
   if (act === "announce") {
-    if (!env.DISCORD_BOT_TOKEN || !env.NOTIFY_CHANNEL_ID) return err(req, env, "DISCORD_BOT_TOKEN oder NOTIFY_CHANNEL_ID fehlt im Worker.");
+    if (!env.BOT || !env.NOTIFY_CHANNEL_ID) return err(req, env, "Bot-Verbindung oder NOTIFY_CHANNEL_ID fehlt im Worker.");
     let text = String(body.text || "").trim().slice(0, 1500);
     const { results: neu } = body.mentionNew ? await env.DB.prepare("SELECT id, discord_id FROM applications WHERE status = 'accepted' AND announced_at IS NULL ORDER BY decided_at").all() : { results: [] };
     if (neu.length) text += "\n" + neu.map(n => `• <@${n.discord_id}>`).join("\n");
     if (body.everyone) text = "@everyone " + text;
     if (!text.trim()) return err(req, env, "Bitte einen Text eingeben.");
-    const r = await fetch(`https://discord.com/api/v10/channels/${env.NOTIFY_CHANNEL_ID}/messages`, {
-      method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" },
+    const r = await bot(env, `/channels/${env.NOTIFY_CHANNEL_ID}/messages`, { method: "POST",
       body: JSON.stringify({ content: text, allowed_mentions: { parse: body.everyone ? ["everyone"] : [], users: neu.map(n => n.discord_id).slice(0, 100) } }) });
     if (!r.ok) return err(req, env, "Nicht gesendet: " + await discordGrund(r));
     if (neu.length) await env.DB.batch(neu.map(n => env.DB.prepare("UPDATE applications SET announced_at = ? WHERE id = ?").bind(now(), n.id)));
@@ -730,7 +731,7 @@ async function adminAction(req, env, ctx, s, body) {
     return json(req, env, { ok: true, erwaehnt: neu.length });
   }
   if (act === "channel_message") { // Sammelnachricht an angenommene Bewerber, Absender = Name und Bild des Admins (Webhook)
-    if (!env.DISCORD_BOT_TOKEN || !env.BEWERBUNG_CHANNEL_ID) return err(req, env, "DISCORD_BOT_TOKEN oder BEWERBUNG_CHANNEL_ID fehlt im Worker.");
+    if (!env.BOT || !env.BEWERBUNG_CHANNEL_ID) return err(req, env, "Bot-Verbindung oder BEWERBUNG_CHANNEL_ID fehlt im Worker.");
     const text = String(body.text || "").trim();
     if (!text) return err(req, env, "Bitte einen Text eingeben.");
     const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(String))].filter(x => /^[A-Za-z0-9_-]{6,20}$/.test(x));
@@ -746,11 +747,7 @@ async function adminAction(req, env, ctx, s, body) {
     await audit(env, actor, "sammelnachricht", null, `${users.length} erwähnt: ${text.slice(0, 200)}`);
     return json(req, env, { ok: true, erwaehnt: users.length });
   }
-  if (act === "setup_command") {
-    const r = await setupCommand(env);
-    await audit(env, actor, "discord_befehl", null, r);
-    return r === "ok" ? json(req, env, { ok: true }) : err(req, env, r);
-  }
+  if (act === "bot_check") return json(req, env, await botPruefen(env));
   const id = String(body.id || "");
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return err(req, env, "Ungültig.");
   const a = await env.DB.prepare("SELECT * FROM applications WHERE id = ?").bind(id).first();
@@ -775,11 +772,9 @@ async function adminAction(req, env, ctx, s, body) {
       .bind(d, String(body.reply || "").slice(0, 600), actor, now(), id).run();
     await audit(env, actor, d === "accepted" ? "angenommen" : "abgelehnt", id, body.reply || "");
     let role = null;
-    if (d === "accepted" && env.DISCORD_BOT_TOKEN && env.DRIVER_ROLE_ID) {
-      const r = await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${a.discord_id}/roles/${env.DRIVER_ROLE_ID}`, {
-        method: "PUT", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "X-Audit-Log-Reason": "Bewerbung angenommen" },
-      });
-      role = r.ok ? "vergeben" : "fehlgeschlagen (HTTP " + r.status + ")";
+    if (d === "accepted" && env.BOT && env.DRIVER_ROLE_ID) {
+      const r = await bot(env, `/guilds/${env.DISCORD_GUILD_ID}/members/${a.discord_id}/roles/${env.DRIVER_ROLE_ID}`, { method: "PUT", headers: { "X-Audit-Log-Reason": "Bewerbung angenommen" } });
+      role = r.ok ? "vergeben" : "fehlgeschlagen: " + await discordGrund(r);
       await audit(env, actor, "discord_rolle", id, role);
     }
     return json(req, env, { ok: true, role });
@@ -931,55 +926,48 @@ h1{font-size:28px;margin:0 0 10px}p{color:light-dark(#5b6472,#8c96a6)}</style></
 }
 
 // =====================================================================
-//  Discord-Bot: Slash-Befehl /verknuepfen (Interactions-Endpunkt)
-// =====================================================================
-const hexBytes = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
-async function discordSignatureOk(req, env, raw) {
-  const sig = req.headers.get("X-Signature-Ed25519"), ts = req.headers.get("X-Signature-Timestamp");
-  if (!sig || !ts || !env.DISCORD_PUBLIC_KEY || !/^[0-9a-f]{128}$/i.test(sig)) return false;
-  const data = new TextEncoder().encode(ts + raw);
-  for (const alg of [{ name: "Ed25519" }, { name: "NODE-ED25519", namedCurve: "NODE-ED25519" }]) {
-    try {
-      const key = await crypto.subtle.importKey("raw", hexBytes(env.DISCORD_PUBLIC_KEY.trim()), alg, false, ["verify"]);
-      return await crypto.subtle.verify(alg.name, key, hexBytes(sig), data);
-    } catch { /* nächste Variante */ }
-  }
-  return false;
-}
-
-async function interactions(req, env) {
-  const raw = await req.text();
-  if (!(await discordSignatureOk(req, env, raw))) return new Response("Ungültige Signatur", { status: 401 });
-  const i = JSON.parse(raw);
-  const antwort = d => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
-  if (i.type === 1) return antwort({ type: 1 });
-  if (i.type === 2 && i.data?.name === "verknuepfen") {
-    const uid = i.member?.user?.id || i.user?.id;
-    const link = uid ? await env.DB.prepare("SELECT roblox_name, roblox_id FROM links WHERE discord_id = ?").bind(uid).first() : null;
-    const knopf = label => [{ type: 1, components: [{ type: 2, style: 5, label, url: new URL(req.url).origin + "/verknuepfen" }] }];
-    if (link) return antwort({ type: 4, data: { flags: 64, content: `✅ Du bist mit dem Roblox-Account **${link.roblox_name}** verknüpft.\nFalsch? Dann melde dich hier mit dem richtigen Roblox-Account an:`, components: knopf("Anderen Roblox-Account verknüpfen") } });
-    return antwort({ type: 4, data: { flags: 64, content: "Verknüpfe deinen Discord-Account mit Roblox. Du meldest dich dafür einmal bei Discord und bei Roblox an – fertig.", components: knopf("Mit Roblox verknüpfen") } });
-  }
-  return antwort({ type: 4, data: { flags: 64, content: "Unbekannter Befehl." } });
-}
-
-async function setupCommand(env) {
-  if (!env.DISCORD_BOT_TOKEN) return "DISCORD_BOT_TOKEN fehlt im Worker.";
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  const me = await fetch("https://discord.com/api/v10/applications/@me", { headers: H });
-  if (!me.ok) return "Bot-Token ungültig (HTTP " + me.status + ").";
-  const appId = (await me.json()).id;
-  const r = await fetch(`https://discord.com/api/v10/applications/${appId}/guilds/${env.DISCORD_GUILD_ID}/commands`, {
-    method: "POST", headers: H, body: JSON.stringify({ name: "verknuepfen", description: "Discord mit deinem Roblox-Account verknüpfen", type: 1 }) });
-  return r.ok ? "ok" : "Discord lehnt ab (HTTP " + r.status + "). Ist der Bot auf dem Server und hat er die Berechtigung „applications.commands“?";
-}
-
-// =====================================================================
 //  Benachrichtigung per Discord-Bot
 // =====================================================================
+// Der normale N-Bus-Bot: Anfragen laufen intern über den Worker ibis-echtzeit (BotZugang), dort liegt der Token
+async function bot(env, pfad, init = {}) {
+  try { return await env.BOT.fetch("https://bot" + pfad, init); }
+  catch (e) { console.error("Bot:", e); return new Response(JSON.stringify({ message: "nicht erreichbar" }), { status: 503 }); }
+}
+// Prüft, ob der Bot alles darf, was die Bewerbungen brauchen. Ändert nichts und sendet nichts.
+async function botPruefen(env) {
+  const punkte = [], p = (ok, text) => punkte.push({ ok: !!ok, text });
+  if (!env.BOT) { p(false, "Bot-Verbindung fehlt im Worker"); return { punkte }; }
+  const mr = await bot(env, "/users/@me");
+  if (!mr.ok) { p(false, "Bot antwortet nicht: " + await discordGrund(mr)); return { punkte }; }
+  const me = await mr.json(), G = env.DISCORD_GUILD_ID;
+  p(me.id === env.DISCORD_BOT_ID, me.id === env.DISCORD_BOT_ID ? `Bot verbunden: ${me.username}` : `Falscher Bot verbunden: ${me.username} (${me.id})`);
+  const [gr, gm] = await Promise.all([bot(env, `/guilds/${G}/roles`), bot(env, `/guilds/${G}/members/${me.id}`)]);
+  if (!gr.ok || !gm.ok) { p(false, "Bot ist nicht auf dem N-Bus-Server"); return { name: me.username, punkte }; }
+  const rollen = await gr.json(), meine = (await gm.json()).roles || [];
+  const hab = rollen.filter(r => r.id === G || meine.includes(r.id));
+  const basis = hab.reduce((x, r) => x | BigInt(r.permissions), 0n), ADMIN = 1n << 3n, alles = !!(basis & ADMIN);
+  p(alles || basis & (1n << 28n), "Recht „Rollen verwalten“");
+  const ziel = rollen.find(r => r.id === env.DRIVER_ROLE_ID);
+  // bei gleicher Position steht die Rolle mit der kleineren ID höher
+  const hoeher = (a, b) => a.position > b.position || (a.position === b.position && BigInt(a.id) < BigInt(b.id));
+  p(ziel && hab.some(r => r.id !== G && hoeher(r, ziel)), ziel ? `Bot-Rolle steht über „${ziel.name}“` : "Rolle Fahrschüler (DRIVER_ROLE_ID) nicht gefunden");
+  const kanal = async (id, titel, rechte) => {
+    const c = await bot(env, `/channels/${id}`);
+    if (!c.ok) return p(false, `${titel}: ` + await discordGrund(c));
+    const k = await c.json(), ow = k.permission_overwrites || [];
+    let x = basis;
+    const setz = l => { let d = 0n, a = 0n; for (const o of l) { d |= BigInt(o.deny); a |= BigInt(o.allow); } x = (x & ~d) | a; };
+    setz(ow.filter(o => o.id === G)); setz(ow.filter(o => o.type === 0 && o.id !== G && meine.includes(o.id))); setz(ow.filter(o => o.type === 1 && o.id === me.id));
+    const fehlt = alles ? [] : rechte.filter(([bit]) => !(x & (1n << bit))).map(r => r[1]);
+    p(!fehlt.length, `#${k.name}: ` + (fehlt.length ? "es fehlt " + fehlt.map(f => `„${f}“`).join(", ") : "alle Rechte da"));
+  };
+  const SEHEN = [10n, "Kanal ansehen"], SENDEN = [11n, "Nachrichten senden"];
+  if (env.BEWERBUNG_CHANNEL_ID) await kanal(env.BEWERBUNG_CHANNEL_ID, "Kanal Bewerbungen", [SEHEN, [29n, "Webhooks verwalten"]]);
+  if (env.NOTIFY_CHANNEL_ID) await kanal(env.NOTIFY_CHANNEL_ID, "Kanal Neuigkeiten", [SEHEN, SENDEN, [17n, "@everyone erwähnen"]]);
+  return { name: me.username, punkte };
+}
 async function botSenden(env, channelId, payload) {
-  const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-    method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" },
+  const r = await bot(env, `/channels/${channelId}/messages`, { method: "POST",
     body: JSON.stringify({ allowed_mentions: { parse: [], users: payload.users || [] }, ...payload, users: undefined }),
   });
   return r.ok ? null : await discordGrund(r);
@@ -988,27 +976,27 @@ async function botSenden(env, channelId, payload) {
 async function discordGrund(r) {
   const j = await r.json().catch(() => ({}));
   const t = {
-    401: "Bot-Token ungültig – DISCORD_BOT_TOKEN prüfen",
+    401: "Bot-Token ungültig – DISCORD_TOKEN im Worker ibis-echtzeit prüfen",
     50007: "Discord lässt keine Nachricht zu: Direktnachrichten von Servermitgliedern sind aus oder der Bot ist nicht auf demselben Server",
     50001: "Bot hat keinen Zugriff auf den Kanal", 50013: "Bot fehlt die Berechtigung", 10003: "Kanal gibt es nicht", 10013: "Discord-Nutzer unbekannt",
-  }[j.code] || (r.status === 401 ? "Bot-Token ungültig – DISCORD_BOT_TOKEN prüfen" : null);
+  }[j.code] || (r.status === 401 ? "Bot-Token ungültig – DISCORD_TOKEN im Worker ibis-echtzeit prüfen" : null);
   return `${t || "Discord-Fehler"} (HTTP ${r.status}${j.code ? ", Code " + j.code : ""})`;
 }
 // Nachricht im Bewerbungs-Kanal mit Servername und Profilbild des angemeldeten Admins. Gibt null oder den Fehlergrund zurück.
 async function alsAdminSenden(env, s, payload) {
-  const D = "https://discord.com/api/v10", H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
+  const D = "https://discord.com/api/v10";
   const recht = async r => { const g = await discordGrund(r); return r.status === 403 ? "Dem Bot fehlt im Kanal das Recht „Webhooks verwalten“ oder „Kanal ansehen“. " + g : g; };
   try {
-    const l = await fetch(`${D}/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`, { headers: H });
+    const l = await bot(env, `/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`);
     if (!l.ok) return await recht(l);
-    let hook = (await l.json()).find(w => w.token && w.application_id === env.DISCORD_CLIENT_ID);
+    let hook = (await l.json()).find(w => w.token && w.application_id === env.DISCORD_BOT_ID);
     if (!hook) {
-      const c = await fetch(`${D}/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`, { method: "POST", headers: H, body: JSON.stringify({ name: "N-Bus Team" }) });
+      const c = await bot(env, `/channels/${env.BEWERBUNG_CHANNEL_ID}/webhooks`, { method: "POST", body: JSON.stringify({ name: "N-Bus Team" }) });
       if (!c.ok) return await recht(c);
       hook = await c.json();
     }
     let name = String(s.name || "").replace(/ \(@.*\)$/, ""), bild;
-    const m = await fetch(`${D}/guilds/${env.DISCORD_GUILD_ID}/members/${s.discord_id}`, { headers: H });
+    const m = await bot(env, `/guilds/${env.DISCORD_GUILD_ID}/members/${s.discord_id}`);
     if (m.ok) {
       const x = await m.json(), u = x.user || {};
       name = x.nick || u.global_name || u.username || name;
@@ -1024,7 +1012,7 @@ async function alsAdminSenden(env, s, payload) {
 }
 // Neue Bewerbung abgegeben: kurzer Hinweis ans Team (optional TEAM_CHANNEL_ID)
 async function teamHinweis(env, appId) {
-  if (!env.DISCORD_BOT_TOKEN || !env.TEAM_CHANNEL_ID) return;
+  if (!env.BOT || !env.TEAM_CHANNEL_ID) return;
   const a = await env.DB.prepare("SELECT discord_name, roblox_name, mc_score, mc_max, timed_out FROM applications WHERE id = ?").bind(appId).first();
   if (!a) return;
   await botSenden(env, env.TEAM_CHANNEL_ID, { content: `📨 Neue Fahrer-Bewerbung von **${a.discord_name}** (Roblox: ${a.roblox_name || "–"}) · Wissensfragen ${a.mc_score}/${a.mc_max}${a.timed_out ? " · Zeit abgelaufen" : ""}${env.ADMIN_URL ? `\nAuswerten: ${env.ADMIN_URL}` : ""}` });

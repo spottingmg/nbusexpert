@@ -12,9 +12,18 @@ database_name = "nbus-bewerbung"
 # Database ID der D1-Datenbank (aus Cloudflare → D1)
 database_id = "6f7536fb-1765-415b-8130-98d1d474ad8f"
 
+# Normaler N-Bus-Bot über den Worker ibis-echtzeit (nur intern erreichbar)
+[[services]]
+binding = "BOT"
+service = "ibis-echtzeit"
+entrypoint = "BotZugang"
+
 # Nicht geheime Einstellungen. Stehen hier, damit sie bei jedem Build mitkommen.
 # Geheimnisse (Client-Secrets, Bot-Token, SESSION_SECRET, Sapling-Key) NUR im Dashboard als Typ "Secret".
 [vars]
+# Normaler N-Bus-Bot: vergibt die Rolle und sendet Nachrichten. Sein Token liegt nur im Worker ibis-echtzeit.
+DISCORD_BOT_ID = "1580261433214636084"
+# Alte Bewerbungs-App, nur noch für die Discord-Anmeldung, bis das Secret DISCORD_LOGIN_SECRET eingetragen ist
 DISCORD_CLIENT_ID = "1584246780214771754"
 DISCORD_GUILD_ID = "1579566356699807746"
 REDIRECT_URI = "https://nbus-bewerbung.spottingmg.workers.dev/auth/callback"
@@ -25,7 +34,6 @@ INTERN_URL = "https://spottingmg.github.io/nbusexpert/nb-intern-4r8w/"
 ROBLOX_REDIRECT_URI = "https://spottingmg.github.io/nbusexpert/web/bewerbung.html"
 ADMIN_DISCORD_IDS = "668419831216734219, 1460403638995521589, 888811397272731668, 534479650286600221"
 ROBLOX_CLIENT_ID = "3926264808696660261"
-DISCORD_PUBLIC_KEY = "6c8cfa59aa25a4649594dec20b8bfab94b71abb7a6718ec744734680cbd07aee"
 # Rolle, die angenommene Bewerber automatisch bekommen: "Fahrschüler"
 DRIVER_ROLE_ID = "1582768666058170398"
 NOTIFY_CHANNEL_ID = "1579626666861396068"

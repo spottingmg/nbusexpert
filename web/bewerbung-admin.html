@@ -196,7 +196,7 @@ function ankuendigung() {
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="annNeu" ${a.neu.length ? "checked" : "disabled"}> Neu angenommene erwähnen (${a.neu.length})${a.neu.length ? ": " + namen : " – gerade niemand offen"}</label>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="annAll"> @everyone erwähnen (alle auf dem Server bekommen eine Benachrichtigung)</label>
     <div class="act"><button class="btn mini" id="annSend">Im Kanal senden</button></div>`
-    : `<p class="hint" style="margin:0">Noch nicht eingerichtet: Im Worker fehlt <code>NOTIFY_CHANNEL_ID</code> oder <code>DISCORD_BOT_TOKEN</code>.</p>`}</div>`;
+    : `<p class="hint" style="margin:0">Noch nicht eingerichtet: Im Worker fehlt <code>NOTIFY_CHANNEL_ID</code> oder die Bot-Verbindung.</p>`}</div>`;
 }
 async function meNeu() { try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; } catch {} }
 function start() {
@@ -204,11 +204,13 @@ function start() {
   $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + ankuendigung() + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
     <h3 style="font-size:16px;margin-bottom:10px">Einrichtung</h3>
     <div class="flag ${s.robloxLogin ? "" : "gelb"}"><i style="background:${s.robloxLogin ? "var(--gruen)" : "var(--gelb)"}"></i><span>„Mit Roblox anmelden“: ${s.robloxLogin ? "aktiv" : "nicht eingerichtet (ROBLOX_CLIENT_ID fehlt) – Bewerber nutzen den Profil-Code"}</span></div>
-    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>Bot-Befehl /verknuepfen: ${s.bot ? "Bot-Daten vorhanden" : "DISCORD_BOT_TOKEN oder DISCORD_PUBLIC_KEY fehlt"} – ${s.links} Accounts verknüpft</span></div>
+    <div class="flag ${s.bot ? "" : "gelb"}"><i style="background:${s.bot ? "var(--gruen)" : "var(--gelb)"}"></i><span>N-Bus-Bot: ${s.bot ? "angebunden" : "Verbindung zum Worker ibis-echtzeit fehlt"} – ${s.links} Accounts verknüpft</span></div>
+    <div class="flag ${s.loginNeu ? "" : "gelb"}"><i style="background:${s.loginNeu ? "var(--gruen)" : "var(--gelb)"}"></i><span>Discord-Anmeldung: ${s.loginNeu ? "läuft über den normalen Bot" : "läuft noch über die alte Bewerbungs-App – diese App noch nicht löschen"}</span></div>
+    <div id="botPunkte"></div>
     <div class="flag ${s.fragen ? "" : "rot"}"><i style="background:${s.fragen ? "var(--gruen)" : "var(--rot)"}"></i><span>Fragen: ${s.fragen ? `${s.fragen} Fragen geladen` : "noch keine Fragen hochgeladen – Bewerben ist so nicht möglich"}</span></div>
     <div class="act"><label class="btn sec mini" style="cursor:pointer">Fragen-Datei hochladen<input type="file" id="fragenDatei" accept=".json,application/json" hidden></label></div>
-    <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Interactions Endpoint URL: <code>${esc(s.interactionsUrl)}</code></p>
-    <div class="act"><button class="btn sec mini" id="cmdSetup" ${s.bot ? "" : "disabled"}>Befehl /verknuepfen auf dem Server einrichten</button></div></div>` : "");
+    <p class="hint">Roblox Redirect URL: <code>${esc(s.robloxRedirect)}</code><br>Discord Redirect URL: <code>${esc(s.loginRedirect)}</code><br>Link zum Verknüpfen für Fahrer: <code>${esc(s.linkUrl)}</code></p>
+    <div class="act"><button class="btn sec mini" id="botCheck" ${s.bot ? "" : "disabled"}>Rechte des Bots prüfen</button></div></div>` : "");
   if ($("annSend")) $("annSend").onclick = async () => {
     const all = $("annAll").checked, neu = $("annNeu").checked;
     if (!confirm(`Ankündigung jetzt im Kanal senden?${all ? "\n\nAchtung: @everyone benachrichtigt alle auf dem Server." : ""}`)) return;
@@ -221,7 +223,14 @@ function start() {
     try { const fragen = JSON.parse(await f.text()); const r = await api("/api/admin/fragen", { fragen }); toast(`${r.fragen} Fragen gespeichert`); await meNeu(); start(); }
     catch (x) { toast(x instanceof SyntaxError ? "Das ist keine gültige Fragen-Datei." : x.message); }
   };
-  if ($("cmdSetup")) $("cmdSetup").onclick = async () => { try { await api("/api/admin/action", { action: "setup_command" }); toast("Befehl eingerichtet – in Discord /verknuepfen tippen"); } catch (e) { toast(e.message); } };
+  if ($("botCheck")) $("botCheck").onclick = async () => {
+    $("botCheck").disabled = true;
+    try { const r = await api("/api/admin/action", { action: "bot_check" });
+      $("botPunkte").innerHTML = r.punkte.map(x => `<div class="flag ${x.ok ? "" : "rot"}"><i style="background:${x.ok ? "var(--gruen)" : "var(--rot)"}"></i><span>${x.ok ? "" : "Fehlt: "}${esc(x.text)}</span></div>`).join("");
+      toast(r.punkte.every(x => x.ok) ? "Der Bot darf alles, was er braucht" : "Dem Bot fehlt noch etwas"); }
+    catch (e) { toast(e.message); }
+    if ($("botCheck")) $("botCheck").disabled = false;
+  };
 }
 async function laden() {
   try { rows = (await api("/api/admin/list")).rows; liste(); } catch (e) { if (!$("rows")) return; if (rows?.length) return toast(e.message); $("rows").innerHTML = `<div class="empty" role="alert">${esc(e.message)}<p><button class="btn sec" id="retryList">Erneut laden</button></p></div>`; $("retryList").onclick = laden; }
