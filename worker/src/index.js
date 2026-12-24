@@ -27,7 +27,7 @@
 // POST /server/melden (Roblox, Token)  -> Spielserver meldet Spieler und Teams, Antwort: Betriebsart und wer fahren darf
 // GET  /server    (angemeldet)         -> laufende Spielserver mit Spielern und Einstellungen, Dienstplan-Fahrer von heute
 // POST /server    (angemeldet)         -> { id, modus } | { id, freigabe } | { id, spieler, darf: true|false|null } | { id, runter: true }
-//                                         | { standard: modus } (für neue Server) | { fahrerTeam, warteTeam }
+//                                         | { standard: modus } (für neue Server) | { fahrerTeam } (nur nötig, wenn es nicht erkannt wird)
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
 // GET/POST /discord (Admin)           -> Verknüpfungen Fahrer (Roblox) / Disponent (Website-Name) -> Discord-ID
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
@@ -341,7 +341,12 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   // ===== Spielserver: Liste, Betriebsart (normal/training/shift), Fahrfreigabe, Herunterfahren
   // Einstellungen liegen im Speicher ("server"), die Liste der laufenden Server kommt alle 5 Sekunden neu aus dem Spiel
   async serverDaten() {
-    return this.serverCfg ||= { standard: "normal", fahrerTeam: "", warteTeam: "", server: {}, ...((await this.ctx.storage.get("server")) || {}) };
+    return this.serverCfg ||= { standard: "normal", fahrerTeam: "", server: {}, ...((await this.ctx.storage.get("server")) || {}) };
+  }
+  // Im Spiel gibt es nur das Team der Fahrer, alle anderen sind ohne Team. Es wird selbst erkannt (Name mit "Fahrer", sonst das einzige Team)
+  fahrerTeam(cfg, teams) {
+    if (cfg.fahrerTeam && teams.includes(cfg.fahrerTeam)) return cfg.fahrerTeam;
+    return teams.find(t => t.toLowerCase() === "fahrer") || teams.find(t => /fahrer/i.test(t)) || (teams.length === 1 ? teams[0] : "");
   }
   // Fahrer aus dem gespeicherten Dienstplan des laufenden Betriebstags
   async schichtFahrer() {
@@ -371,7 +376,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       for (const [k, v] of Object.entries(cfg.server)) if (!(live[k] && jetzt - live[k].empfangen < GUELTIG_MS) && jetzt - v.zeit > 48 * 3600 * 1000) delete cfg.server[k];
       await this.ctx.storage.put("server", cfg);
     }
-    const c = cfg.server[id], a = { modus: c.modus, freigabe: c.freigabe, einzeln: c.einzeln, fahrerTeam: cfg.fahrerTeam, warteTeam: cfg.warteTeam, runter: !!c.runter };
+    const c = cfg.server[id], a = { modus: c.modus, freigabe: c.freigabe, einzeln: c.einzeln, fahrerTeam: this.fahrerTeam(cfg, live[id].teams), warteTeam: "", runter: !!c.runter };
     if (c.modus === "shift") a.namen = Object.fromEntries((await this.schichtFahrer()).fahrer.map(n => [n.toLowerCase(), true]));
     return json(a);
   }
@@ -401,17 +406,15 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       } else if (d.standard != null) {
         if (!MODI.includes(d.standard)) return json({ fehler: "Betriebsart unbekannt" }, 400);
         cfg.standard = d.standard;
-      } else if (d.fahrerTeam != null || d.warteTeam != null) {
-        const f = String(d.fahrerTeam ?? cfg.fahrerTeam).slice(0, 60), w = String(d.warteTeam ?? cfg.warteTeam).slice(0, 60);
-        if (f && f === w) return json({ fehler: "Fahrer-Team und Warte-Team müssen verschieden sein" }, 400);
-        cfg.fahrerTeam = f; cfg.warteTeam = w;
+      } else if (d.fahrerTeam != null) {
+        cfg.fahrerTeam = String(d.fahrerTeam).slice(0, 60);
       } else return json({ fehler: "nichts zu tun" }, 400);
       await this.ctx.storage.put("server", cfg);
     }
     const jetzt = Date.now();
     for (const [k, v] of Object.entries(live)) if (jetzt - v.empfangen > 40 * 1000) delete live[k];
-    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null }; }).sort((a, b) => a.start - b.start);
-    return json({ server, standard: cfg.standard, fahrerTeam: cfg.fahrerTeam, warteTeam: cfg.warteTeam, schicht: await this.schichtFahrer() });
+    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, fahrerTeam: this.fahrerTeam(cfg, v.teams), alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null }; }).sort((a, b) => a.start - b.start);
+    return json({ server, standard: cfg.standard, schicht: await this.schichtFahrer() });
   }
   onlineListe() {
     const jetzt = Date.now();

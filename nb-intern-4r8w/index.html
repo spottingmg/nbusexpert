@@ -522,11 +522,9 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 </style>
 <section id="v-server" hidden>
   <h1 class="title">Server</h1>
-  <p class="sub">Alle laufenden Spielserver. Hier legst du je Server fest, wer fahren darf. Änderungen sind nach höchstens 5 Sekunden im Spiel.</p>
+  <p class="sub">Alle Spielserver, die gerade laufen. Hier legst du je Server fest, wer ins Fahrer-Team kommt. Änderungen sind nach höchstens 5 Sekunden im Spiel.</p>
   <div class="srvform">
-    <label class="fld"><span>Neue Server starten mit</span><select id="srvStd"><option value="normal">Normal</option><option value="training">Training</option><option value="shift">Shift</option></select></label>
-    <label class="fld"><span>Fahrer-Team (wer hier ist, darf fahren)</span><select id="srvFt"></select></label>
-    <label class="fld"><span>Warte-Team (wer nicht fahren darf)</span><select id="srvWt"></select></label>
+    <label class="fld"><span>Einstellung, wenn Roblox einen weiteren Server öffnet</span><select id="srvStd"><option value="normal">Normal</option><option value="training">Training</option><option value="shift">Shift</option></select></label>
   </div>
   <p class="hint" id="srvStatus" role="status"></p>
   <div id="srvListe"></div>
@@ -3328,20 +3326,17 @@ function srvZeigen() {
   const bild = JSON.stringify({ ...SRV, server: SRV.server.map(s => ({ ...s, alter: 0 })) }) + Math.floor(Date.now() / 60000);
   if (bild === srvBild) return; srvBild = bild;
   const fokus = document.activeElement?.dataset?.srvf;
-  const teams = [...new Set([...SRV.server.flatMap(s => s.teams), SRV.fahrerTeam, SRV.warteTeam])].filter(Boolean).sort((a, b) => a.localeCompare(b, "de"));
-  const wahl = (el, wert, leer) => { el.innerHTML = `<option value="">${leer}</option>` + teams.map(t => `<option>${esc(t)}</option>`).join(""); el.value = wert; };
-  $("srvStd").value = SRV.standard; wahl($("srvFt"), SRV.fahrerTeam, "bitte wählen"); wahl($("srvWt"), SRV.warteTeam, "ohne Team");
+  $("srvStd").value = SRV.standard;
   const plan = SRV.schicht, da = new Set(SRV.server.flatMap(s => s.spieler.map(p => p.name.toLowerCase())));
-  const warn = SRV.server.length && !SRV.fahrerTeam ? `<p class="srvwarn">Wähle zuerst das Fahrer-Team. Vorher haben Training und Shift keine Wirkung.</p>` : "";
-  $("srvListe").innerHTML = warn + (SRV.server.map((s, n) => {
+  $("srvListe").innerHTML = (SRV.server.map((s, n) => {
     const seit = Math.max(0, Math.floor((Date.now() / 1000 - s.start) / 60)), b = (t, k, kl = "", aus = false) => `<button type="button" class="srvknopf ${kl}" data-srv="${esc(s.id)}" data-tun="${k}" data-srvf="${esc(s.id)}#${k}"${aus ? " disabled" : ""}>${t}</button>`;
-    const fehlt = SRV.fahrerTeam && !s.teams.includes(SRV.fahrerTeam) ? `<p class="srvwarn" style="margin:0">Das Team „${esc(SRV.fahrerTeam)}“ gibt es auf diesem Server nicht.</p>` : "";
+    const fehlt = s.fahrerTeam ? "" : `<div class="srvwarn" style="margin:0">Das Fahrer-Team wurde nicht erkannt, Training und Shift wirken deshalb nicht.${s.teams.length ? ` Welches ist es? <span class="srvinfo" style="margin-top:8px">${s.teams.map(t => `<button type="button" class="srvknopf" data-srv="${esc(s.id)}" data-team="${esc(t)}" data-srvf="${esc(s.id)}#t${esc(t)}">${esc(t)}</button>`).join("")}</span>` : " Im Spiel gibt es kein Team."}</div>`;
     const info = s.modus === "training" ? `<div class="srvinfo">${s.freigabe ? b("Freigabe zurücknehmen", "sperren", "", s.runter) : b("Fahren für alle freigeben", "frei", "frei", s.runter)}<p>${s.freigabe ? "Freigegeben: Alle dürfen fahren." : "Noch gesperrt: Erst erklären, dann freigeben. Ausbilder kannst du unten einzeln erlauben."}</p></div>`
       : s.modus === "shift" ? `<div class="srvinfo"><p>${plan.fahrer.length ? `Im Dienstplan für heute: ${plan.fahrer.map(f => `${esc(f)}${da.has(f.toLowerCase()) ? "" : " (nicht da)"}`).join(", ")}` : `${plan.plan ? "Im Dienstplan für heute ist noch kein Fahrer eingetragen" : "Für heute ist kein Dienstplan gespeichert"}, deshalb wird niemand eingeteilt.`} <a href="#dienstplan">Zum Dienstplan</a></p></div>` : "";
     const zeile = p => {
       const e = s.einzeln[p.id], darf = e ?? (s.modus === "training" ? s.freigabe : plan.fahrer.some(f => f.toLowerCase() === p.name.toLowerCase()));
       const regel = s.modus !== "normal";
-      return `<li><span><b>${esc(p.anzeige && p.anzeige !== p.name ? `${p.anzeige} (@${p.name})` : p.name)}</b><span class="m">Team: ${esc(p.team || "keins")}${regel && e != null ? ", einzeln festgelegt" : ""}</span></span>${regel ? `<span class="${darf ? "ja" : "nein"}">${darf ? "darf fahren" : "darf nicht fahren"}</span><button type="button" data-srv="${esc(s.id)}" data-sp="${esc(p.id)}" data-darf="${!darf}" data-srvf="${esc(s.id)}#p${esc(p.id)}" aria-label="${esc(p.name)}: Fahren ${darf ? "sperren" : "erlauben"}"${s.runter ? " disabled" : ""}>${darf ? "Sperren" : "Fahren erlauben"}</button>` : ""}</li>`;
+      return `<li><span><b>${esc(p.anzeige && p.anzeige !== p.name ? `${p.anzeige} (@${p.name})` : p.name)}</b><span class="m">${p.team ? `Team ${esc(p.team)}` : "ohne Team"}${regel && e != null ? ", einzeln festgelegt" : ""}</span></span>${regel ? `<span class="${darf ? "ja" : "nein"}">${darf ? "darf fahren" : "darf nicht fahren"}</span><button type="button" data-srv="${esc(s.id)}" data-sp="${esc(p.id)}" data-darf="${!darf}" data-srvf="${esc(s.id)}#p${esc(p.id)}" aria-label="${esc(p.name)}: Fahren ${darf ? "sperren" : "erlauben"}"${s.runter ? " disabled" : ""}>${darf ? "Sperren" : "Fahren erlauben"}</button>` : ""}</li>`;
     };
     return `<article class="srv"><div class="srvkopf"><div><h2>${s.studio ? "Studio-Test" : "Server " + (n + 1)}</h2><span class="hint">${s.spieler.length} von ${s.max} Spielern, läuft seit ${dauerText(seit)}, Kennung ${esc(s.id.slice(0, 8))}</span></div>${s.runter ? `<b class="hint">Wird heruntergefahren …</b>` : b("Herunterfahren", "runter", "rot")}</div>
       <div class="seg" role="group" aria-label="Betriebsart">${[["normal", "Normal"], ["training", "Training"], ["shift", "Shift"]].map(([k, t]) => `<button type="button" data-srv="${esc(s.id)}" data-modus="${k}" data-srvf="${esc(s.id)}#${k}" aria-pressed="${s.modus === k}"${s.runter ? " disabled" : ""}>${t}</button>`).join("")}</div>
@@ -3356,12 +3351,12 @@ $("srvListe").onclick = ev => {
     if (k.dataset.modus === s.modus) return;
     if (k.dataset.modus !== "normal" && s.spieler.length && !confirm(`Auf ${k.textContent} umstellen? Wer danach nicht fahren darf, verliert sofort das Fahrer-Team und muss vom Fahrersitz aufstehen.`)) return;
     srvTun({ id, modus: k.dataset.modus });
-  } else if (k.dataset.sp) srvTun({ id, spieler: k.dataset.sp, darf: k.dataset.darf === "true" });
+  } else if (k.dataset.team) srvTun({ fahrerTeam: k.dataset.team });
+  else if (k.dataset.sp) srvTun({ id, spieler: k.dataset.sp, darf: k.dataset.darf === "true" });
   else if (k.dataset.tun === "runter") { if (confirm(`Server herunterfahren? ${srvEinzahl(s.spieler.length)} ${s.spieler.length === 1 ? "wird" : "werden"} sofort vom Server geworfen.`)) srvTun({ id, runter: true }); }
   else srvTun({ id, freigabe: k.dataset.tun === "frei" });
 };
 $("srvStd").onchange = () => srvTun({ standard: $("srvStd").value });
-$("srvFt").onchange = $("srvWt").onchange = () => srvTun({ fahrerTeam: $("srvFt").value, warteTeam: $("srvWt").value });
 // rechte Spalte: Abfahrtsmonitor, nach einer Suche die Verbindungen
 function tab(n) {
   const ab = n === "ab";
