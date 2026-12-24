@@ -493,6 +493,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .lfz{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;cursor:pointer;background:var(--bg)}
 .lfz .n{font-weight:600}.lfz .m{grid-column:2/4;font-size:13px;color:var(--mut)}
 .lfz .v{font-family:Arial,Helvetica,sans-serif;font-weight:600}
+.lfz .funk{grid-column:2/4;display:flex}.lfz .funk button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;color:var(--ink)}.lfz .funk button.an{background:var(--ink);border-color:var(--ink);color:var(--bg)}.lfz .funk .ico{width:18px;height:18px}
 .lfz.alarm{border-color:var(--rot)}.lfz .steht{color:var(--orange);font-weight:600}
 .lfilter{position:absolute;left:12px;top:12px;right:68px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .lfilter button{pointer-events:auto;height:36px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);cursor:pointer;font:600 13px Arial,Helvetica,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
@@ -1118,6 +1119,7 @@ let DB = {
 const $ = id => document.getElementById(id);
 const ico = (p, k = "ico s16") => `<svg class="${k}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const IC = {
+  laut: ico('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
   bus: ico('<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>'),
   kopfh: ico('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),
   person: ico('<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
@@ -2427,7 +2429,7 @@ function alarmText(x) {
   const f = x.f || leitFz(x.fz) || {}, wer = [x.w?.Fahrer || f.Fahrer, (x.w?.FahrerNr || f.FahrerNr) ? "Nr. " + (x.w?.FahrerNr || f.FahrerNr) : ""].filter(Boolean).join(", ");
   const linie = x.w?.Linie || f.Linie, kurs = x.w?.Kurs || f.Kurs;
   const lk = [linie ? "Linie " + linie : "", kurs ? "Kurs " + kurs : ""].filter(Boolean).join(" / ");
-  if (x.art === "sw") return { titel: `${x.not ? "NOTRUF" : "Sprechwunsch"} Wagen ${x.fz}`, text: [lk, wer, x.w.status === "offen" ? `seit ${uhrVon(x.w.zeit)}${x.w.anzahl > 1 ? ` – ${x.w.anzahl}× gedrückt` : ""}` : `angenommen von ${x.w.disponent}`].filter(Boolean).join(" – ") };
+  if (x.art === "sw") return { titel: `${x.not ? "NOTRUF" : x.w.Art === "ruf" ? "Funkruf an" : "Sprechwunsch"} Wagen ${x.fz}`, text: [lk, wer, x.w.status === "offen" ? `seit ${uhrVon(x.w.zeit)}${x.w.anzahl > 1 ? ` – ${x.w.anzahl}× gedrückt` : ""}` : `${x.w.Art === "ruf" ? "gerufen" : "angenommen"} von ${x.w.disponent}`].filter(Boolean).join(" – ") };
   if (x.art === "steht") return { titel: `Wagen ${x.fz} steht seit ${dauer(f.stehtSek)}`, text: [lk, wer, f.Station != null ? "" : ""].filter(Boolean).join(" – ") || "möglicherweise festgefahren" };
   if (x.art === "weg") return { titel: `Wagen ${x.fz}: keine Daten seit ${dauer(f.alter)}`, text: [lk, wer].filter(Boolean).join(" – ") };
   return { titel: `Wagen ${x.fz}: +${x.v} Minuten Verspätung`, text: [lk, wer].filter(Boolean).join(" – ") };
@@ -2444,6 +2446,7 @@ function zeigeLeitstelle() {
     else if (x.art === "sw") knopf = `<button type="button" data-beenden="${esc(x.w.id)}">Gespräch beenden</button>` + knopf;
     else knopf += `<button type="button" data-quitt="${esc(x.key)}">Gesehen</button>`;
     let dc = x.art === "sw" && x.w.discord?.text ? `<div class="dc">Discord: ${esc(x.w.discord.text)}${x.w.discord.dispo ? ` – du: ${esc(x.w.discord.dispo)}` : ""}</div>` : "";
+    if (x.w?.Art === "ruf" && x.w.ivu === false) dc += `<div class="dc">IVU: kein Lautsprecher möglich, im Spiel fehlt das aktuelle Script „NBus Serversteuerung“</div>`;
     // Fahrer nicht verknüpft: hier direkt verknüpfen und gleich holen
     if (x.art === "sw" && x.w.status === "angenommen" && /nicht mit Discord verknüpft/.test(x.w.discord?.text || "")) {
       const rname = x.w.FahrerName || String(x.w.Fahrer || "").replace(/^.*\(@(.+)\)$/, "$1");
@@ -2452,7 +2455,7 @@ function zeigeLeitstelle() {
         <select>${bekannt.map(([n, id]) => `<option value="${esc(id)}">${esc(n)}</option>`).join("")}<option value="">andere Discord-ID …</option></select>
         <input placeholder="Discord-ID" inputmode="numeric"${bekannt.length ? " hidden" : ""}><button type="button" class="an">Verknüpfen &amp; holen</button></div>`;
     }
-    return `<article class="al ${cls}"><div class="k1">${x.not ? IC.notruf : x.art === "sw" ? IC.mikro : x.stufe === "rot" || x.stufe === "warn" ? IC.warn : IC.info} ${esc(t.titel)}</div><div class="k2">${esc(t.text)}</div>${dc}<div class="knopf">${knopf}</div></article>`;
+    return `<article class="al ${cls}"><div class="k1">${x.not ? IC.notruf : x.w?.Art === "ruf" ? IC.laut : x.art === "sw" ? IC.mikro : x.stufe === "rot" || x.stufe === "warn" ? IC.warn : IC.info} ${esc(t.titel)}</div><div class="k2">${esc(t.text)}</div>${dc}<div class="knopf">${knopf}</div></article>`;
   }).join("") : `<div class="empty"><h3>Alles ruhig</h3>Keine Sprechwünsche und keine Auffälligkeiten.</div>`;
   $("leitAlarme").querySelectorAll("[data-annehmen]").forEach(b => b.onclick = () => sprechwunschAktion("annehmen", b.dataset.annehmen));
   $("leitAlarme").querySelectorAll("[data-beenden]").forEach(b => b.onclick = () => sprechwunschAktion("beenden", b.dataset.beenden));
@@ -2486,18 +2489,20 @@ function leitListe() {
       <span class="n">Wagen ${esc(n)}${f.Kurs ? ` – Kurs ${esc(f.Kurs)}` : ""}</span>
       <span class="v ${v == null ? "" : v >= 5 ? "rot" : "gruen"}">${v == null ? (f.Relativ ? "rel." : "–") : "+" + v}</span>
       <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` – Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` – Dienst ${esc(f.Dienst)}` : ""} – ${kmh == null ? "–" : kmh} km/h${f.Auslastung != null ? ` – <b class="lastt${lastStufe(+f.Auslastung)}">${Math.round(+f.Auslastung * 100)} % voll</b>` : ""}${f.stehtSek >= STILL_SEK ? ` – <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` – <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
+      <span class="funk">${(g => g ? `<button type="button" data-funkende="${esc(g.id)}">Gespräch beenden</button>` : `<button type="button" data-funk="${esc(n)}">${IC.laut} Anfunken</button>`)((LD.sprechwuensche || []).find(w => w.status === "angenommen" && String(w.Fahrzeug) === n))}</span>
     </div>`;
   }).join("") : `<div class="empty"><h3>Keine Fahrzeuge</h3>Sobald ein IVU angemeldet ist, erscheint es hier.</div>`;
   $("leitFz").querySelectorAll("[data-zeig]").forEach(el => el.onclick = () => zeigFahrzeug(el.dataset.zeig));
+  $("leitFz").querySelectorAll("[data-funk],[data-funkende]").forEach(b => b.onclick = ev => { ev.stopPropagation(); b.disabled = true; b.dataset.funk != null ? sprechwunschAktion("rufen", null, b.dataset.funk) : sprechwunschAktion("beenden", b.dataset.funkende); });
 }
 function leitBadge() {
   const n = leitAlarme().filter(x => (x.art === "sw" && x.w.status === "offen") || (x.art !== "sw" && !quittiert.has(x.key))).length;
   $("leitBadge").hidden = !n; $("leitBadge").textContent = n;
   document.title = (n ? `(${n}) ` : "") + "N-Bus Auskunft";
 }
-async function sprechwunschAktion(was, id) {
+async function sprechwunschAktion(was, id, fahrzeug) {
   try {
-    const r = await fetch(QUELLE + "/sprechwunsch/" + was, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify({ id }) });
+    const r = await fetch(QUELLE + "/sprechwunsch/" + was, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(fahrzeug ? { fahrzeug } : { id }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) alert(d.fehler || "Fehler " + r.status);
   } catch (e) { alert("Worker nicht erreichbar."); }

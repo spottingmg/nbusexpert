@@ -28,6 +28,8 @@
 // GET  /server    (angemeldet)         -> laufende Spielserver mit Spielern und Einstellungen, Dienstplan-Fahrer von heute
 // POST /server    (angemeldet)         -> { id, modus } | { id, freigabe } | { id, spieler, darf: true|false|null } | { id, runter: true }
 //                                         | { standard: modus } (für neue Server) | { fahrerTeam } (nur nötig, wenn es nicht erkannt wird)
+// POST /sprechwunsch/rufen (angemeldet) { fahrzeug } -> Leitstelle funkt den Fahrer an (Art "ruf"); laufende Gespräche stehen
+//      in der Antwort von /server/melden, die IVU zeigt dann den Lautsprecher
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
 // GET/POST /discord (Admin)           -> Verknüpfungen Fahrer (Roblox) / Disponent (Website-Name) -> Discord-ID
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
@@ -366,7 +368,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
-      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, empfangen: jetzt,
+      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, empfangen: jetzt,
       teams: (Array.isArray(d.teams) ? d.teams : []).slice(0, 60).map(t => text(t, 60)),
       spieler: (Array.isArray(d.spieler) ? d.spieler : []).slice(0, 200).map(p => ({ id: text(p.id, 20), name: text(p.name, 40), anzeige: text(p.anzeige, 40), team: text(p.team, 60), darf: typeof p.darf === "boolean" ? p.darf : null })),
     };
@@ -378,6 +380,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     const c = cfg.server[id], a = { modus: c.modus, freigabe: c.freigabe, einzeln: c.einzeln, fahrerTeam: this.fahrerTeam(cfg, live[id].teams), warteTeam: "", runter: !!c.runter };
     if (c.modus === "shift") a.namen = Object.fromEntries((await this.schichtFahrer()).fahrer.map(n => [n.toLowerCase(), true]));
+    a.funk = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => w.status === "angenommen" && jetzt - w.zeit < 3 * 3600 * 1000 && this.gleicherServer(w.server, id))
+      .map(w => ({ id: w.id, fahrzeug: w.Fahrzeug, art: w.Art || "sprechwunsch", disponent: w.disponent }));
     return json(a);
   }
   async serverAdmin(req) {
@@ -462,7 +466,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     if (pfad === "/sprechwunsch" && req.method === "GET") {
       if (!robloxOk) return json({ fehler: "falsches Token" }, 401);
-      const antworten = liste.filter(w => w.status !== "offen" && !w.zugestellt);
+      const antworten = liste.filter(w => w.status !== "offen" && !w.zugestellt && w.Art !== "ruf");
       antworten.forEach(w => { w.zugestellt = true; });
       if (antworten.length) await this.ctx.storage.put("sprechwuensche", liste);
       return json({ antworten: antworten.map(w => ({ id: w.id, Fahrzeug: w.Fahrzeug, status: w.status, disponent: w.disponent, Art: w.Art || "sprechwunsch" })) });
@@ -470,11 +474,31 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const s = await this.sitzung(req);
     if (!s) return json({ fehler: "nicht angemeldet" }, 401);
     const d = await req.json().catch(() => ({}));
+    if (pfad === "/sprechwunsch/rufen") {
+      const fz = String(d.fahrzeug || ""), f = Object.hasOwn(this.fahrzeuge, fz) ? this.fahrzeuge[fz] : null;
+      if (!f || jetzt - f.empfangen > GUELTIG_MS) return json({ fehler: "Dieser Wagen meldet sich gerade nicht" }, 404);
+      const da = liste.find(x => x.Fahrzeug === fz && x.status === "angenommen");
+      if (da) return json({ fehler: `Mit diesem Wagen spricht schon ${da.disponent}` }, 409);
+      // wartet der Fahrer selbst schon, wird sein Sprechwunsch oder Notruf angenommen
+      let w = liste.find(x => x.Fahrzeug === fz && x.status === "offen" && x.Art === "notruf") || liste.find(x => x.Fahrzeug === fz && x.status === "offen");
+      if (!w) {
+        w = { id: crypto.randomUUID().slice(0, 8), zeit: jetzt, Art: "ruf", Fahrzeug: fz };
+        for (const k of ["Linie", "Kurs", "Umlauf", "Fahrer", "FahrerId", "FahrerNr"]) if (f[k] != null) w[k] = f[k];
+        liste.push(w);
+      }
+      Object.assign(w, { status: "angenommen", disponent: s.name, angenommenUm: jetzt, zugestellt: false, server: f.server, ivu: this.funkBereit(f.server) });
+      // erst speichern, dann Discord: die IVU soll nicht auf Discord warten
+      await this.ctx.storage.put("sprechwuensche", liste);
+      const discord = await this.discordHolen(w, s.name);
+      const neu = (await this.ctx.storage.get("sprechwuensche")) || [], x = neu.find(y => y.id === w.id);
+      if (x) { x.discord = discord; await this.ctx.storage.put("sprechwuensche", neu); }
+      return json({ ok: true, sprechwunsch: { ...w, discord } });
+    }
     const w = liste.find(x => x.id === String(d.id || ""));
     if (!w) return json({ fehler: "Sprechwunsch nicht gefunden" }, 404);
     if (pfad === "/sprechwunsch/annehmen") {
       if (w.status !== "offen") return json({ fehler: `schon angenommen von ${w.disponent}` }, 409);
-      Object.assign(w, { status: "angenommen", disponent: s.name, angenommenUm: jetzt, zugestellt: false });
+      Object.assign(w, { status: "angenommen", disponent: s.name, angenommenUm: jetzt, zugestellt: false, server: this.fahrzeuge[w.Fahrzeug]?.server });
       w.discord = await this.discordHolen(w, s.name);
     } else if (pfad === "/sprechwunsch/beenden") {
       const warAngenommen = w.status === "angenommen";
@@ -484,6 +508,9 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     await this.ctx.storage.put("sprechwuensche", liste);
     return json({ ok: true, sprechwunsch: w });
   }
+  // Studio: jedes Script hat dort seine eigene Kennung
+  gleicherServer(a, b) { a = String(a || ""); b = String(b || ""); return a === b || (a.startsWith("studio-") && b.startsWith("studio-")); }
+  funkBereit(server) { return Object.entries(this.server || {}).some(([id, v]) => v.funk && Date.now() - v.empfangen < 40 * 1000 && this.gleicherServer(id, server)); }
   // ===== Discord: der Worker spricht mit dem Bot-Token direkt mit Discord (kein Webhook, keine Änderung am Bot) =====
   discordBereit() { return !!(this.env.DISCORD_TOKEN && this.env.DISCORD_GUILD && this.env.DISCORD_KANAL); }
   async discordApi(methode, pfad, body) {
@@ -531,7 +558,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       }
       if (this.env.DISCORD_INFO) {
         const an = fahrerId ? `<@${fahrerId}> ` : "";
-        const zeile = `${an}${w.Art === "notruf" ? "🚨 **NOTRUF**" : "📞 Sprechwunsch"} Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
+        const zeile = w.Art === "ruf" ? `${an}📢 Die Leitstelle (**${disponent}**) ruft Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""}.` + (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "") : `${an}${w.Art === "notruf" ? "🚨 **NOTRUF**" : "📞 Sprechwunsch"} Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
           (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "");
         await this.discordApi("POST", `/channels/${this.env.DISCORD_INFO}/messages`, { content: zeile, allowed_mentions: { users: fahrerId ? [fahrerId] : [] } });
       }
@@ -830,7 +857,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
