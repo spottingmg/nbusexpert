@@ -1135,6 +1135,7 @@ const toMin = s => { const r = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return r ? +
 
 let ST = {}, FAHRTEN = [], VERB = [], namen = [], bedient = new Set();
 // NoPassengerEntry = true an einem Halt der Route: Fahrgäste sehen ihn nirgends, nur Leitstelle und Dienstplan
+const linieDaten = id => DB.Linien[id] || DB.Intern?.[id]; // auch interne Linien (Leitstelle)
 let INTERN = new Set(); // Haltestellen, die ausschließlich so vorkommen (z. B. Betriebshof)
 const ohneFahrgast = h => { const v = (Array.isArray(h) ? h[5] : h)?.NoPassengerEntry; return v === true || v === "true"; };
 // Halt, der Fahrgästen statt Halt k genannt wird: der nächste sichtbare, sonst der letzte sichtbare
@@ -1242,6 +1243,14 @@ function aufbauen() {
     ST[id] = { id, kurz: s.ShortName || s.LongName || id, lang: s.LongName || s.ShortName || id, plat,
       x: p.length ? p.reduce((a, b) => a + b.x, 0) / p.length : 0, z: p.length ? p.reduce((a, b) => a + b.z, 0) / p.length : 0 };
   }
+  // Linien, die nur mit Kurs 0 gefahren werden (keine Fahrten oder nur Kurs 00, z. B. D-Linie für Ausbildungsfahrten),
+  // sind betriebsintern: sie stehen nirgends in der Auskunft, nur die Leitstelle sieht ihre Busse
+  DB.Intern ||= {};
+  for (const [lid, L] of Object.entries(DB.Linien || {})) {
+    if (Object.values(L.Trips || {}).some(F => Number(F.Kurs ?? NaN) !== 0)) continue;
+    L.LineText = L.LineText ?? lid; L.LineColor = farbe(L.LineColor); L.TextColor = farbe(L.TextColor || "#ffffff");
+    DB.Intern[lid] = L; delete DB.Linien[lid];
+  }
   FAHRTEN = [];
   for (const [lid, L] of Object.entries(DB.Linien || {})) {
     L.LineText = L.LineText ?? lid; L.LineColor = farbe(L.LineColor); L.TextColor = farbe(L.TextColor || "#ffffff");
@@ -1259,6 +1268,7 @@ function aufbauen() {
   }
   { const nur = new Set(), sonst = new Set();
     for (const L of Object.values(DB.Linien || {})) for (const R of Object.values(L.Routes || {})) for (const h of R.Stations || []) (ohneFahrgast(h) ? nur : sonst).add(String(Array.isArray(h) ? h[0] : h.Id));
+    for (const L of Object.values(DB.Intern)) for (const R of Object.values(L.Routes || {})) for (const h of R.Stations || []) nur.add(String(Array.isArray(h) ? h[0] : h.Id));
     INTERN = new Set([...nur].filter(id => !sonst.has(id))); }
   VERB = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) {
@@ -1848,11 +1858,11 @@ function zeigeKarte() {
       <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${vKl(v)}" style="fill:currentColor">${vZahl(v)}</tspan></text>${leit ? leitSchild(e.Fahrzeug, x, y) : ""}</g>`;
   }
   for (const { n, f } of extraFahrzeuge()) {
-    const p = { x: f.Position.x, z: f.Position.z }, [x, y] = P(p), L = DB.Linien[f.Linie];
+    const p = { x: f.Position.x, z: f.Position.z }, [x, y] = P(p), L = linieDaten(f.Linie);
     const alt = letztePos["fz:" + n];
     if (alt && Math.hypot(p.x - alt.x, p.z - alt.z) > 3) richtung["fz:" + n] = Math.atan2(p.z - alt.z, p.x - alt.x) * 180 / Math.PI;
     letztePos["fz:" + n] = p;
-    const farbe = L ? L.LineColor : "#6b7280", tf = L ? L.TextColor : "#fff", nr = f.Linie || frontText(f.ZielLinie) || "–";
+    const farbe = L ? L.LineColor : "#6b7280", tf = L ? L.TextColor : "#fff", nr = L?.LineText || f.Linie || frontText(f.ZielLinie) || "–";
     const pfeil = richtung["fz:" + n] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#d71920" transform="translate(${x},${y}) rotate(${richtung["fz:" + n].toFixed(0)})"/>` : "";
     g += `<g>${pfeil}${busMarker(x, y, f.Auslastung != null ? +f.Auslastung : null, farbe, tf, nr, false, !!f.Relativ)}
       <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text>${leit ? leitSchild(n, x, y) : ""}</g>`;
@@ -2316,8 +2326,8 @@ function fahrzeugListe(fz) {
       <button type="button" data-fahrt="${esc(id)}">Fahrtverlauf</button>
     </article>`;
   }).join("") + extra.map(({ n, f }) => {
-    const L = DB.Linien[f.Linie], kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null, a = f.Auslastung != null ? +f.Auslastung : null;
-    const nr = f.Linie || frontText(f.ZielLinie);
+    const L = linieDaten(f.Linie), kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null, a = f.Auslastung != null ? +f.Auslastung : null;
+    const nr = L?.LineText || f.Linie || frontText(f.ZielLinie);
     const R = L && L.Routes && L.Routes[f.Route], hs = R ? (R.Stations || []).map(h => Array.isArray(h) ? h[0] : h.Id) : [];
     const naechster = hs.length && f.Station != null && (leitAnsicht() || !ohneFahrgast(R.Stations[Math.min(+f.Station, hs.length - 1)])) ? ST[hs[Math.min(+f.Station, hs.length - 1)]]?.lang : "";
     const art = f.Relativ ? "Relative Fahrt" : f.Linie ? "Ohne Fahrplan" : "Sonderziel";
@@ -2482,8 +2492,8 @@ function leitListe() {
   const al = leitAlarme(), mitAlarm = new Set(al.filter(x => x.stufe !== "sw-zu" && !quittiert.has(x.key)).map(x => x.fz));
   const liste = Object.entries(LD.fahrzeuge || {}).sort((a, b) => (a[1].Linie || "~").localeCompare(b[1].Linie || "~", "de", { numeric: true }) || String(a[1].Kurs || "").localeCompare(String(b[1].Kurs || "")));
   $("leitFz").innerHTML = liste.length ? liste.map(([n, f]) => {
-    const L = DB.Linien[f.Linie], v = verspaetungVon(n), kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null;
-    const nr = f.Linie || frontText(f.ZielLinie) || "–";
+    const L = linieDaten(f.Linie), v = verspaetungVon(n), kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null;
+    const nr = L?.LineText || f.Linie || frontText(f.ZielLinie) || "–";
     return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}" data-zeig="${esc(n)}" tabindex="0">
       ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
       <span class="n">Wagen ${esc(n)}${f.Kurs ? ` – Kurs ${esc(f.Kurs)}` : ""}</span>
@@ -3420,7 +3430,7 @@ let FZ = {}; // alle Fahrzeuge mit Bordrechner: [Name] = { Linie, Route, Umlauf,
 const frontText = t => String(t || "").split("~")[0].replace(/<[^>]*>/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
 const zielVon = name => { const f = name != null && FZ[String(name)]; return f ? frontText(f.Front) : ""; };
 // Fahrzeuge ohne Echtzeit-Fahrt: relative Fahrten, Sonderziele, Fahrten ohne Fahrplan
-const extraFahrzeuge = (rt = RT) => Object.entries(FZ).filter(([n, f]) => !(f.Umlauf && rt[f.Umlauf] && !rt[f.Umlauf].beendet) && f.Position).map(([n, f]) => ({ n, f }));
+const extraFahrzeuge = (rt = RT) => Object.entries(FZ).filter(([n, f]) => !(f.Umlauf && rt[f.Umlauf] && !rt[f.Umlauf].beendet) && f.Position && (leitAnsicht() || !DB.Intern?.[f.Linie])).map(([n, f]) => ({ n, f }));
 let liveRT = {}, liveAn = false, liveText = QUELLE && !QUELLE.includes("DEINNAME") ? "Verbinde mit dem Spielserver …" : "Nur Fahrplan, ohne Echtzeit";
 const quelleOk = QUELLE && !QUELLE.includes("DEINNAME");
 async function holen(pfad) {
