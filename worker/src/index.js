@@ -24,6 +24,10 @@
 //      (Art: "sprechwunsch" | "notruf" | "notruf_ende" = Fahrer hat den Notruf-Knopf wieder ausgeschaltet)
 // GET  /sprechwunsch (Roblox, Token)   -> angenommene Sprechwünsche (für den Hinweis im IVU), danach als zugestellt markiert
 // POST /sprechwunsch/annehmen|beenden (angemeldet) { id }
+// POST /server/melden (Roblox, Token)  -> Spielserver meldet Spieler und Teams, Antwort: Betriebsart und wer fahren darf
+// GET  /server    (angemeldet)         -> laufende Spielserver mit Spielern und Einstellungen, Dienstplan-Fahrer von heute
+// POST /server    (angemeldet)         -> { id, modus } | { id, freigabe } | { id, spieler, darf: true|false|null } | { id, runter: true }
+//                                         | { standard: modus } (für neue Server) | { fahrerTeam, warteTeam }
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
 // GET/POST /discord (Admin)           -> Verknüpfungen Fahrer (Roblox) / Disponent (Website-Name) -> Discord-ID
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
@@ -333,6 +337,81 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
 <p class="sub" style="margin-top:20px">Letzte Meldung aus dem Spiel: ${e(vor(this.letzteMeldung))}.</p>
 </main></body></html>`;
     return new Response(html, { headers: { ...CORS, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  // ===== Spielserver: Liste, Betriebsart (normal/training/shift), Fahrfreigabe, Herunterfahren
+  // Einstellungen liegen im Speicher ("server"), die Liste der laufenden Server kommt alle 5 Sekunden neu aus dem Spiel
+  async serverDaten() {
+    return this.serverCfg ||= { standard: "normal", fahrerTeam: "", warteTeam: "", server: {}, ...((await this.ctx.storage.get("server")) || {}) };
+  }
+  // Fahrer aus dem gespeicherten Dienstplan des laufenden Betriebstags
+  async schichtFahrer() {
+    const datum = betriebstag(Date.now()), plan = ((await this.ctx.storage.get("dienstplan")) || {}).plaene?.[datum];
+    return { datum, plan: !!plan, fahrer: [...new Set((plan?.dienste || []).map(d => String(d.fahrer || "").trim()).filter(Boolean))] };
+  }
+  async serverMelden(req) {
+    if (!this.env.TOKEN || req.headers.get("Authorization") !== "Bearer " + this.env.TOKEN) return json({ fehler: "falsches Token" }, 401);
+    if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    const d = await req.json().catch(() => ({})), id = String(d.server || ""), jetzt = Date.now();
+    if (!/^[\w-]{8,80}$/.test(id)) return json({ fehler: "server fehlt" }, 400);
+    const cfg = await this.serverDaten(), live = (this.server ||= {});
+    if (d.ende) {
+      delete live[id];
+      if (cfg.server[id]) { delete cfg.server[id]; await this.ctx.storage.put("server", cfg); }
+      return json({ ok: true });
+    }
+    const text = (x, n) => String(x ?? "").slice(0, n);
+    live[id] = {
+      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, empfangen: jetzt,
+      teams: (Array.isArray(d.teams) ? d.teams : []).slice(0, 60).map(t => text(t, 60)),
+      spieler: (Array.isArray(d.spieler) ? d.spieler : []).slice(0, 200).map(p => ({ id: text(p.id, 20), name: text(p.name, 40), anzeige: text(p.anzeige, 40), team: text(p.team, 60), darf: typeof p.darf === "boolean" ? p.darf : null })),
+    };
+    if (!cfg.server[id]) {
+      cfg.server[id] = { modus: cfg.standard, freigabe: false, einzeln: {}, zeit: jetzt };
+      // abgestürzte Server ohne Abmeldung aufräumen
+      for (const [k, v] of Object.entries(cfg.server)) if (!(live[k] && jetzt - live[k].empfangen < GUELTIG_MS) && jetzt - v.zeit > 48 * 3600 * 1000) delete cfg.server[k];
+      await this.ctx.storage.put("server", cfg);
+    }
+    const c = cfg.server[id], a = { modus: c.modus, freigabe: c.freigabe, einzeln: c.einzeln, fahrerTeam: cfg.fahrerTeam, warteTeam: cfg.warteTeam, runter: !!c.runter };
+    if (c.modus === "shift") a.namen = Object.fromEntries((await this.schichtFahrer()).fahrer.map(n => [n.toLowerCase(), true]));
+    return json(a);
+  }
+  async serverAdmin(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const cfg = await this.serverDaten(), live = (this.server ||= {}), MODI = ["normal", "training", "shift"];
+    if (req.method === "POST") {
+      const d = await req.json().catch(() => ({}));
+      if (d.id != null) {
+        const id = String(d.id), c = Object.hasOwn(cfg.server, id) ? cfg.server[id] : null;
+        if (!c) return json({ fehler: "Diesen Server gibt es nicht mehr" }, 404);
+        if (d.modus != null) {
+          if (!MODI.includes(d.modus)) return json({ fehler: "Betriebsart unbekannt" }, 400);
+          if (d.modus !== c.modus) Object.assign(c, { modus: d.modus, freigabe: false, einzeln: {} });
+        } else if (d.freigabe != null) {
+          if (c.modus !== "training") return json({ fehler: "Freigeben geht nur im Training" }, 400);
+          c.freigabe = d.freigabe === true; c.einzeln = Object.fromEntries(Object.entries(c.einzeln).filter(([, v]) => v)); // Sperren fallen weg, einzeln Erlaubte (Ausbilder) behalten
+        } else if (d.spieler != null) {
+          const sp = String(d.spieler);
+          if (!/^-?\d{1,20}$/.test(sp)) return json({ fehler: "Spieler unbekannt" }, 400);
+          if (c.modus === "normal") return json({ fehler: "Geht nur bei Training und Shift" }, 400);
+          if (d.darf === null) delete c.einzeln[sp]; else c.einzeln[sp] = d.darf === true;
+        } else if (d.runter === true) c.runter = true;
+        else return json({ fehler: "nichts zu tun" }, 400);
+        c.von = s.name; c.zeit = Date.now();
+      } else if (d.standard != null) {
+        if (!MODI.includes(d.standard)) return json({ fehler: "Betriebsart unbekannt" }, 400);
+        cfg.standard = d.standard;
+      } else if (d.fahrerTeam != null || d.warteTeam != null) {
+        const f = String(d.fahrerTeam ?? cfg.fahrerTeam).slice(0, 60), w = String(d.warteTeam ?? cfg.warteTeam).slice(0, 60);
+        if (f && f === w) return json({ fehler: "Fahrer-Team und Warte-Team müssen verschieden sein" }, 400);
+        cfg.fahrerTeam = f; cfg.warteTeam = w;
+      } else return json({ fehler: "nichts zu tun" }, 400);
+      await this.ctx.storage.put("server", cfg);
+    }
+    const jetzt = Date.now();
+    for (const [k, v] of Object.entries(live)) if (jetzt - v.empfangen > 40 * 1000) delete live[k];
+    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null }; }).sort((a, b) => a.start - b.start);
+    return json({ server, standard: cfg.standard, fahrerTeam: cfg.fahrerTeam, warteTeam: cfg.warteTeam, schicht: await this.schichtFahrer() });
   }
   onlineListe() {
     const jetzt = Date.now();
@@ -690,6 +769,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/manuell") return this.manuellPost(req);
     if (pfad === "/wegpunkte") return this.wegpunkte(req);
     if (pfad === "/dienstplan") return this.dienstplan(req);
+    if (pfad === "/server/melden") return this.serverMelden(req);
+    if (pfad === "/server") return this.serverAdmin(req);
     if (pfad === "/" || pfad === "/datenzentrale") return this.infoSeite();
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
@@ -746,7 +827,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
