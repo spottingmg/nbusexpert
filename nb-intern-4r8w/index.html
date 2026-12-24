@@ -111,6 +111,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#" class="nuranm" id="navAnm">Anmelden</a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
+  <button type="button" id="schneeKnopf" aria-label="Schnee" aria-pressed="false" title="Schnee einschalten"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3.2 11.2l4.1-1.1-1.1-4.1M20.8 12.8l-4.1 1.1 1.1 4.1M20.8 11.2l-4.1-1.1 1.1-4.1M3.2 12.8l4.1 1.1-1.1 4.1"/></svg></button>
   <button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button><div class="clock" id="uhr">--:--</div>
   <button type="button" class="menu" id="menuKnopf" aria-label="Menü" aria-expanded="false" aria-controls="nav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </header>
@@ -3603,12 +3604,35 @@ main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
 @media(min-width:901px){#v-suche .grid{grid-template-rows:auto 1fr}#v-suche .rechts{grid-column:2;grid-row:1/span 2}.startnews{grid-column:1;grid-row:2}}
 #vbKopf,#zurVb{scroll-margin-top:90px}#zurVb{margin-bottom:16px}#zurVb[hidden]{display:none}
 @media(max-width:860px){header nav{background:var(--kopf)}}
+#schnee{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#schneeKnopf{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--mut);cursor:pointer}
+#schneeKnopf:hover{background:var(--panel)}#schneeKnopf[aria-pressed=true]{color:var(--ink);background:var(--panel)}
+@media print{#schnee{display:none}}
 </style>
 <script>
 (()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
 function theme(t){root.dataset.theme=t;b.textContent=t==="light"?"Dunkel":"Hell";document.querySelector('meta[name="theme-color"]').content=t==="light"?"#ffffff":"#000000"}
 let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch{}
 theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
+</script>
+<script>
+// Schnee hinter dem Inhalt, Knopf mit der Schneeflocke im Kopf. Pausiert im Hintergrund-Tab.
+(()=>{const b=document.getElementById("schneeKnopf"),MERK="nbus-schnee",root=document.documentElement;
+let cv=null,cx,F=[],w=0,h=0,raf=0,vor=0,an=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+try{const m=localStorage.getItem(MERK);if(m)an=m==="an"}catch{}
+const neu=oben=>{const t=Math.random();return{x:Math.random()*w,y:oben?-8:Math.random()*h,r:1+t*2.4,v:18+t*38,s:6+Math.random()*16,p:Math.random()*6.3,a:.35+t*.5}};
+function mass(){if(!cv)return;const d=Math.min(devicePixelRatio||1,2),bw=innerWidth,bh=innerHeight;if(bw===w&&bh===h)return;
+if(w)F.forEach(f=>{f.x*=bw/w;f.y*=bh/h});w=bw;h=bh;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);
+const n=Math.round(Math.min(150,Math.max(35,w*h/11000)));while(F.length<n)F.push(neu(false));F.length=n}
+function bild(t){raf=requestAnimationFrame(bild);const dt=t-vor;if(dt<30)return;vor=t;const s=Math.min(dt,100)/1000;
+cx.clearRect(0,0,w,h);cx.fillStyle=root.dataset.theme==="light"?"#8fb0cf":"#fff";
+F.forEach((f,i)=>{f.y+=f.v*s;f.p+=s*.8;if(f.y>h+8)f=F[i]=neu(true);cx.globalAlpha=f.a;cx.beginPath();cx.arc(f.x+Math.sin(f.p)*f.s,f.y,f.r,0,6.283);cx.fill()})}
+function lauf(){cancelAnimationFrame(raf);raf=0;if(an&&!document.hidden){vor=performance.now();raf=requestAnimationFrame(bild)}}
+function setzen(){b.setAttribute("aria-pressed",String(an));b.title=an?"Schnee ausschalten":"Schnee einschalten";
+if(an&&!cv){cv=document.createElement("canvas");cv.id="schnee";cv.setAttribute("aria-hidden","true");cx=cv.getContext("2d");document.body.prepend(cv);w=h=0;F=[];mass()}
+if(!an&&cv){cv.remove();cv=null}lauf()}
+b.onclick=()=>{an=!an;try{localStorage.setItem(MERK,an?"an":"aus")}catch{}setzen()};
+addEventListener("resize",mass);document.addEventListener("visibilitychange",lauf);setzen()})();
 </script>
 </body>
 </html>
