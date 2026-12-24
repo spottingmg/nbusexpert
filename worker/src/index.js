@@ -47,7 +47,7 @@
 //      Betriebstag = Berliner Datum, Fahrten zwischen 0 und 3 Uhr zählen zum Vortag. Aufbewahrung ARCHIV_TAGE (0 = unbegrenzt).
 // Schutz: nur freigegebene Nutzernamen, nach 5 Fehlversuchen 15 Minuten Sperre je Adresse, Anmeldung 30 Tage gültig
 
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -850,6 +850,26 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         manuell: this.manuellAktiv(), wetter: this.wetter ? this.wetter.zustand : null });
     }
     return json({ fehler: "unbekannt" }, 404);
+  }
+}
+
+// Zugang zum normalen N-Bus-Bot für den Bewerbungs-Worker (Rolle Fahrschüler, Nachrichten). Nur über die
+// Service-Bindung BOT erreichbar, nicht aus dem Internet. So liegt der Bot-Token nur hier (DISCORD_TOKEN).
+const BOT_WEGE = [
+  ["GET", /^\/users\/@me$/], ["GET", /^\/guilds\/\d+\/roles$/], ["GET", /^\/guilds\/\d+\/members\/\d+$/],
+  ["PUT", /^\/guilds\/\d+\/members\/\d+\/roles\/\d+$/], ["GET", /^\/channels\/\d+$/],
+  ["POST", /^\/channels\/\d+\/messages$/], ["GET", /^\/channels\/\d+\/webhooks$/], ["POST", /^\/channels\/\d+\/webhooks$/],
+];
+export class BotZugang extends WorkerEntrypoint {
+  async fetch(req) {
+    const pfad = new URL(req.url).pathname;
+    if (!BOT_WEGE.some(([m, r]) => m === req.method && r.test(pfad))) return json({ message: "nicht erlaubt" }, 405);
+    const token = String(this.env.DISCORD_TOKEN || "").trim();
+    if (!token) return json({ message: "DISCORD_TOKEN fehlt im Worker ibis-echtzeit" }, 401);
+    const h = { Authorization: "Bot " + token, "Content-Type": "application/json", "User-Agent": "N-Bus-Bewerbung (nbus-bewerbung, 1)" };
+    const grund = req.headers.get("X-Audit-Log-Reason");
+    if (grund) h["X-Audit-Log-Reason"] = grund;
+    return fetch((this.env.DISCORD_API || "https://discord.com/api/v10") + pfad, { method: req.method, headers: h, body: req.method === "POST" ? await req.text() : undefined });
   }
 }
 
