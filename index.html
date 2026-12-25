@@ -535,20 +535,26 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 
 <section id="v-dienstplan" hidden>
   <h1 class="title">Dienstplan</h1>
-  <p class="sub">Jeder Kurs ist ein Bus: von der Ausfahrt aus dem Betriebshof über alle Linienwechsel bis zur Einfahrt, so wie es im Fahrplan steht. Daraus werden Dienste geschnitten, mit Ablösung unterwegs, mit eigener Aus- und Einfahrt oder gemischt. Fahrer wählst du je Dienst, Busse je Umlauf.</p>
+  <p class="sub">Jeder Kurs ist ein Bus: von der Ausfahrt aus dem Betriebshof über alle Linienwechsel bis zur Einfahrt, so wie es im Fahrplan steht. Für eine Shift wird jeder Kurs aus dem Betriebshof geholt und am Ende wieder hingebracht, dazwischen lösen sich die Fahrer in Neustadt und Hohenbrück ab. Fahrer wählst du je Dienst, Busse je Kurs.</p>
   <div class="dpform">
     <label class="fld"><span>Datum</span><input type="date" id="dpDatum"></label>
-    <label class="fld"><span>von</span><input type="time" id="dpVon" value="04:00"></label>
-    <label class="fld"><span>bis</span><input type="time" id="dpBis" value="01:00"></label>
-    <label class="fld"><span>Dienstlänge</span><select id="dpLaenge"><option value="90-150">1,5–2,5 Std</option><option value="120-180" selected>2–3 Std</option><option value="150-210">2,5–3,5 Std</option><option value="180-240">3–4 Std</option></select></label>
-    <label class="fld"><span>Fahrerwechsel</span><select id="dpWechsel"><option value="abl" selected>Ablösung unterwegs</option><option value="misch">Aus-/Einfahrt wenn möglich, sonst Ablösung</option><option value="hof">Aus- und Einfahrt je Dienst</option></select></label>
+    <label class="fld"><span>Planung</span><select id="dpModus"><option value="shift" selected>Shift</option><option value="tag">ganzer Betriebstag</option></select></label>
+    <label class="fld" data-dpshift><span>Shiftbeginn (Fahrgäste)</span><input type="time" id="dpShift" value="18:00"></label>
+    <label class="fld" data-dpshift><span>Dauer</span><select id="dpDauer"><option value="120">2 Std</option><option value="135">2:15 Std</option><option value="150" selected>2:30 Std</option><option value="165">2:45 Std</option><option value="180">3 Std</option></select></label>
+    <label class="fld" data-dpshift><span>Ablösungen</span><select id="dpAbl"><option value="0">keine, wenn möglich</option><option value="1" selected>etwa einmal je Kurs</option><option value="2">etwa zweimal je Kurs</option></select></label>
+    <label class="fld" data-dpshift><span>Fahrer</span><input type="number" id="dpAnzahl" min="1" max="60" inputmode="numeric" placeholder="einer je Kurs"></label>
+    <label class="fld" data-dptag><span>von</span><input type="time" id="dpVon" value="04:00"></label>
+    <label class="fld" data-dptag><span>bis</span><input type="time" id="dpBis" value="01:00"></label>
+    <label class="fld" data-dptag><span>Dienstlänge</span><select id="dpLaenge"><option value="90-150">1,5–2,5 Std</option><option value="120-180" selected>2–3 Std</option><option value="150-210">2,5–3,5 Std</option><option value="180-240">3–4 Std</option></select></label>
+    <label class="fld" data-dptag><span>Fahrerwechsel</span><select id="dpWechsel"><option value="abl" selected>Ablösung unterwegs</option><option value="misch">Aus-/Einfahrt wenn möglich, sonst Ablösung</option><option value="hof">Aus- und Einfahrt je Dienst</option></select></label>
     <label class="fld" id="dpMaxFeld" hidden><span>Busse höchstens</span><input type="number" id="dpMaxBus" min="1" max="99" inputmode="numeric" placeholder="automatisch"></label>
     <label class="fld" id="dpRandFeld"><span>Aus- und Einfahrten</span><select id="dpRand"><option value="hof" selected>immer</option><option value="abl">nur laut Fahrplan</option><option value="ohne">keine</option></select></label>
     <label class="fld" data-dpneu hidden><span>Wendezeit mind.</span><select id="dpWende"><option value="0">0 Min</option><option value="2">2 Min</option><option value="3" selected>3 Min</option><option value="5">5 Min</option><option value="8">8 Min</option></select></label>
     <label class="fld" data-dpneu hidden><span>Leerfahrten</span><select id="dpLeer"><option value="0">keine</option><option value="10" selected>erlaubt (10 Min)</option><option value="20">erlaubt (20 Min)</option></select></label>
-    <label class="fld"><span>Umläufe</span><select id="dpArt"><option value="kurs" selected>wie im Fahrplan (Kurse)</option><option value="neu">neu bilden (automatisch)</option></select></label>
+    <label class="fld" data-dptag><span>Umläufe</span><select id="dpArt"><option value="kurs" selected>wie im Fahrplan (Kurse)</option><option value="neu">neu bilden (automatisch)</option></select></label>
     <div class="fld"><span>&nbsp;</span><button type="button" class="jetzt an" id="dpErstellen">Plan erstellen</button></div>
   </div>
+  <p class="hint" id="dpShiftInfo"></p>
   <div class="dpleiste"><span id="dpStatus" class="hint"></span><span class="sp"></span><button type="button" class="klein" id="dpDrucken" hidden>Dienstkarten drucken</button><button type="button" class="klein an" id="dpSpeichern" hidden>Plan speichern</button></div>
   <div id="dpErgebnis"></div>
   <div class="dpstamm">
@@ -579,7 +585,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .glab b{font-size:14px}
 .glab select{height:30px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;color:var(--ink);padding:0 6px}
 .glab select.konflikt{border-color:var(--rot);color:var(--rot)}
-.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}
+.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}#dpShiftInfo{margin:10px 0 0}#dpShiftInfo:empty{display:none}.dpzeit{margin:0 0 12px;font-size:16px}.gshift{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--acc)}
 .gfahrt.hof{background-image:repeating-linear-gradient(135deg,rgb(0 0 0/.38) 0 4px,transparent 4px 8px)!important}
 .gwechsel{position:absolute;top:33px;transform:translateX(-50%);font:600 11px Arial,Helvetica,sans-serif;color:var(--ink);white-space:nowrap;padding-top:3px}
 .gwechsel::before{content:"";position:absolute;left:50%;top:-28px;height:30px;width:2px;margin-left:-1px;background:var(--ink)}
@@ -2881,6 +2887,104 @@ function planBilden(o) {
   dienste.forEach((d, i) => { d.id = "D" + String(i + 1).padStart(2, "0"); d.fahrer = ""; delete d.ab; });
   return { datum: $("dpDatum").value, opt: o, umlaeufe: uml, dienste, fahrtenAnzahl: uml.reduce((n, u) => n + u.fahrten.length, 0), warnungen };
 }
+// ---------- Shift: 2 bis 3 Stunden für Fahrgäste, Dienstbeginn für alle 10 Minuten vorher ----------
+const SHIFT_VORLAUF = 10, SHIFT_RUEST = 3; // Minuten Dienstbeginn vor der Shift, davon mindestens bis zur Ausfahrt
+const ABL_WEG = 3, ABL_PAUSE = 45;         // Minuten Fußweg zum anderen Bus, längste Pause zwischen zwei Kursen
+function shiftOptionen() {
+  const von = btZeit(toMin($("dpShift").value) ?? 1080), dauer = +$("dpDauer").value;
+  return { shift: true, von, bis: von + dauer, dienstAb: von - SHIFT_VORLAUF, abl: +$("dpAbl").value, anzahl: +$("dpAnzahl").value || 0, minS: 120, maxS: 180, art: "kurs", wechsel: "abl", rand: "hof", ruest: 5 };
+}
+// Abgelöst wird in Neustadt oder Hohenbrück, nie im Betriebshof
+const ablOrt = (id, hof) => /^(Neustadt|Hohenbrück)\b/.test(ST[id]?.lang || "") && !hof.has(id) && !istHof(id);
+function shiftBilden(o) {
+  const warnungen = [], { fahrten, hof, hatVor } = planGrundlage(warnungen);
+  // reicht die Shift über 3 Uhr, zählen die Fahrten danach zum selben Abend
+  const alle = fahrten.map(t => t.ab < o.von - 120 && t.ab + 1440 < o.bis + 60 ? { ...t, ab: t.ab + 1440, an: t.an + 1440 } : t), map = new Map(alle.map(t => [t.id, t]));
+  const ketten = alle.filter(t => !hatVor.has(t.id)).map(t0 => { const k = [], da = new Set(); for (let t = t0; t && !da.has(t.id); t = t.next && map.get(t.next)) { da.add(t.id); k.push(t); } return k; });
+  const erste = o.dienstAb + SHIFT_RUEST, entfallen = [];
+  let uml = [];
+  for (const K of ketten) {
+    let F = K.filter(t => !t.aus && !t.art && t.ab >= o.von && t.an <= o.bis); if (!F.length) continue;
+    // Ausfahrt: die aus dem Fahrplan, wenn sie in die Shift fällt, sonst auf der hinterlegten Route zur ersten erreichbaren Fahrt
+    const echtAus = K.find(t => t.art === "aus" && !t.aus && t.ab >= erste && t.next === F[0].id), weg = F.map(t => hofRoute(hof, t.von, "aus", t.linie));
+    let kopf = echtAus;
+    if (!kopf) {
+      const i = F.findIndex((t, k) => weg[k] && erste + weg[k].dauer + 1 <= t.ab);
+      if (i < 0) { warnungen.push(`Kurs ${F[0].kurs || "?"} ist in dieser Shift nicht aus dem Betriebshof erreichbar`); continue; }
+      entfallen.push(...F.slice(0, i)); F = F.slice(i);
+      const w = weg[i], an = F[0].ab - Math.min(5, F[0].ab - erste - w.dauer);
+      kopf = { id: "A" + F[0].id, linie: w.linie, route: w.route, kurs: F[0].kurs, ab: an - w.dauer, an, von: w.von, nach: w.nach, art: "aus", extra: true };
+    }
+    const z = F.at(-1), echtEin = map.get(z.next), w = hofRoute(hof, z.nach, "ein", z.linie);
+    const ende = echtEin?.art === "ein" && !echtEin.aus && echtEin.ab <= o.bis + 15 ? echtEin : w ? { id: "E" + z.id, linie: w.linie, route: w.route, kurs: z.kurs, ab: z.an + 2, an: z.an + 2 + w.dauer, von: w.von, nach: w.nach, art: "ein", extra: true } : null;
+    if (!ende) warnungen.push(`Keine Einfahrt ab ${halteName(z.nach)} im Fahrplan`);
+    uml.push([kopf, ...F, ...(ende ? [ende] : [])]);
+  }
+  // Weniger Fahrer als Kurse: nur so viele Kurse fahren, über die Linien verteilt
+  if (o.anzahl && o.anzahl < uml.length) {
+    const jeLinie = new Map(), wahl = [];
+    for (const k of uml.sort((a, b) => b.length - a.length || String(a[1].kurs).localeCompare(String(b[1].kurs)))) (jeLinie.get(k[1].linie) || jeLinie.set(k[1].linie, []).get(k[1].linie)).push(k);
+    while (wahl.length < o.anzahl) for (const l of jeLinie.values()) if (l.length && wahl.length < o.anzahl) wahl.push(l.shift());
+    const weg = uml.filter(k => !wahl.includes(k)); uml = wahl;
+    warnungen.push(`Nur ${o.anzahl} Fahrer: ${weg.map(k => `Kurs ${k[1].kurs || "?"} (Linie ${dpLin(k[1].linie)})`).join(", ")} ${weg.length > 1 ? "bleiben" : "bleibt"} im Betriebshof`);
+  }
+  if (entfallen.length) warnungen.push(`Aus dem Betriebshof nicht rechtzeitig erreichbar: ${entfallen.sort((a, b) => a.ab - b.ab).map(t => `Linie ${dpLin(t.linie)} ${hmx(t.ab)} ab ${halteName(t.von)}`).join(", ")}`);
+  uml.sort((a, b) => String(a[1].kurs || "").localeCompare(String(b[1].kurs || "")) || a[0].ab - b[0].ab);
+  const wege = uml.length ? fahrerVerteilen(uml, o, hof, warnungen) : [];
+  const U = uml.map((k, i) => ({ id: "U" + String(i + 1).padStart(2, "0"), kurs: [...new Set(k.map(t => t.kurs).filter(Boolean))].join("/"), bus: "",
+    fahrten: k.map(({ next, aus, ...t }, j) => ({ ...t, leer: j > 0 && k[j - 1].nach !== t.von })) }));
+  const dienste = wege.sort((a, b) => a[0].t.ab - b[0].t.ab || a[0].c - b[0].c).map((w, i) => ({ id: "D" + String(i + 1).padStart(2, "0"), umlauf: U[w[0].c].id, fahrten: w.map(n => n.t.id + "@" + n.t.ab), fahrer: "" }));
+  return { datum: $("dpDatum").value, opt: o, umlaeufe: U, dienste, fahrtenAnzahl: uml.reduce((n, u) => n + u.length, 0), warnungen };
+}
+// Fahrer auf die Kurse verteilen. Jede Fahrt hat höchstens eine nächste Fahrt desselben Fahrers; bewertet wird: gleich viel
+// Fahrzeit für alle, gewünschte Zahl der Ablösungen, keine kurzen Stücke, kurze Pausen, Abwechslung bei den Linien.
+// Wer ausrückt, fährt mindestens eine Fahrt; wer einrückt, hat die Fahrt davor gefahren.
+function fahrerVerteilen(uml, o, hof, warnungen) {
+  const N = uml.flatMap((k, c) => k.map((t, k2) => ({ t, c, k: k2 }))); N.forEach((n, i) => n.i = i);
+  const folgt = (a, b) => a.c === b.c && b.k === a.k + 1;
+  const frei = n => n.t.art !== "aus" && n.k < uml[n.c].length - 1 && uml[n.c][n.k + 1].art !== "ein" && ablOrt(n.t.nach, hof); // nach dieser Fahrt darf abgelöst werden
+  const beginnt = n => n.k > 0 && frei(N[n.i - 1]);
+  const geht = (a, b) => folgt(a, b) || (frei(a) && beginnt(b) && a.t.nach === b.t.von && b.t.ab - a.t.an >= ABL_WEG && b.t.ab - a.t.an <= ABL_PAUSE);
+  const kann = N.map(a => N.filter(b => a !== b && geht(a, b)).map(b => b.i));
+  const nach = N.map(n => N[n.i + 1] && folgt(n, N[n.i + 1]) ? n.i + 1 : -1), vor = N.map(() => -1);
+  nach.forEach((j, i) => { if (j >= 0) vor[j] = i; });
+  // mehr Fahrer als Kurse: zusätzliche Dienste beginnen an einem Ablöseort
+  let mehr = Math.max(0, (o.anzahl || 0) - uml.length);
+  while (mehr > 0) {
+    let best = null; // längstes Stück möglichst in der Mitte teilen
+    for (const s of N) { if (vor[s.i] >= 0) continue; const w = []; for (let i = s.i; i >= 0; i = nach[i]) w.push(i); const a = N[w[0]].t.ab, z = N[w.at(-1)].t.an;
+      for (const i of w) if (nach[i] >= 0 && frei(N[i])) { const v = Math.min(N[i].t.an - a, z - N[nach[i]].t.ab); if (!best || v > best.v) best = { v, i }; } }
+    if (!best || best.v < 20) { warnungen.push(`Für ${mehr} Fahrer ist in dieser Shift kein sinnvoller Dienst mehr übrig`); break; }
+    vor[nach[best.i]] = -1; nach[best.i] = -1; mehr--;
+  }
+  const kosten = () => {
+    let x = 0, sum = 0; const zeiten = [], bruch = uml.map(() => 0);
+    for (const n of N) if (n.k < uml[n.c].length - 1 && nach[n.i] !== n.i + 1) bruch[n.c]++;
+    for (const b of bruch) x += 4 * (b - o.abl) ** 2;
+    for (const s of N) { if (vor[s.i] >= 0) continue;
+      let fahr = 0, ab = s.t.ab, l = -1; const linien = new Set();
+      const stueck = an => { const d = an - ab; fahr += d; if (d < 45) x += (45 - d) / 8; };
+      for (let i = s.i; i >= 0; i = nach[i]) { const n = N[i]; linien.add(n.t.linie);
+        if (l >= 0 && !folgt(N[l], n)) { stueck(N[l].t.an); ab = n.t.ab; const p = n.t.ab - N[l].t.an; x += p < 5 ? 0.6 : p > 25 ? (p - 25) / 8 : 0; }
+        l = i; }
+      stueck(N[l].t.an); zeiten.push(fahr); sum += fahr; if (linien.size > 1) x -= 2;
+    }
+    const m = sum / zeiten.length; for (const z of zeiten) x += ((z - m) / 18) ** 2;
+    return x;
+  };
+  let rnd = 12345; const zufall = () => (rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; // immer dasselbe Ergebnis
+  let jetzt = kosten(), best = jetzt, merk = [...nach]; const start = N.filter(n => kann[n.i].length).map(n => n.i), RUNDEN = 40000;
+  for (let r = 0; r < RUNDEN && start.length; r++) {
+    const a = start[zufall() * start.length | 0], b = kann[a][zufall() * kann[a].length | 0], b0 = nach[a], a0 = vor[b];
+    if (b === b0 || (b0 < 0 && a0 < 0) || (b0 >= 0 && a0 >= 0 && !geht(N[a0], N[b0])) || (b0 >= 0 && a0 < 0 && !beginnt(N[b0])) || (b0 < 0 && a0 >= 0 && !frei(N[a0]))) continue;
+    nach[a] = b; vor[b] = a; if (a0 >= 0) nach[a0] = b0; if (b0 >= 0) vor[b0] = a0;
+    const neu = kosten();
+    if (neu <= jetzt || zufall() < Math.exp((jetzt - neu) / (4 * (1 - r / RUNDEN) ** 2 + 0.01))) { jetzt = neu; if (neu < best - 1e-9) { best = neu; merk = [...nach]; } }
+    else { nach[a] = b0; vor[b] = a0; if (a0 >= 0) nach[a0] = b; if (b0 >= 0) vor[b0] = a; }
+  }
+  const ziel = new Set(merk.filter(j => j >= 0));
+  return N.filter(n => !ziel.has(n.i)).map(n => { const w = []; for (let i = n.i; i >= 0; i = merk[i]) w.push(N[i]); return w; });
+}
 // Fahrerwechsel über den Betriebshof, wo es geht: Weg höchstens 10 Minuten, beide Dienste bleiben in der Dienstlänge
 // und es ist ein Bus frei. Sonst wird unterwegs abgelöst. Ergebnis: Blöcke, die je ein Bus ohne Pause im Hof fährt.
 function wechselMischen(dienste, o, hof) {
@@ -2929,26 +3033,44 @@ function dienstInfo(d) {
   // Dienste mit Ausfahrt beginnen, Dienste mit Einfahrt enden im Betriebshof. Steht er (noch) nicht in der Route,
   // zählen die 5 Minuten davor und danach als Weg zwischen Betriebshof und erstem oder letztem Fahrgasthalt.
   const hofAb = ts[0].art === "aus", hofAn = ts.at(-1).art === "ein";
-  const beginn = ts[0].ab - PLAN.opt.ruest, ende = ts.at(-1).an + (hofAn && !istHof(ts.at(-1).nach) ? PLAN.opt.ruest : 0);
-  return { ts, beginn, ende, dauer: ende - beginn, linien: ts.filter((t, k) => !k || ts[k - 1].linie !== t.linie).map(t => t.linie), abOrt: ts[0].von, endOrt: ts.at(-1).nach, hofAb, hofAn, leer: ts.filter(t => t.leer).length };
+  const S = PLAN.opt.shift ? PLAN.opt : null;
+  // Shift: alle treffen sich zum selben Dienstbeginn, spätere Ausfahrten und Ablösungen beginnen 10 Minuten vorher
+  const beginn = !S ? ts[0].ab - PLAN.opt.ruest : hofAb && ts[0].ab - S.dienstAb <= 30 ? S.dienstAb : ts[0].ab - SHIFT_VORLAUF, ende = ts.at(-1).an + (hofAn && !istHof(ts.at(-1).nach) ? PLAN.opt.ruest : 0);
+  // Stücke ohne Wechsel des Busses: { u, ts }
+  const stuecke = [];
+  for (const t of ts) { const u = PLAN.umlaeufe.find(x => x.fahrten.includes(t)), k = u.fahrten.indexOf(t), l = stuecke.at(-1); if (l && l.u === u && u.fahrten[k - 1] === l.ts.at(-1)) l.ts.push(t); else stuecke.push({ u, ts: [t] }); }
+  const lenk = stuecke.reduce((n, x) => n + x.ts.at(-1).an - x.ts[0].ab, 0);
+  return { ts, stuecke, lenk, beginn, ende, dauer: ende - beginn, linien: ts.filter((t, k) => !k || ts[k - 1].linie !== t.linie).map(t => t.linie), abOrt: ts[0].von, endOrt: ts.at(-1).nach, hofAb, hofAn, leer: ts.filter(t => t.leer).length };
 }
 function alleFahrer() { return [...new Set([...(DP.discordFahrer || []), ...(DP.fahrer || [])])].sort((a, b) => a.localeCompare(b, "de")); }
 const dpLin = l => DB.Linien[l]?.LineText || l;
 const dpNr = t => t.extra ? `Route ${t.route}, ohne Nummer` : `Fahrt ${t.id}`;
 const dpWechselt = (v, t) => !!v && v.linie !== t.linie && v.art !== "ein";
 const dpArt = t => t.art === "aus" ? "Ausfahrt" : t.art === "ein" ? "Einfahrt" : "";
-// Wer hat den Bus vorher, wer nachher? (nächster Dienst im selben Umlauf)
-function dpNachbarn(d) { const x = PLAN.dienste.filter(y => y.umlauf === d.umlauf).map(y => ({ d: y, ab: +y.fahrten[0].split("@")[1] })).sort((a, b) => a.ab - b.ab), i = x.findIndex(y => y.d === d); return { vor: x[i - 1]?.d, nach: x[i + 1]?.d }; }
-// Ablauf eines Dienstes: Übernahme, Fahrten, Linienwechsel, Übergabe
+// Wer hat den Bus vor diesem Stück, wer danach?
+function dpNachbarn({ u, ts }) {
+  const wer = t => t && PLAN.dienste.find(d => d.fahrten.includes(t.id + "@" + t.ab)), k = u.fahrten.indexOf(ts[0]);
+  return { vor: wer(u.fahrten[k - 1]), nach: wer(u.fahrten[k + ts.length]) };
+}
+const dpBus = u => (u.kurs ? `Kurs ${u.kurs}` : u.id) + (u.bus ? `, Bus ${u.bus}` : "");
+// Ablauf eines Dienstes: Übernahme, Fahrten, Linienwechsel, Ablösung, Pause, Übergabe
 function dpAblauf(d, i) {
-  const n = dpNachbarn(d), wer = x => x.id + (x.fahrer ? ` (${x.fahrer})` : ""), o = [];
-  if (i.hofAb) o.push({ hinweis: `${hmx(i.beginn)} Dienstbeginn im Betriebshof, Bus übernehmen` + (istHof(i.abOrt) ? "" : `, erster Halt für Fahrgäste: ${halteName(i.abOrt)}`) });
-  else if (n.vor) o.push({ hinweis: `Bus übernehmen von ${wer(n.vor)}, Haltestelle ${halteName(i.abOrt)}` });
-  i.ts.forEach((t, k) => { const v = i.ts[k - 1]; if (dpWechselt(v, t)) o.push({ hinweis: `Linienwechsel ${dpLin(v.linie)} → ${dpLin(t.linie)}, Haltestelle ${halteName(t.von)}, ${hmx(v.an)}–${hmx(t.ab)}` }); o.push({ t }); });
-  if (i.hofAn) o.push({ hinweis: (istHof(i.endOrt) ? "" : `Letzter Halt für Fahrgäste: ${halteName(i.endOrt)}, dann `) + `Bus im Betriebshof abstellen, Dienstende ${hmx(i.ende)}` });
-  else if (n.nach) o.push({ hinweis: `Bus übergeben an ${wer(n.nach)}, Haltestelle ${halteName(i.endOrt)}` });
+  const wer = x => x.id + (x.fahrer ? ` (${x.fahrer})` : ""), o = [];
+  i.stuecke.forEach((s, m) => {
+    const n = dpNachbarn(s), a = s.ts[0], z = s.ts.at(-1), v = i.stuecke[m - 1]?.ts.at(-1), folgt = i.stuecke[m + 1]?.ts[0];
+    if (!m && i.hofAb) o.push({ hinweis: `${hmx(i.beginn)} Dienstbeginn im Betriebshof, ${dpBus(s.u)} übernehmen` + (istHof(i.abOrt) ? "" : `, ${hmx(a.ab)} ab ${halteName(i.abOrt)}`) });
+    else {
+      if (!m) o.push({ hinweis: `${hmx(i.beginn)} Dienstbeginn an der Haltestelle ${halteName(a.von)}` });
+      else if (a.ab - v.an >= 10) o.push({ hinweis: `Pause ${hmx(v.an)}–${hmx(a.ab)} (${a.ab - v.an} Min), Haltestelle ${halteName(a.von)}` });
+      o.push({ hinweis: `${dpBus(s.u)} übernehmen${n.vor ? ` von ${wer(n.vor)}` : ""}, Haltestelle ${halteName(a.von)}, Abfahrt ${hmx(a.ab)}` });
+    }
+    s.ts.forEach((t, k) => { const w = s.ts[k - 1]; if (dpWechselt(w, t)) o.push({ hinweis: `Linienwechsel ${dpLin(w.linie)} → ${dpLin(t.linie)}, Haltestelle ${halteName(t.von)}, ${hmx(w.an)}–${hmx(t.ab)}` }); o.push({ t }); });
+    if (!folgt && i.hofAn) o.push({ hinweis: (istHof(i.endOrt) ? "" : `Letzter Halt: ${halteName(i.endOrt)}, dann `) + `Bus im Betriebshof abstellen, Dienstende ${hmx(i.ende)}` });
+    else o.push({ hinweis: n.nach ? `${dpBus(s.u)} übergeben an ${wer(n.nach)}, Haltestelle ${halteName(z.nach)}` : `${dpBus(s.u)} abstellen, Haltestelle ${halteName(z.nach)}` });
+  });
   return o;
 }
+const dpKurse = i => i.stuecke.map(s => s.u.kurs ? `Kurs ${s.u.kurs}` : s.u.id).filter((x, k, a) => x !== a[k - 1]);
 const linBadge = l => linieBadge(DB.Linien[l] || { LineText: l, LineColor: "#555", TextColor: "#fff" });
 function dpZeigen() {
   const ziel = $("dpErgebnis");
@@ -2970,27 +3092,25 @@ function dpZeigen() {
   const fahrerOpt = sel => `<option value="">– Fahrer –</option>` + alleFahrer().map(n => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("") + (sel && !alleFahrer().includes(sel) ? `<option selected>${esc(sel)}</option>` : "");
   let achse = ""; for (let h = aVon + 60; h < aBis; h += 60) achse += `<i style="left:${pct(h)}">${hmx(h)}</i>`;
   const breite = Math.max(900, Math.round(span * 4.5));
-  ziel.innerHTML = `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${ausf} / ${einf}</b><span>Ausfahrten / Einfahrten</span></div><div><b>${wechsel}</b><span>Linienwechsel</span></div><div><b>${infos.filter(i => !i.hofAb && dpNachbarn(i.d).vor).length}</b><span>Ablösungen unterwegs</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste (${o.minS / 60}–${o.maxS / 60} h)</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
+  ziel.innerHTML = (o.shift ? `<p class="dpzeit"><b>Dienstbeginn ${hmx(o.dienstAb)}</b> – Fahrgäste ${hmx(o.von)}–${hmx(o.bis)} – letzter Bus im Betriebshof ${hmx(Math.max(...infos.map(i => i.ende)))}</p>` : "") + `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${ausf} / ${einf}</b><span>Ausfahrten / Einfahrten</span></div><div><b>${o.shift ? infos.filter(i => i.linien.length > 1).length : wechsel}</b><span>${o.shift ? "Dienste mit Linienwechsel" : "Linienwechsel"}</span></div><div><b>${infos.reduce((n, i) => n + i.stuecke.filter(s => dpNachbarn(s).vor).length, 0)}</b><span>Ablösungen unterwegs</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste${o.shift ? "" : ` (${o.minS / 60}–${o.maxS / 60} h)`}</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
   ${PLAN.warnungen?.length ? `<div class="dpwarn"><b>${PLAN.warnungen.length} Hinweis${PLAN.warnungen.length > 1 ? "e" : ""} zum Fahrplan</b><ul>${PLAN.warnungen.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join("")}</ul>${PLAN.warnungen.length > 8 ? `<span>… und ${PLAN.warnungen.length - 8} weitere</span>` : ""}</div>` : ""}
   <h2 class="dph">Umläufe</h2>
   <p class="dpleg"><span><i></i>Linienfahrt</span><span><i class="hof"></i>Ausfahrt / Einfahrt</span><span><i class="w"></i>Linienwechsel</span><span><i class="d"></i>Dienst</span></p>
   <div class="gantt" style="--gb:${breite}px"><div class="grow"><div class="glab"><b>Umlauf / Bus</b></div><div class="gkopf">${achse}</div></div>
   ${PLAN.umlaeufe.map(u => {
-    const ds = infos.filter(i => i.d.umlauf === u.id);
+    const ds = infos.flatMap(i => i.stuecke.filter(x => x.u === u).map(x => ({ d: i.d, beginn: x === i.stuecke[0] && (i.hofAb || !o.shift) ? i.beginn : x.ts[0].ab - 1, ende: x === i.stuecke.at(-1) ? i.ende : x.ts.at(-1).an + 1 })));
     let leer = "";
     u.fahrten.forEach((t, k) => { if (t.leer && k > 0) leer += `<div class="gleer" style="left:${pct(u.fahrten[k - 1].an)};width:${br(u.fahrten[k - 1].an, t.ab)}" title="Leerfahrt ${esc(halteName(u.fahrten[k - 1].nach))} → ${esc(halteName(t.von))}"></div>`; });
     const wm = u.fahrten.map((t, k) => { const v = u.fahrten[k - 1]; return dpWechselt(v, t) ? `<div class="gwechsel" style="left:${pct((v.an + t.ab) / 2)}" title="Linienwechsel am ${esc(halteName(t.von))}, ${hmx(v.an)}–${hmx(t.ab)}">${esc(dpLin(v.linie))} → ${esc(dpLin(t.linie))}</div>` : ""; }).join("");
     return `<div class="grow"><div class="glab"><b>${u.id}${u.kurs ? ` – Kurs ${esc(u.kurs)}` : ""}</b><select data-ubus="${u.id}" class="${busKonflikt.has(u.id) ? "konflikt" : ""}" aria-label="Bus für ${u.id}">${busOpt(u.bus)}</select></div><div class="gbahn">
-      ${ds.map(i => `<div class="gdienst" style="left:${pct(i.beginn)};width:${br(i.beginn, i.ende)}"><span>${i.d.id}${i.d.fahrer ? " – " + esc(i.d.fahrer) : ""}</span></div>`).join("")}${leer}${wm}
+      ${ds.map(i => `<div class="gdienst" style="left:${pct(i.beginn)};width:${br(i.beginn, i.ende)}"><span>${i.d.id}${i.d.fahrer ? " – " + esc(i.d.fahrer) : ""}</span></div>`).join("")}${leer}${wm}${o.shift ? `<div class="gshift" style="left:${pct(o.von)}" title="Shiftbeginn"></div><div class="gshift" style="left:${pct(o.bis)}" title="Ende für Fahrgäste"></div>` : ""}
       ${u.fahrten.map(t => { const L = DB.Linien[t.linie]; return `<div class="gfahrt${t.art ? " hof" : ""}" data-fahrt="${esc(t.id)}" style="left:${pct(t.ab)};width:${br(t.ab, t.an)};background:${esc(L?.LineColor || "#555")};color:${esc(L?.TextColor || "#fff")}" title="${t.art ? dpArt(t) + " " : ""}${hmx(t.ab)}–${hmx(t.an)}, Linie ${esc(L?.LineText || t.linie)} – ${esc(halteName(t.von))} → ${esc(halteName(t.nach))} – ${esc(dpNr(t))}">${t.art === "aus" ? "Aus" : t.art === "ein" ? "Ein" : esc(L?.LineText || t.linie)}</div>`; }).join("")}
     </div></div>`;
   }).join("")}</div>
   <h2 class="dph">Dienste</h2>
-  <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Umlauf / Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
+  <div class="dptab"><div class="drow kopf"><span>Dienst</span><span>Zeit</span><span>Dauer</span><span>Kurse / Linien</span><span>Beginn → Ende</span><span>Fahrer</span><span></span></div>
   ${infos.map(i => {
-    const u = PLAN.umlaeufe.find(x => x.id === i.d.umlauf);
-    const kurs = o.art === "neu" ? "" : [...new Set(i.ts.map(t => t.kurs).filter(Boolean))].join("/");
-    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span>${dauerText(i.dauer)}</span><span>${i.d.umlauf}${kurs ? ` (Kurs ${esc(kurs)})` : ""}${u.bus ? " – Bus " + esc(u.bus) : ""} ${i.linien.map(linBadge).join(" → ")}</span><span>${i.hofAb ? "Betriebshof (Ausfahrt)" : esc(halteName(i.abOrt))} → ${i.hofAn ? "Betriebshof (Einfahrt)" : esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
+    return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span title="davon ${dauerText(i.lenk)} am Steuer">${dauerText(i.dauer)}</span><span>${esc(dpKurse(i).join(" → "))} ${i.linien.map(linBadge).join(" → ")}</span><span>${i.hofAb ? "Betriebshof (Ausfahrt)" : esc(halteName(i.abOrt))} → ${i.hofAn ? "Betriebshof (Einfahrt)" : esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
       <select data-dfahrer="${i.d.id}" class="${konflikt.has(i.d.id) ? "konflikt" : ""}" aria-label="Fahrer für ${i.d.id}">${fahrerOpt(i.d.fahrer)}</select>
       <button type="button" class="auf" data-dauf="${i.d.id}" aria-label="Fahrten von ${i.d.id} anzeigen" aria-expanded="false">${IC.chev}</button>
       <div class="ddet" hidden id="det-${i.d.id}">${dpAblauf(i.d, i).map(({ t, hinweis }) => hinweis ? `<div class="dhin">${esc(hinweis)}</div>` : `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${t.art ? `<b>${dpArt(t)}</b> ` : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>${esc(dpNr(t))}</span></div>`).join("")}</div></div>`;
@@ -3024,18 +3144,23 @@ async function dpOeffnen() {
 function dpTagLaden() {
   const p = DP.plaene?.[$("dpDatum").value];
   PLAN = p ? JSON.parse(JSON.stringify(p)) : null; dpUngespeichert = false;
-  if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpWechsel").value = p.opt.wechsel || "abl"; $("dpRand").value = p.opt.rand || "hof"; $("dpMaxBus").value = p.opt.maxBus || ""; dpRandFeld(); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
+  if (p) $("dpModus").value = p.opt.shift ? "shift" : "tag"; dpModus();
+  if (p?.opt.shift) { $("dpShift").value = hmx(p.opt.von); $("dpDauer").value = p.opt.bis - p.opt.von; $("dpAbl").value = p.opt.abl; $("dpAnzahl").value = p.opt.anzahl || ""; dpShiftInfo(); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
+  else if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpWechsel").value = p.opt.wechsel || "abl"; $("dpRand").value = p.opt.rand || "hof"; $("dpMaxBus").value = p.opt.maxBus || ""; dpRandFeld(); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
   else $("dpStatus").textContent = "";
   dpZeigen();
 }
 $("dpDatum").onchange = () => { if (dpUngespeichert && !confirm("Ungespeicherte Änderungen verwerfen?")) return; dpTagLaden(); };
-const dpNeuFelder = () => document.querySelectorAll("[data-dpneu]").forEach(e => e.hidden = $("dpArt").value !== "neu");
+const dpNeuFelder = () => document.querySelectorAll("[data-dpneu]").forEach(e => e.hidden = $("dpModus").value === "shift" || $("dpArt").value !== "neu");
 $("dpArt").onchange = dpNeuFelder;
-const dpRandFeld = () => { $("dpRandFeld").hidden = $("dpWechsel").value !== "abl"; $("dpMaxFeld").hidden = $("dpWechsel").value !== "misch"; };
+const dpRandFeld = () => { const s = $("dpModus").value === "shift"; $("dpRandFeld").hidden = s || $("dpWechsel").value !== "abl"; $("dpMaxFeld").hidden = s || $("dpWechsel").value !== "misch"; };
 $("dpWechsel").onchange = dpRandFeld;
+function dpShiftInfo() { const o = shiftOptionen(); $("dpShiftInfo").textContent = $("dpModus").value === "shift" ? `Fahrgäste ${hmx(o.von)}–${hmx(o.bis)}, Dienstbeginn für alle Fahrer ${hmx(o.dienstAb)} im Betriebshof.` : ""; }
+function dpModus() { const s = $("dpModus").value === "shift"; document.querySelectorAll("[data-dpshift]").forEach(e => e.hidden = !s); document.querySelectorAll("[data-dptag]").forEach(e => e.hidden = s); dpNeuFelder(); dpRandFeld(); dpShiftInfo(); }
+$("dpModus").onchange = dpModus; $("dpShift").onchange = $("dpDauer").onchange = dpShiftInfo; dpModus();
 $("dpErstellen").onclick = () => {
   if (PLAN && PLAN.dienste.some(d => d.fahrer) && !confirm("Plan neu erstellen? Zugeteilte Fahrer und Busse gehen verloren.")) return;
-  PLAN = planBilden(dpOptionen());
+  PLAN = $("dpModus").value === "shift" ? shiftBilden(shiftOptionen()) : planBilden(dpOptionen());
   dpUngespeichert = true; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
   dpZeigen();
 };
@@ -3054,8 +3179,8 @@ $("dpFahrerAdd").onclick = async () => {
 $("dpDrucken").onclick = () => {
   document.querySelector(".druck")?.remove();
   const div = document.createElement("div"); div.className = "druck dkarten";
-  div.innerHTML = PLAN.dienste.map(d => { const i = dienstInfo(d), u = PLAN.umlaeufe.find(x => x.id === d.umlauf);
-    return `<div class="dkarte"><h3>Dienst ${d.id} – ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} – Fahrer: <b>${esc(d.fahrer || "–")}</b> – Umlauf ${d.umlauf} – Bus <b>${esc(u.bus || "–")}</b> – Dienstbeginn ${hmx(i.beginn)} ${i.hofAb ? "im Betriebshof" : "in " + esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
+  div.innerHTML = PLAN.dienste.map(d => { const i = dienstInfo(d);
+    return `<div class="dkarte"><h3>Dienst ${d.id} – ${hmx(i.beginn)}–${hmx(i.ende)} (${dauerText(i.dauer)})</h3><p>${esc(PLAN.datum)} – Fahrer: <b>${esc(d.fahrer || "–")}</b> – ${i.stuecke.map(x => esc(dpBus(x.u))).join(" → ")} – Dienstbeginn ${hmx(i.beginn)} ${i.hofAb ? "im Betriebshof" : "in " + esc(ST[i.abOrt]?.lang || i.abOrt)}</p>
     <table><tr><th>Zeit</th><th>Linie</th><th>Kurs</th><th>Fahrt</th><th>von → nach</th></tr>${dpAblauf(d, i).map(({ t, hinweis }) => hinweis ? `<tr><td colspan="5"><b>${esc(hinweis)}</b></td></tr>` : `<tr><td>${hmx(t.ab)}–${hmx(t.an)}</td><td>${esc(DB.Linien[t.linie]?.LineText || t.linie)}</td><td>${esc(t.kurs || "")}</td><td>${esc(t.extra ? "Route " + t.route : t.id)}</td><td>${t.leer ? "(Leerfahrt) " : ""}${t.art ? dpArt(t) + ": " : ""}${esc(ST[t.von]?.lang || t.von)} → ${esc(ST[t.nach]?.lang || t.nach)}</td></tr>`).join("")}</table>
     <p>Dienstende ${hmx(i.ende)} ${i.hofAn ? "im Betriebshof" : "in " + esc(ST[i.endOrt]?.lang || i.endOrt)}</p></div>`; }).join("");
   document.body.appendChild(div); print();
