@@ -8,7 +8,7 @@
 <title>N-Bus Auskunft</title>
 <meta name="claude:search" content="Fahrplanauskunft für ein Busnetz mit Verbindungssuche und Abfahrtstafel auf einer Seite, Linienübersicht, Fahrtverlauf und Netzkarte. Man wählt Start und Ziel und bekommt Verbindungen mit Steig, Zeiten und Echtzeit-Verspätung. Unten steht eine Stellenanzeige, über die man sich als Busfahrer bewerben kann. Minimalistisch und technisch gestaltet, in Hell und Dunkel nutzbar. Ähnlich einer Verkehrsverbund-App oder Reiseauskunft.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3ddc84);--rot:light-dark(#cf1030,#ff5a6b);--orange:light-dark(#b45309,#f59e0b);--blau:light-dark(#1d5fd8,#6ea2ff);--ok:light-dark(#0d1016,#eceff4);--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c10);--ink:light-dark(#0d1016,#eceff4);--mut:light-dark(#5a6372,#8b94a3);--line:light-dark(#e3e6eb,#1d222a);--panel:light-dark(#f4f5f7,#11151a);--panel2:light-dark(#eaecf0,#181c22);--acc:#ff1950;--acc-tief:#d6073f;--acc2:light-dark(#1d5fd8,#6ea2ff);--gruen:light-dark(#0a7f36,#3ddc84);--rot:light-dark(#cf1030,#ff5a6b);--gelb:light-dark(#8f6b00,#ffd60a);--orange:light-dark(#b45309,#f59e0b);--blau:light-dark(#1d5fd8,#6ea2ff);--ok:light-dark(#0d1016,#eceff4);--ease:cubic-bezier(.22,1,.36,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -33,7 +33,7 @@ button,input,select{font:inherit;color:inherit}
 .stneu{color:var(--rot);font-weight:600}.stalt{color:var(--mut);text-decoration:line-through;font-size:.85em;margin-left:4px}
 .zt{display:inline-flex;flex-direction:column;line-height:1.1;vertical-align:top}.zt .rz{font-size:.78em;margin-top:2px;white-space:nowrap}
 .zt .rz.prog{font-weight:400}.zt .rz.echt{font-weight:600;cursor:default}
-.zt .rz .sek{display:none}.zt .rz.echt:hover .sek,.zt .rz.echt:focus .sek{display:inline}.gruen{color:var(--gruen)}.rot{color:var(--rot)}.blau{color:var(--blau)}
+.zt .rz .sek{display:none}.zt .rz.echt:hover .sek,.zt .rz.echt:focus .sek{display:inline}.gruen{color:var(--gruen)}.rot{color:var(--rot)}.blau{color:var(--blau)}.gelb{color:var(--gelb)}.fzk .gruen{color:light-dark(#0a7f36,#3ddc84)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Kopfzeile in N-Bus-Rot */
@@ -1490,13 +1490,13 @@ function prog(f, i, e = echtzeitVon(f)) {
   return !istAn && v < 0 && !leitAnsicht() ? 0 : v;
 }
 const aktuell = (f, e) => prog(f, Math.min(e.Station, f.halte.length - 1)) ?? 0;
-// Verfrühung blau, +0 bis +4 grün, ab +5 rot
-const vKl = v => v < 0 ? "blau" : v >= 5 ? "rot" : "gruen";
+// Verfrühung blau, pünktlich grün, ab +3 rot. Nur in der Leitstelle: +1 und +2 gelb
+const vKl = v => v < 0 ? "blau" : v >= 3 ? "rot" : v >= 1 && leitAnsicht() ? "gelb" : "gruen";
 const vZahl = v => `${v < 0 ? "−" : "+"}${Math.abs(v)}`;
 const vText = v => `<span class="${vKl(v)}">${vZahl(v)} Min</span>`;
 // Leitstelle sieht alles; Fahrgäste sehen keine verfrühte Abfahrt (wird nicht geduldet), nur verfrühte Ankunft
 const leitAnsicht = () => !!admin && location.hash === "#leitstelle";
-// Planzeit, darunter Echtzeit: Verfrühung und +0 bis +4 grün, ab +5 rot
+// Planzeit, darunter Echtzeit: Farben siehe vKl
 // Echtzeit wird nicht gerundet: 12:03:45 zeigt 12:03 (wie die Uhr im Bus); fett = vom Bus gemeldet (Sekunden beim Drüberfahren),
 // dünn = Prognose
 function zt(plan, r, art = "ab") {
@@ -2427,7 +2427,7 @@ function fahrzeugListe(fz) {
     const kmh = e.Geschwindigkeit != null ? Math.round(+e.Geschwindigkeit) : null, a = e.Auslastung != null ? +e.Auslastung : null;
     return `<article class="fz${folgen === id ? " folgt" : ""}" data-id="${esc(id)}" tabindex="0">
       <div class="k1">${linieBadge(f.L)} <span>${esc(zielVon(e.Fahrzeug) || f.ziel)}</span></div>
-      <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${v >= 5 ? "rot" : "gruen"}">+${v}</b>Minuten</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
+      <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${vKl(v)}">${vZahl(v)}</b>Minuten</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
       <div class="k3">Wagen ${esc(e.Fahrzeug || "–")}${naechste ? ` – nächster Halt ${esc(ST[naechste.st]?.lang || "")}` : ""}</div>
       <button type="button" data-fahrt="${esc(id)}">Fahrtverlauf</button>
     </article>`;
@@ -2610,7 +2610,7 @@ function leitListe() {
     return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}" data-zeig="${esc(n)}" tabindex="0">
       ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
       <span class="n">Wagen ${esc(n)}${f.Kurs ? ` – Kurs ${esc(f.Kurs)}` : ""}</span>
-      <span class="v ${v == null ? "" : v >= 5 ? "rot" : "gruen"}">${v == null ? (f.Relativ ? "rel." : "–") : "+" + v}</span>
+      <span class="v ${v == null ? "" : vKl(v)}">${v == null ? (f.Relativ ? "rel." : "–") : vZahl(v)}</span>
       <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` – Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` – Dienst ${esc(f.Dienst)}` : ""} – ${kmh == null ? "–" : kmh} km/h${f.Auslastung != null ? ` – <b class="lastt${lastStufe(+f.Auslastung)}">${Math.round(+f.Auslastung * 100)} % voll</b>` : ""}${f.stehtSek >= STILL_SEK ? ` – <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` – <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
       <span class="funk">${(g => g ? `<button type="button" data-funkende="${esc(g.id)}">Gespräch beenden</button>` : `<button type="button" data-funk="${esc(n)}">${IC.laut} Anfunken</button>`)((LD.sprechwuensche || []).find(w => w.status === "angenommen" && String(w.Fahrzeug) === n))}<button type="button" data-post="${esc(n)}">Nachricht</button></span>
     </div>`;
