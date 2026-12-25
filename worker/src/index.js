@@ -79,6 +79,7 @@ const ARCHIV_TAGE = 0;                     // Echtzeit vergangener Tage so viele
 const ARCHIV_SPEICHERN_MS = 60 * 1000;     // laufende Fahrten höchstens so oft ins Archiv schreiben (beendete sofort)
 const tagFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
 const LEITSTELLEN_BOT = "1580261433214636084"; // dieser Bot verschiebt in den Leitstellen-Kanal
+const LEITSTELLEN_KANAL = "1579634805476430095"; // Sprachkanal „Leitstelle“ (gilt statt der Variable DISCORD_KANAL)
 const betriebstag = t => tagFmt.format(new Date(t - 3 * 60 * 60 * 1000)); // 0–3 Uhr gehört zum Vortag
 
 export class Speicher extends DurableObject {
@@ -611,7 +612,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   gleicherServer(a, b) { a = String(a || ""); b = String(b || ""); return a === b || (a.startsWith("studio-") && b.startsWith("studio-")); }
   funkBereit(server) { return Object.entries(this.server || {}).some(([id, v]) => v.funk && Date.now() - v.empfangen < 40 * 1000 && this.gleicherServer(id, server)); }
   // ===== Discord: der Worker spricht mit dem Bot-Token direkt mit Discord (kein Webhook, keine Änderung am Bot) =====
-  dc(name) { return String(this.env[name] || "").trim(); } // beim Einfügen in Cloudflare rutscht leicht ein Leerzeichen mit hinein
+  dc(name) { if (name === "DISCORD_KANAL") return LEITSTELLEN_KANAL; return String(this.env[name] || "").trim(); } // beim Einfügen in Cloudflare rutscht leicht ein Leerzeichen mit hinein
   // Womit ist die Leitstelle gerade verbunden? Bot, Server und Kanal für den Kasten „Discord“ (1 Minute gemerkt)
   async discordStand() {
     if (!this.discordBereit()) return null;
@@ -623,7 +624,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       else {
         p(b.d.id === LEITSTELLEN_BOT, b.d.id === LEITSTELLEN_BOT ? `Bot: ${b.d.username}` : `Falscher Bot: ${b.d.username} (${b.d.id}). In Cloudflare muss bei DISCORD_TOKEN der Token von ${LEITSTELLEN_BOT} stehen`);
         p(g.ok, g.ok ? `Server: ${g.d.name}` : "Der Bot ist nicht auf dem Server aus DISCORD_GUILD");
-        p(k.ok && k.d.guild_id === this.dc("DISCORD_GUILD"), !k.ok ? "Den Kanal aus DISCORD_KANAL gibt es nicht, oder der Bot sieht ihn nicht" : k.d.guild_id !== this.dc("DISCORD_GUILD") ? `Kanal „${k.d.name}“ gehört zu einem anderen Server` : `Kanal: ${k.d.name}`);
+        p(k.ok && k.d.guild_id === this.dc("DISCORD_GUILD"), !k.ok ? (k.status === 404 ? "Den Kanal „Leitstelle“ gibt es nicht mehr" : k.status === 403 ? "Der Bot darf den Kanal „Leitstelle“ nicht sehen: im Kanal unter Berechtigungen die Bot-Rolle hinzufügen und „Kanal ansehen“, „Verbinden“, „Mitglieder verschieben“ erlauben" : `Kanal nicht abrufbar (Discord-Fehler ${k.status})`) : k.d.guild_id !== this.dc("DISCORD_GUILD") ? `Kanal „${k.d.name}“ gehört zu einem anderen Server` : `Kanal: ${k.d.name}`);
       }
     } catch (e) { p(false, "Discord nicht erreichbar"); }
     return this.dcStand = x;
@@ -679,7 +680,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (!rr.ok || !mm.ok) return `${bot} ist nicht auf dem Server aus DISCORD_GUILD`;
     const meine = mm.d.roles || [], basis = rr.d.filter(x => x.id === g || meine.includes(x.id)).reduce((x, y) => x | BigInt(y.permissions), 0n), ow = kk.d?.permission_overwrites || [];
     const kanalText = kk.ok ? `Kanal „${kk.d.name}“` : "Leitstellen-Kanal", alles = !!(basis & 8n);
-    if (!kk.ok) return kk.status === 404 ? "Kanal aus DISCORD_KANAL gibt es nicht" : `${bot} darf den ${kanalText} nicht sehen (Recht „Kanal ansehen“)`;
+    if (!kk.ok) return kk.status === 404 ? "Den Kanal „Leitstelle“ gibt es nicht mehr" : `${bot} darf den ${kanalText} nicht sehen (Recht „Kanal ansehen“)`;
     let x = basis;
     for (const l of [ow.filter(o => o.id === g), ow.filter(o => o.type === 0 && o.id !== g && meine.includes(o.id)), ow.filter(o => o.type === 1 && o.id === ich.d.id)]) {
       let d = 0n, a = 0n; for (const o of l) { d |= BigInt(o.deny); a |= BigInt(o.allow); } x = (x & ~d) | a;
