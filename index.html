@@ -515,6 +515,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .srvknopf.frei{background:var(--gruen);border-color:var(--gruen);color:var(--bg)}.srvknopf.rot{color:var(--rot);border-color:var(--rot);background:none}
 .srvknopf:disabled,.srv .seg button:disabled{opacity:.5;cursor:default}
 .srvinfo{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}.srvinfo p{margin:0;flex:1;min-width:220px;color:var(--mut);font-size:15px}
+.srvplan{max-width:460px;font-size:13px;color:var(--mut)}.srvplan select{height:44px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 10px;font-size:15px;color:var(--ink)}
 .srvsp{list-style:none;margin:0;padding:0;display:grid}
 .srvsp li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);min-height:48px}
 .srvsp b{font-weight:600;overflow-wrap:anywhere}.srvsp .m{display:block;font-size:13px;color:var(--mut)}
@@ -528,6 +529,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   <p class="sub">Alle Spielserver, die gerade laufen. Hier legst du je Server fest, wer ins Fahrer-Team kommt. Änderungen sind nach höchstens 5 Sekunden im Spiel.</p>
   <div class="srvform">
     <label class="fld"><span>Einstellung, wenn Roblox einen weiteren Server öffnet</span><select id="srvStd"><option value="normal">Normal</option><option value="training">Training</option><option value="shift">Shift</option></select></label>
+    <label class="fld" id="srvStdPlanFeld" hidden><span>Dienstplan dafür</span><select id="srvStdPlan"></select></label>
   </div>
   <p class="hint" id="srvStatus" role="status"></p>
   <div id="srvListe"></div>
@@ -536,6 +538,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 <section id="v-dienstplan" hidden>
   <h1 class="title">Dienstplan</h1>
   <p class="sub">Jeder Kurs ist ein Bus: von der Ausfahrt aus dem Betriebshof über alle Linienwechsel bis zur Einfahrt, so wie es im Fahrplan steht. Für eine Shift wird jeder Kurs aus dem Betriebshof geholt und am Ende wieder hingebracht, dazwischen lösen sich die Fahrer in Neustadt und Hohenbrück ab. Fahrer wählst du je Dienst, Busse je Kurs.</p>
+  <div class="dpleiste dpbox" id="dpPlanBox"><label class="fld"><span>Gespeicherte Pläne</span><select id="dpPlan"></select></label><button type="button" class="klein" id="dpNeu" hidden>Neuer Plan</button></div>
   <div class="dpform">
     <label class="fld"><span>Datum</span><input type="date" id="dpDatum"></label>
     <label class="fld"><span>Planung</span><select id="dpModus"><option value="shift" selected>Shift</option><option value="tag">ganzer Betriebstag</option></select></label>
@@ -557,7 +560,14 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <div class="fld"><span>&nbsp;</span><button type="button" class="jetzt an" id="dpErstellen">Plan erstellen</button></div>
   </div>
   <p class="hint" id="dpShiftInfo"></p>
-  <div class="dpleiste"><span id="dpStatus" class="hint"></span><span class="sp"></span><button type="button" class="klein" id="dpDrucken" hidden>Dienstkarten drucken</button><button type="button" class="klein an" id="dpSpeichern" hidden>Plan speichern</button></div>
+  <div id="dpSpeicherBox" hidden><div class="dpleiste dpbox">
+    <label class="fld"><span>Name des Plans</span><input id="dpName" maxlength="60" autocomplete="off"></label>
+    <button type="button" class="klein an" id="dpSpeichern">Plan speichern</button><button type="button" class="klein" id="dpKopie" hidden>Als neuen Plan speichern</button><button type="button" class="klein" id="dpDrucken">Dienstkarten drucken</button><button type="button" class="klein" id="dpLoeschen" hidden>Löschen</button>
+  </div><div class="dpleiste dpbox">
+    <label class="fld"><span>Spielserver</span><select id="dpServer"></select></label>
+    <button type="button" class="klein" id="dpZuweisen">Server zuweisen</button>
+  </div></div>
+  <p id="dpStatus" class="hint" role="status"></p>
   <div id="dpErgebnis"></div>
   <div class="dpstamm">
     <div class="nutzer"><h2>Busdatenbank</h2><p class="hint">Fahrzeuge für die Umläufe. Wagennummer wie im Spiel (z. B. 3501).</p>
@@ -587,7 +597,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .glab b{font-size:14px}
 .glab select{height:30px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;color:var(--ink);padding:0 6px}
 .glab select.konflikt{border-color:var(--rot);color:var(--rot)}
-.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}#dpShiftInfo{margin:10px 0 0}#dpShiftInfo:empty{display:none}.dpstudio{border-color:var(--acc)}.dpstudio p{margin:6px 0}.dpstudio h4{margin:12px 0 0;font-size:14px}.dpstudio summary{cursor:pointer;padding:8px 0;color:var(--mut)}.dplua{display:grid;grid-template-columns:auto auto 1fr;gap:4px 14px;align-items:center;margin-top:12px}.dplua details{grid-column:1/-1}.dplua textarea{width:100%;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:4;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--ink)}.dpstudio li{overflow-wrap:anywhere;user-select:text}.dpzeit{margin:0 0 12px;font-size:16px}.gshift{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--acc)}
+.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}#dpShiftInfo{margin:10px 0 0}#dpShiftInfo:empty{display:none}.dpstudio{border-color:var(--acc)}.dpstudio p{margin:6px 0}.dpstudio h4{margin:12px 0 0;font-size:14px}.dpstudio summary{cursor:pointer;padding:8px 0;color:var(--mut)}.dplua{display:grid;grid-template-columns:auto auto 1fr;gap:4px 14px;align-items:center;margin-top:12px}.dplua details{grid-column:1/-1}.dplua textarea{width:100%;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:4;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--ink)}.dpstudio li{overflow-wrap:anywhere;user-select:text}.dpzeit{margin:0 0 12px;font-size:16px}.dpbox{align-items:end;flex-wrap:wrap;gap:10px}.dpbox .fld{flex:1 1 260px;max-width:420px;font-size:13px;color:var(--mut)}.dpbox .fld select,.dpbox .fld input{width:100%}.dpbox .klein{height:50px}@media(max-width:700px){.dpbox .fld{flex-basis:100%;max-width:none}.dpbox .klein{flex:1 1 40%}}#dpStatus{margin:8px 0 12px;min-height:1.4em}.gshift{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--acc)}
 .gfahrt.hof{background-image:repeating-linear-gradient(135deg,rgb(0 0 0/.38) 0 4px,transparent 4px 8px)!important}
 .gwechsel{position:absolute;top:33px;transform:translateX(-50%);font:600 11px Arial,Helvetica,sans-serif;color:var(--ink);white-space:nowrap;padding-top:3px}
 .gwechsel::before{content:"";position:absolute;left:50%;top:-28px;height:30px;width:2px;margin-left:-1px;background:var(--ink)}
@@ -2768,7 +2778,7 @@ $("mAdd").onclick = () => {
 // ===================== Dienstplan (Shiftplan) =====================
 // 1) Fahrten des Betriebstags -> 2) Umläufe (Kurs = Bus: Ausfahrt, NextTrip-Kette mit Linienwechseln, Einfahrt)
 // -> 3) Dienste: jeder Umlauf wird so geteilt, dass Länge und Ablöseort insgesamt am besten passen
-let DP = { busse: [], fahrer: [], discordFahrer: [], plaene: {} }, PLAN = null, dpGeladen = false, dpUngespeichert = false;
+let DP = { busse: [], fahrer: [], discordFahrer: [], liste: [] }, PLAN = null, dpGeladen = false, dpUngespeichert = false;
 const heuteISO = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
 const halteName = id => ST[id]?.kurz || ST[id]?.lang || id;
 const hmx = m => hm(((m % 1440) + 1440) % 1440);
@@ -3141,7 +3151,7 @@ const dpKurse = i => i.stuecke.map(s => s.u.kurs ? `Kurs ${s.u.kurs}` : s.u.id).
 const linBadge = l => linieBadge(DB.Linien[l] || { LineText: l, LineColor: "#555", TextColor: "#fff" });
 function dpZeigen() {
   const ziel = $("dpErgebnis");
-  $("dpSpeichern").hidden = $("dpDrucken").hidden = !PLAN || !PLAN.dienste.length;
+  $("dpSpeicherBox").hidden = !PLAN || !PLAN.dienste.length; $("dpKopie").hidden = $("dpLoeschen").hidden = !PLAN?.id; $("dpNeu").hidden = !PLAN;
   if (!PLAN) { ziel.innerHTML = `<div class="empty"><h3>Noch kein Plan für diesen Tag</h3>Zeitraum wählen und „Plan erstellen“ tippen.</div>`; return; }
   if (!PLAN.dienste.length) { ziel.innerHTML = `<div class="empty"><h3>Keine Fahrten</h3>Im gewählten Zeitraum fährt keine Linie.</div>`; return; }
   const alleT = PLAN.umlaeufe.flatMap(u => u.fahrten), aVon = Math.floor((Math.min(...alleT.map(t => t.ab)) - 10) / 60) * 60, aBis = Math.ceil((Math.max(...alleT.map(t => t.an)) + 10) / 60) * 60;
@@ -3194,12 +3204,17 @@ function dpZeigen() {
   ziel.querySelectorAll("[data-fahrt]").forEach(el => el.onclick = () => { const f = fahrt(el.dataset.fahrt); if (f) zeigeFahrt(f); });
 }
 function dpGeaendert() { dpUngespeichert = true; $("dpStatus").textContent = "Nicht gespeichert"; const y = scrollY; dpZeigen(); scrollTo(0, y); }
-async function dpAnfrage(body) {
-  const r = await fetch(QUELLE + "/dienstplan", body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" });
+async function dpAnfrage(body, plan) {
+  const r = await fetch(QUELLE + "/dienstplan" + (plan ? "?plan=" + encodeURIComponent(plan) : ""), body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
-  DP = d; dpStamm(); return d;
+  DP = { ...d, liste: d.liste || [] }; dpStamm(); dpPlanListe(); return d;
 }
+const planTag = iso => { const [j, m, t] = String(iso || "").split("-"); return t ? `${t}.${m}.${j}` : ""; };
+const planTitel = p => `${planTag(p.datum)} – ${p.name || (p.shift ? "Shift" : "Betriebstag")}${p.shift && p.ab != null ? `, ${hmx(p.ab)}–${hmx(p.bis)}` : ""}`;
+const planOptionen = (liste, leer, wahl) => `<option value="">${leer}</option>` + liste.map(p => `<option value="${esc(p.id)}"${p.id === wahl ? " selected" : ""}>${esc(planTitel(p))}</option>`).join("");
+function dpPlanListe() { $("dpPlan").innerHTML = planOptionen(DP.liste, DP.liste.length ? "– Plan öffnen –" : "noch keiner gespeichert", PLAN?.id); }
+const dpVerwerfen = () => !dpUngespeichert || confirm("Ungespeicherte Änderungen verwerfen?");
 function dpStamm() {
   $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>${IC.bus} ${esc(b.nr)}${b.typ ? " – " + esc(b.typ) : ""} <button type="button" data-busweg="${esc(b.nr)}" aria-label="${esc(b.nr)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Busse eingetragen.</span>`;
   $("dpFahrer").innerHTML = (DP.discordFahrer || []).map(n => `<label title="mit Discord verknüpft">${IC.kopfh} ${esc(n)}</label>`).join("") + (DP.fahrer || []).map(n => `<label>${IC.person} ${esc(n)} <button type="button" data-fweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Fahrer.</span>`;
@@ -3210,19 +3225,27 @@ async function dpOeffnen() {
   if (!$("dpDatum").value) $("dpDatum").value = heuteISO();
   if (!dpGeladen && admin && quelleOk) {
     dpGeladen = true;
-    try { await dpAnfrage(); dpTagLaden(); } catch (e) { dpGeladen = false; $("dpStatus").textContent = e.message; dpZeigen(); }
+    try { await dpAnfrage(); const h = DP.liste.find(p => p.datum === $("dpDatum").value); if (h && !PLAN) await dpPlanLaden(h.id); else dpZeigen(); } catch (e) { dpGeladen = false; $("dpStatus").textContent = e.message; dpZeigen(); }
   } else dpZeigen();
+  if (admin && quelleOk) dpServerListe();
 }
-function dpTagLaden() {
-  const p = DP.plaene?.[$("dpDatum").value];
+async function dpPlanLaden(id) { const d = await dpAnfrage(null, id); if (!d.plan) throw new Error("Diesen Plan gibt es nicht mehr"); dpPlanZeigen(d.plan); }
+function dpPlanZeigen(p) {
+  if (p) $("dpDatum").value = p.datum; $("dpName").value = p?.name || "";
   PLAN = p ? JSON.parse(JSON.stringify(p)) : null; dpUngespeichert = false;
   if (p) $("dpModus").value = p.opt.shift ? "shift" : "tag"; dpModus();
   if (p?.opt.shift) { $("dpShift").value = hmx(p.opt.von); $("dpDauer").value = p.opt.bis - p.opt.von; $("dpAbl").value = p.opt.abl; $("dpBusW").value = p.opt.busW || 0; $("dpAnzahl").value = p.opt.anzahl || ""; dpShiftInfo(); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
   else if (p) { $("dpVon").value = hmx(p.opt.von); $("dpBis").value = hmx(p.opt.bis); $("dpWechsel").value = p.opt.wechsel || "abl"; $("dpKursW").value = p.opt.kursW || 0; $("dpRand").value = p.opt.rand || "hof"; $("dpMaxBus").value = p.opt.maxBus || ""; dpRandFeld(); $("dpStatus").textContent = `Gespeichert von ${p.von} – ${uhrVon(p.gespeichert)}`; }
   else $("dpStatus").textContent = "";
-  dpZeigen();
+  dpZeigen(); dpPlanListe();
 }
-$("dpDatum").onchange = () => { if (dpUngespeichert && !confirm("Ungespeicherte Änderungen verwerfen?")) return; dpTagLaden(); };
+$("dpPlan").onchange = async () => {
+  const id = $("dpPlan").value; if (!id || id === PLAN?.id || !dpVerwerfen()) { dpPlanListe(); return; }
+  try { await dpPlanLaden(id); } catch (e) { dpPlanListe(); $("dpStatus").textContent = e.message; }
+};
+$("dpNeu").onclick = () => { if (dpVerwerfen()) dpPlanZeigen(null); };
+$("dpDatum").onchange = () => { if (PLAN && $("dpDatum").value) { PLAN.datum = $("dpDatum").value; dpUngespeichert = true; $("dpStatus").textContent = "Datum geändert – noch nicht gespeichert"; } };
+$("dpName").oninput = () => { dpUngespeichert = true; $("dpStatus").textContent = "Nicht gespeichert"; };
 const dpNeuFelder = () => document.querySelectorAll("[data-dpneu]").forEach(e => e.hidden = $("dpModus").value === "shift" || $("dpArt").value !== "neu");
 $("dpArt").onchange = dpNeuFelder;
 const dpRandFeld = () => { const s = $("dpModus").value === "shift"; $("dpRandFeld").hidden = s || $("dpWechsel").value !== "abl"; $("dpMaxFeld").hidden = s || $("dpWechsel").value !== "misch"; $("dpKursWFeld").hidden = s || $("dpWechsel").value === "hof"; };
@@ -3231,13 +3254,47 @@ function dpShiftInfo() { const o = shiftOptionen(); $("dpShiftInfo").textContent
 function dpModus() { const s = $("dpModus").value === "shift"; document.querySelectorAll("[data-dpshift]").forEach(e => e.hidden = !s); document.querySelectorAll("[data-dptag]").forEach(e => e.hidden = s); dpNeuFelder(); dpRandFeld(); dpShiftInfo(); }
 $("dpModus").onchange = dpModus; $("dpShift").onchange = $("dpDauer").onchange = dpShiftInfo; dpModus();
 $("dpErstellen").onclick = () => {
-  if (PLAN && PLAN.dienste.some(d => d.fahrer) && !confirm("Plan neu erstellen? Zugeteilte Fahrer und Busse gehen verloren.")) return;
+  if (PLAN && dpUngespeichert && PLAN.dienste.some(d => d.fahrer) && !confirm("Plan neu erstellen? Zugeteilte Fahrer und Busse sind noch nicht gespeichert und gehen verloren.")) return;
   PLAN = $("dpModus").value === "shift" ? shiftBilden(shiftOptionen()) : planBilden(dpOptionen());
-  dpUngespeichert = true; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
-  dpZeigen();
+  dpUngespeichert = true; $("dpName").value = ""; $("dpName").placeholder = PLAN.opt.shift ? "Shift " + hmx(PLAN.opt.von) : "Betriebstag"; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
+  dpZeigen(); dpPlanListe();
 };
 $("dpSpeichern").onclick = async () => {
-  try { await dpAnfrage({ plan: PLAN }); dpUngespeichert = false; $("dpStatus").textContent = "Gespeichert. Für alle Disponenten sichtbar"; } catch (e) { $("dpStatus").textContent = e.message; }
+  try { await dpSichern(); $("dpStatus").textContent = "Gespeichert. Für alle Disponenten sichtbar"; } catch (e) { $("dpStatus").textContent = e.message; }
+};
+async function dpSichern(neu) {
+  if (neu) delete PLAN.id;
+  PLAN.name = $("dpName").value.trim();
+  for (const d of PLAN.dienste) { const i = dienstInfo(d); Object.assign(d, { ab: hmx(i.beginn), bis: hmx(i.ende), kurse: dpKurse(i).join(" → ") }); }
+  const d = await dpAnfrage({ plan: PLAN }); PLAN.id = d.plan.id; dpUngespeichert = false; dpPlanListe(); dpZeigen();
+}
+$("dpKopie").onclick = async () => { const alt = PLAN.id; try { await dpSichern(true); $("dpStatus").textContent = "Als neuer Plan gespeichert. Der alte bleibt, wie er zuletzt gespeichert war"; } catch (e) { PLAN.id = alt; $("dpStatus").textContent = e.message; } };
+$("dpLoeschen").onclick = async () => {
+  if (!confirm(`Plan „${planTitel({ ...PLAN, shift: PLAN.opt.shift, ab: PLAN.opt.von, bis: PLAN.opt.bis })}“ endgültig löschen?`)) return;
+  try { await dpAnfrage({ loeschen: PLAN.id }); dpPlanZeigen(null); $("dpStatus").textContent = "Gelöscht"; } catch (e) { $("dpStatus").textContent = e.message; }
+};
+// Plan einem laufenden Spielserver zuweisen (oder jedem, den Roblox neu öffnet)
+const srvName = (s, n) => s.studio ? "Studio-Test" : "Server " + (n + 1);
+async function dpServerListe() {
+  try {
+    await srvAnfrage(); const alt = $("dpServer").value, hier = s => s.modus === "shift" && s.plan && s.plan === PLAN?.id ? ", fährt diesen Plan" : "";
+    $("dpServer").innerHTML = SRV.server.map((s, n) => `<option value="${esc(s.id)}">${esc(srvName(s, n))} – ${srvEinzahl(s.spieler.length)}${hier(s)}</option>`).join("") + `<option value="neu">${SRV.server.length ? "jeder weitere Server, der noch startet" : "gerade läuft keiner – nächster Server, der startet"}</option>`;
+    if ([...$("dpServer").options].some(o => o.value === alt)) $("dpServer").value = alt;
+  } catch (e) { $("dpServer").innerHTML = `<option value="">nicht erreichbar</option>`; }
+}
+$("dpZuweisen").onclick = async () => {
+  const id = $("dpServer").value, text = $("dpServer").selectedOptions[0]?.textContent.split(" – ")[0]; if (!id) return dpServerListe();
+  const leute = PLAN.dienste.filter(d => d.fahrer).length;
+  if (!leute && !confirm("In diesem Plan ist noch kein Fahrer eingetragen. Trotzdem zuweisen? Dann kommt niemand ins Fahrer-Team.")) return;
+  const s = SRV?.server.find(x => x.id === id);
+  if (s?.spieler.length && !confirm(`Plan auf ${text} zuweisen? Eingeteilte Fahrer kommen ins Fahrer-Team, alle anderen verlieren es sofort und müssen vom Fahrersitz aufstehen.`)) return;
+  $("dpZuweisen").disabled = true;
+  try {
+    if (dpUngespeichert || !PLAN.id) await dpSichern();
+    await srvAnfrage(id === "neu" ? { standard: "shift", standardPlan: PLAN.id } : { id, plan: PLAN.id }); await dpServerListe();
+    $("dpStatus").textContent = `Gespeichert und zugewiesen: ${id === "neu" ? "gilt für jeden Server, der ab jetzt startet" : `${text}, nach höchstens 5 Sekunden im Spiel`}. ${leute} von ${PLAN.dienste.length} Diensten haben einen Fahrer.`;
+  } catch (e) { $("dpStatus").textContent = e.message; }
+  $("dpZuweisen").disabled = false;
 };
 $("dpBusAdd").onclick = async () => {
   const nr = $("dpBusNr").value.trim(); if (!nr) return;
@@ -3625,18 +3682,22 @@ const srvEinzahl = n => n === 1 ? "1 Spieler" : n + " Spieler";
 function srvZeigen() {
   const bild = JSON.stringify({ ...SRV, server: SRV.server.map(s => ({ ...s, alter: 0 })) }) + Math.floor(Date.now() / 60000);
   if (bild === srvBild) return; srvBild = bild;
+  if (document.activeElement?.matches?.("select[data-plan]")) { srvBild = ""; return; } // offene Auswahl nicht unter der Hand neu aufbauen
   const fokus = document.activeElement?.dataset?.srvf;
-  $("srvStd").value = SRV.standard;
-  const plan = SRV.schicht, da = new Set(SRV.server.flatMap(s => s.spieler.map(p => p.name.toLowerCase())));
+  $("srvStd").value = SRV.standard; $("srvStdPlanFeld").hidden = SRV.standard !== "shift";
+  if (document.activeElement !== $("srvStdPlan")) $("srvStdPlan").innerHTML = planOptionen(SRV.plaene || [], "alle Pläne von heute", SRV.standardPlan);
+  const daAuf = s => new Set(s.spieler.flatMap(p => [p.name.toLowerCase(), p.id]));
   $("srvListe").innerHTML = (SRV.server.map((s, n) => {
-    const seit = Math.max(0, Math.floor((Date.now() / 1000 - s.start) / 60)), b = (t, k, kl = "", aus = false) => `<button type="button" class="srvknopf ${kl}" data-srv="${esc(s.id)}" data-tun="${k}" data-srvf="${esc(s.id)}#${k}"${aus ? " disabled" : ""}>${t}</button>`;
+    const da = daAuf(s), plan = s.schicht || { fahrer: [], dienste: [], namen: [] }, seit = Math.max(0, Math.floor((Date.now() / 1000 - s.start) / 60)), b = (t, k, kl = "", aus = false) => `<button type="button" class="srvknopf ${kl}" data-srv="${esc(s.id)}" data-tun="${k}" data-srvf="${esc(s.id)}#${k}"${aus ? " disabled" : ""}>${t}</button>`;
     const fehlt = s.fahrerTeam ? "" : `<div class="srvwarn" style="margin:0">Das Fahrer-Team wurde nicht erkannt, Training und Shift wirken deshalb nicht.${s.teams.length ? ` Welches ist es? <span class="srvinfo" style="margin-top:8px">${s.teams.map(t => `<button type="button" class="srvknopf" data-srv="${esc(s.id)}" data-team="${esc(t)}" data-srvf="${esc(s.id)}#t${esc(t)}">${esc(t)}</button>`).join("")}</span>` : " Im Spiel gibt es kein Team."}</div>`;
     const info = s.modus === "training" ? `<div class="srvinfo">${s.freigabe ? b("Freigabe zurücknehmen", "sperren", "", s.runter) : b("Fahren für alle freigeben", "frei", "frei", s.runter)}<p>${s.freigabe ? "Freigegeben: Alle dürfen fahren." : "Noch gesperrt: Erst erklären, dann freigeben. Ausbilder kannst du unten einzeln erlauben."}</p></div>`
-      : s.modus === "shift" ? `<div class="srvinfo"><p>${plan.fahrer.length ? `Im Dienstplan für heute: ${plan.fahrer.map(f => `${esc(f)}${da.has(f.toLowerCase()) ? "" : " (nicht da)"}`).join(", ")}` : `${plan.plan ? "Im Dienstplan für heute ist noch kein Fahrer eingetragen" : "Für heute ist kein Dienstplan gespeichert"}, deshalb wird niemand eingeteilt.`} <a href="#dienstplan">Zum Dienstplan</a></p></div>` : "";
+      : s.modus === "shift" ? `<label class="fld srvplan"><span>Dienstplan für diesen Server</span><select data-plan="${esc(s.id)}" data-srvf="${esc(s.id)}#plan"${s.runter ? " disabled" : ""}>${planOptionen(SRV.plaene || [], "alle Pläne von heute", s.plan)}</select></label>
+        <div class="srvinfo"><p>${plan.fahrer.length ? `${plan.fahrer.filter(f => da.has(f.toLowerCase())).length} von ${plan.fahrer.length} eingeteilten Fahrern sind da.${plan.fahrer.some(f => !da.has(f.toLowerCase())) ? ` Es fehlen: ${plan.fahrer.filter(f => !da.has(f.toLowerCase())).map(esc).join(", ")}.` : ""}` : `${plan.plan ? "In diesem Plan ist noch kein Fahrer eingetragen" : "Für heute ist kein Dienstplan gespeichert"}, deshalb wird niemand eingeteilt.`} <a href="#dienstplan">Zum Dienstplan</a></p></div>` : "";
+    const dienstVon = p => plan.dienste.filter(d => d.fahrer && [p.name.toLowerCase(), p.id].includes(d.fahrer.toLowerCase()));
     const zeile = p => {
-      const e = s.einzeln[p.id], darf = e ?? (s.modus === "training" ? s.freigabe : plan.fahrer.some(f => f.toLowerCase() === p.name.toLowerCase()));
-      const regel = s.modus !== "normal";
-      return `<li><span><b>${esc(p.anzeige && p.anzeige !== p.name ? `${p.anzeige} (@${p.name})` : p.name)}</b><span class="m">${p.team ? `Team ${esc(p.team)}` : "ohne Team"}${regel && e != null ? ", einzeln festgelegt" : ""}</span></span>${regel ? `<span class="${darf ? "ja" : "nein"}">${darf ? "darf fahren" : "darf nicht fahren"}</span><button type="button" data-srv="${esc(s.id)}" data-sp="${esc(p.id)}" data-darf="${!darf}" data-srvf="${esc(s.id)}#p${esc(p.id)}" aria-label="${esc(p.name)}: Fahren ${darf ? "sperren" : "erlauben"}"${s.runter ? " disabled" : ""}>${darf ? "Sperren" : "Fahren erlauben"}</button>` : ""}</li>`;
+      const e = s.einzeln[p.id], darf = e ?? (s.modus === "training" ? s.freigabe : (plan.namen.includes(p.name.toLowerCase()) || plan.namen.includes(p.id)));
+      const regel = s.modus !== "normal", dienst = s.modus === "shift" ? dienstVon(p) : [];
+      return `<li><span><b>${esc(p.anzeige && p.anzeige !== p.name ? `${p.anzeige} (@${p.name})` : p.name)}</b><span class="m">${p.team ? `Team ${esc(p.team)}` : "ohne Team"}${regel && e != null ? ", einzeln festgelegt" : ""}${dienst.length ? ` – ${esc(dienst.map(d => `${d.id}${d.ab ? ` ${d.ab}–${d.bis}` : ""}${d.kurse ? `, ${d.kurse}` : ""}`).join("; "))}` : ""}</span></span>${regel ? `<span class="${darf ? "ja" : "nein"}">${darf ? "darf fahren" : "darf nicht fahren"}</span><button type="button" data-srv="${esc(s.id)}" data-sp="${esc(p.id)}" data-darf="${!darf}" data-srvf="${esc(s.id)}#p${esc(p.id)}" aria-label="${esc(p.name)}: Fahren ${darf ? "sperren" : "erlauben"}"${s.runter ? " disabled" : ""}>${darf ? "Sperren" : "Fahren erlauben"}</button>` : ""}</li>`;
     };
     return `<article class="srv"><div class="srvkopf"><div><h2>${s.studio ? "Studio-Test" : "Server " + (n + 1)}</h2><span class="hint">${s.spieler.length} von ${s.max} Spielern, läuft seit ${dauerText(seit)}, Kennung ${esc(s.id.slice(0, 8))}</span></div>${s.runter ? `<b class="hint">Wird heruntergefahren …</b>` : b("Herunterfahren", "runter", "rot")}</div>
       <div class="seg" role="group" aria-label="Betriebsart">${[["normal", "Normal"], ["training", "Training"], ["shift", "Shift"]].map(([k, t]) => `<button type="button" data-srv="${esc(s.id)}" data-modus="${k}" data-srvf="${esc(s.id)}#${k}" aria-pressed="${s.modus === k}"${s.runter ? " disabled" : ""}>${t}</button>`).join("")}</div>
@@ -3657,6 +3718,12 @@ $("srvListe").onclick = ev => {
   else srvTun({ id, freigabe: k.dataset.tun === "frei" });
 };
 $("srvStd").onchange = () => srvTun({ standard: $("srvStd").value });
+$("srvStdPlan").onchange = () => { $("srvStdPlan").blur(); srvTun({ standard: "shift", standardPlan: $("srvStdPlan").value }); };
+$("srvListe").onchange = ev => {
+  const w = ev.target.closest("select[data-plan]"); if (!w) return; const s = SRV.server.find(x => x.id === w.dataset.plan), id = w.value; w.blur();
+  if (s?.spieler.length && !confirm("Dienstplan wechseln? Wer im neuen Plan nicht eingeteilt ist, verliert sofort das Fahrer-Team.")) { srvBild = ""; srvZeigen(); return; }
+  srvTun({ id: w.dataset.plan, plan: id });
+};
 // rechte Spalte: Abfahrtsmonitor, nach einer Suche die Verbindungen
 function tab(n) {
   const ab = n === "ab";

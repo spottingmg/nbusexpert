@@ -26,8 +26,8 @@
 // POST /sprechwunsch/annehmen|beenden (angemeldet) { id }
 // POST /server/melden (Roblox, Token)  -> Spielserver meldet Spieler und Teams, Antwort: Betriebsart und wer fahren darf
 // GET  /server    (angemeldet)         -> laufende Spielserver mit Spielern und Einstellungen, Dienstplan-Fahrer von heute
-// POST /server    (angemeldet)         -> { id, modus } | { id, freigabe } | { id, spieler, darf: true|false|null } | { id, runter: true }
-//                                         | { standard: modus } (für neue Server) | { fahrerTeam } (nur nötig, wenn es nicht erkannt wird)
+// POST /server    (angemeldet)         -> { id, plan } (Dienstplan zuweisen, schaltet auf Shift) | { id, modus } | { id, freigabe } | { id, spieler, darf: true|false|null } | { id, runter: true }
+//                                         | { standard: modus, standardPlan } (für neue Server) | { fahrerTeam } (nur nötig, wenn es nicht erkannt wird)
 // POST /sprechwunsch/rufen (angemeldet) { fahrzeug } -> Leitstelle funkt den Fahrer an (Art "ruf"); laufende Gespräche stehen
 //      in der Antwort von /server/melden, die IVU zeigt dann den Lautsprecher
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
@@ -261,30 +261,55 @@ export class Speicher extends DurableObject {
     await this.ctx.storage.put("manuell", this.manuell);
     return json({ ok: true, manuell: this.manuellAktiv() });
   }
-  // ===== Shiftplan (Leitstelle): gespeicherte Pläne je Datum, Busdatenbank, zusätzliche Fahrer
+  // ===== Dienstpläne: beliebig viele mit Namen (Speicher "plan:<id>"), Busdatenbank, zusätzliche Fahrer ("dienstplan")
+  async dienstStamm() {
+    const d0 = (await this.ctx.storage.get("dienstplan")) || { busse: [], fahrer: [] };
+    if (d0.plaene) { // früher: ein Plan je Datum, alle in einem Eintrag
+      for (const [datum, p] of Object.entries(d0.plaene)) await this.ctx.storage.put("plan:" + datum, { ...p, id: datum, datum, name: p.name || "" });
+      delete d0.plaene; await this.ctx.storage.put("dienstplan", d0);
+    }
+    return d0;
+  }
+  // Kurzfassungen aller Pläne im Arbeitsspeicher, weil jeder Spielserver alle 5 Sekunden fragt
+  async plaeneAlle() {
+    if (!this.planListe) { await this.dienstStamm(); this.planListe = new Map([...(await this.ctx.storage.list({ prefix: "plan:" })).values()].map(p => [p.id, this.planKurz(p)])); }
+    return [...this.planListe.values()];
+  }
+  planKurz(p) {
+    return { id: p.id, name: p.name || "", datum: p.datum, shift: !!p.opt?.shift, ab: p.opt?.von ?? null, bis: p.opt?.bis ?? null, von: p.von, gespeichert: p.gespeichert,
+      dienste: (p.dienste || []).map(d => ({ id: d.id, fahrer: String(d.fahrer || "").trim(), ab: d.ab || "", bis: d.bis || "", kurse: d.kurse || "" })) };
+  }
   async dienstplan(req) {
     const s = await this.sitzung(req);
     if (!s) return json({ fehler: "nicht angemeldet" }, 401);
-    const d0 = (await this.ctx.storage.get("dienstplan")) || { plaene: {}, busse: [], fahrer: [] };
+    const d0 = await this.dienstStamm(), OK = /^[\w-]{4,40}$/;
+    let id = new URL(req.url).searchParams.get("plan");
     if (req.method === "POST") {
-      const d = await req.json().catch(() => ({}));
+      const d = await req.json().catch(() => ({})), cfg = await this.serverDaten();
+      const benutzt = x => cfg.standardPlan === x || Object.entries(cfg.server).some(([k, v]) => v.modus === "shift" && v.plan === x && (this.server || {})[k]);
       if (d.plan) {
         const p = d.plan, datum = String(p.datum || "").slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return json({ fehler: "Datum fehlt" }, 400);
-        const text = JSON.stringify(p);
-        if (text.length > 400000) return json({ fehler: "Plan zu groß" }, 413);
-        d0.plaene[datum] = { ...p, datum, gespeichert: Date.now(), von: s.name };
-        // nur die letzten 21 Tage aufheben
-        const tage = Object.keys(d0.plaene).sort();
-        while (tage.length > 21) delete d0.plaene[tage.shift()];
+        if (JSON.stringify(p).length > 400000) return json({ fehler: "Plan zu groß" }, 413);
+        id = OK.test(p.id || "") && await this.ctx.storage.get("plan:" + p.id) ? p.id : crypto.randomUUID().slice(0, 8);
+        await this.plaeneAlle();
+        const neu = { ...p, id, datum, name: String(p.name || "").trim().slice(0, 60), gespeichert: Date.now(), von: s.name };
+        await this.ctx.storage.put("plan:" + id, neu); this.planListe.set(id, this.planKurz(neu));
+        // die 60 zuletzt gespeicherten Pläne aufheben, zugewiesene immer
+        for (const x of (await this.plaeneAlle()).sort((a, b) => b.gespeichert - a.gespeichert).slice(60)) if (!benutzt(x.id)) { await this.ctx.storage.delete("plan:" + x.id); this.planListe.delete(x.id); }
       }
-      if (d.loeschen) delete d0.plaene[String(d.loeschen)];
+      if (d.loeschen) {
+        const x = String(d.loeschen);
+        if (benutzt(x)) return json({ fehler: "Der Plan ist gerade einem Server zugewiesen. Weise dort zuerst einen anderen zu." }, 409);
+        await this.plaeneAlle(); await this.ctx.storage.delete("plan:" + x); this.planListe.delete(x);
+      }
       if (Array.isArray(d.busse)) d0.busse = d.busse.slice(0, 300).map(b => ({ nr: String(b.nr || "").slice(0, 12), typ: String(b.typ || "").slice(0, 40) })).filter(b => b.nr);
       if (Array.isArray(d.fahrer)) d0.fahrer = d.fahrer.slice(0, 300).map(x => String(x).slice(0, 40)).filter(Boolean);
-      await this.ctx.storage.put("dienstplan", d0);
+      if (d.busse || d.fahrer) await this.ctx.storage.put("dienstplan", d0);
     }
-    const discord = await this.discordListe();
-    return json({ ...d0, discordFahrer: Object.keys(discord.fahrer || {}) });
+    const discord = await this.discordListe(), plan = id && OK.test(id) ? await this.ctx.storage.get("plan:" + id) : null;
+    const liste = (await this.plaeneAlle()).sort((a, b) => b.datum.localeCompare(a.datum) || (b.ab ?? 0) - (a.ab ?? 0) || b.gespeichert - a.gespeichert);
+    return json({ busse: d0.busse || [], fahrer: d0.fahrer || [], liste, plan: plan || null, discordFahrer: Object.keys(discord.fahrer || {}) });
   }
   // ===== Infoseite: woher die Prognosen kommen
   infoSeite() {
@@ -350,10 +375,18 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (cfg.fahrerTeam && teams.includes(cfg.fahrerTeam)) return cfg.fahrerTeam;
     return teams.find(t => t.toLowerCase() === "fahrer") || teams.find(t => /fahrer/i.test(t)) || (teams.length === 1 ? teams[0] : "");
   }
-  // Fahrer aus dem gespeicherten Dienstplan des laufenden Betriebstags
-  async schichtFahrer() {
-    const datum = betriebstag(Date.now()), plan = ((await this.ctx.storage.get("dienstplan")) || {}).plaene?.[datum];
-    return { datum, plan: !!plan, fahrer: [...new Set((plan?.dienste || []).map(d => String(d.fahrer || "").trim()).filter(Boolean))] };
+  // Wer fährt laut Dienstplan? Der dem Server zugewiesene Plan, ohne Zuweisung alle Pläne des laufenden Betriebstags
+  async schichtFahrer(planId) {
+    const datum = betriebstag(Date.now()), alle = await this.plaeneAlle(), zug = (planId && alle.find(p => p.id === planId)) || null;
+    const plaene = zug ? [zug] : alle.filter(p => p.datum === datum), dienste = plaene.flatMap(p => p.dienste);
+    return { datum, zugewiesen: !!zug, plan: plaene.length > 0, id: zug?.id || "", name: plaene.map(p => p.name).filter(Boolean).join(", "), planDatum: zug?.datum || datum, dienste, fahrer: [...new Set(dienste.map(d => d.fahrer).filter(Boolean))] };
+  }
+  // Roblox-Namen (klein) und UserIds, die laut Plan fahren. Verknüpfte Accounts derselben Discord-Person zählen mit
+  async schichtNamen(fahrer) {
+    const L = (await this.discordListe()).fahrer || {}, je = new Map(), aus = new Set();
+    for (const [k, v] of Object.entries(L)) (je.get(v) || je.set(v, []).get(v)).push(k.toLowerCase());
+    for (const f of fahrer) { const k = f.toLowerCase(); aus.add(k); for (const x of je.get(L[k] ?? L[f]) || []) aus.add(x); }
+    return aus;
   }
   async serverMelden(req) {
     if (!this.env.TOKEN || req.headers.get("Authorization") !== "Bearer " + this.env.TOKEN) return json({ fehler: "falsches Token" }, 401);
@@ -373,13 +406,17 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       spieler: (Array.isArray(d.spieler) ? d.spieler : []).slice(0, 200).map(p => ({ id: text(p.id, 20), name: text(p.name, 40), anzeige: text(p.anzeige, 40), team: text(p.team, 60), darf: typeof p.darf === "boolean" ? p.darf : null })),
     };
     if (!cfg.server[id]) {
-      cfg.server[id] = { modus: cfg.standard, freigabe: false, einzeln: {}, zeit: jetzt };
+      cfg.server[id] = { modus: cfg.standard, plan: cfg.standard === "shift" ? cfg.standardPlan || "" : "", freigabe: false, einzeln: {}, zeit: jetzt };
       // abgestürzte Server ohne Abmeldung aufräumen
       for (const [k, v] of Object.entries(cfg.server)) if (!(live[k] && jetzt - live[k].empfangen < GUELTIG_MS) && jetzt - v.zeit > 48 * 3600 * 1000) delete cfg.server[k];
       await this.ctx.storage.put("server", cfg);
     }
     const c = cfg.server[id], a = { modus: c.modus, freigabe: c.freigabe, einzeln: c.einzeln, fahrerTeam: this.fahrerTeam(cfg, live[id].teams), warteTeam: "", runter: !!c.runter };
-    if (c.modus === "shift") a.namen = Object.fromEntries((await this.schichtFahrer()).fahrer.map(n => [n.toLowerCase(), true]));
+    if (c.modus === "shift") {
+      const wer = await this.schichtNamen((await this.schichtFahrer(c.plan)).fahrer);
+      for (const p of live[id].spieler) if (wer.has(p.id)) wer.add(p.name.toLowerCase()); // im Plan oder in Discord steht die UserId
+      a.namen = Object.fromEntries([...wer].map(n => [n, true]));
+    }
     a.funk = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => w.status === "angenommen" && jetzt - w.zeit < 3 * 3600 * 1000 && this.gleicherServer(w.server, id))
       .map(w => ({ id: w.id, fahrzeug: w.Fahrzeug, art: w.Art || "sprechwunsch", disponent: w.disponent }));
     return json(a);
@@ -393,7 +430,11 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (d.id != null) {
         const id = String(d.id), c = Object.hasOwn(cfg.server, id) ? cfg.server[id] : null;
         if (!c) return json({ fehler: "Diesen Server gibt es nicht mehr" }, 404);
-        if (d.modus != null) {
+        if (d.plan != null) {
+          const p = String(d.plan);
+          if (p && !(await this.ctx.storage.get("plan:" + p))) return json({ fehler: "Diesen Dienstplan gibt es nicht mehr" }, 404);
+          if (c.modus !== "shift" || (c.plan || "") !== p) Object.assign(c, { modus: "shift", plan: p, freigabe: false, einzeln: {} });
+        } else if (d.modus != null) {
           if (!MODI.includes(d.modus)) return json({ fehler: "Betriebsart unbekannt" }, 400);
           if (d.modus !== c.modus) Object.assign(c, { modus: d.modus, freigabe: false, einzeln: {} });
         } else if (d.freigabe != null) {
@@ -409,7 +450,9 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         c.von = s.name; c.zeit = Date.now();
       } else if (d.standard != null) {
         if (!MODI.includes(d.standard)) return json({ fehler: "Betriebsart unbekannt" }, 400);
-        cfg.standard = d.standard;
+        const p = String(d.standardPlan || "");
+        if (p && !(await this.ctx.storage.get("plan:" + p))) return json({ fehler: "Diesen Dienstplan gibt es nicht mehr" }, 404);
+        cfg.standard = d.standard; cfg.standardPlan = d.standard === "shift" ? p : "";
       } else if (d.fahrerTeam != null) {
         cfg.fahrerTeam = String(d.fahrerTeam).slice(0, 60);
       } else return json({ fehler: "nichts zu tun" }, 400);
@@ -417,8 +460,10 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     const jetzt = Date.now();
     for (const [k, v] of Object.entries(live)) if (jetzt - v.empfangen > 40 * 1000) delete live[k];
-    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, fahrerTeam: this.fahrerTeam(cfg, v.teams), alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null }; }).sort((a, b) => a.start - b.start);
-    return json({ server, standard: cfg.standard, schicht: await this.schichtFahrer() });
+    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, fahrerTeam: this.fahrerTeam(cfg, v.teams), alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null, plan: c.plan || "" }; }).sort((a, b) => a.start - b.start);
+    for (const x of server) if (x.modus === "shift") { x.schicht = await this.schichtFahrer(x.plan); x.schicht.namen = [...await this.schichtNamen(x.schicht.fahrer)]; }
+    const plaene = (await this.plaeneAlle()).map(p => { const { dienste, ...k } = p; return { ...k, fahrer: dienste.filter(d => d.fahrer).length, zahl: dienste.length }; }).sort((a, b) => b.datum.localeCompare(a.datum) || (b.ab ?? 0) - (a.ab ?? 0));
+    return json({ server, standard: cfg.standard, standardPlan: cfg.standardPlan || "", plaene, schicht: await this.schichtFahrer() });
   }
   onlineListe() {
     const jetzt = Date.now();
