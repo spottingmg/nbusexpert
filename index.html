@@ -3330,6 +3330,7 @@ async function discordAnfrage(body) {
   DCL = d;
   $("dcMeldung").textContent = body ? "Gespeichert." : "";
   $("dcStatus").textContent = d.bereit ? `Discord ist eingerichtet${d.info ? " (mit Hinweis im Textkanal)" : ""}.` : "Discord ist im Worker noch nicht eingerichtet: Secret DISCORD_TOKEN und Variablen DISCORD_GUILD, DISCORD_KANAL fehlen.";
+  if (d.bereit && d.stand?.length) $("dcStatus").innerHTML = d.stand.map(p => p.ok ? esc(p.text) : `<b style="color:var(--rot)">${esc(p.text)}</b>`).join("<br>") + (d.info ? "<br>Hinweis im Textkanal ist an" : "");
   const ein = (art, liste, wort) => Object.entries(liste || {}).map(([n, id]) => `<label title="Discord-ID ${esc(id)}">${wort} ${esc(n)} → ${esc(id.slice(0, 6))}… <button type="button" data-dcweg="${esc(n)}" data-dcart="${art}" aria-label="${esc(n)} entfernen">×</button></label>`).join("");
   $("dcListe").innerHTML = ein("fahrer", d.fahrer, IC.bus) + ein("nutzer", d.nutzer, IC.kopfh) || `<span class="hint">Noch niemand verknüpft.</span>`;
   $("dcListe").querySelectorAll("[data-dcweg]").forEach(b => b.onclick = () => discordAnfrage({ art: b.dataset.dcart, name: b.dataset.dcweg, loeschen: true }));

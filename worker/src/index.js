@@ -75,6 +75,7 @@ const AUFHEBEN_MS = 6 * 60 * 60 * 1000; // beendete Fahrten (mit ihren Ist-Zeite
 const ARCHIV_TAGE = 0;                     // Echtzeit vergangener Tage so viele Tage aufheben (0 = nie löschen)
 const ARCHIV_SPEICHERN_MS = 60 * 1000;     // laufende Fahrten höchstens so oft ins Archiv schreiben (beendete sofort)
 const tagFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+const LEITSTELLEN_BOT = "1580261433214636084"; // dieser Bot verschiebt in den Leitstellen-Kanal
 const betriebstag = t => tagFmt.format(new Date(t - 3 * 60 * 60 * 1000)); // 0–3 Uhr gehört zum Vortag
 
 export class Speicher extends DurableObject {
@@ -557,10 +558,27 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   gleicherServer(a, b) { a = String(a || ""); b = String(b || ""); return a === b || (a.startsWith("studio-") && b.startsWith("studio-")); }
   funkBereit(server) { return Object.entries(this.server || {}).some(([id, v]) => v.funk && Date.now() - v.empfangen < 40 * 1000 && this.gleicherServer(id, server)); }
   // ===== Discord: der Worker spricht mit dem Bot-Token direkt mit Discord (kein Webhook, keine Änderung am Bot) =====
-  discordBereit() { return !!(this.env.DISCORD_TOKEN && this.env.DISCORD_GUILD && this.env.DISCORD_KANAL); }
+  dc(name) { return String(this.env[name] || "").trim(); } // beim Einfügen in Cloudflare rutscht leicht ein Leerzeichen mit hinein
+  // Womit ist die Leitstelle gerade verbunden? Bot, Server und Kanal für den Kasten „Discord“ (1 Minute gemerkt)
+  async discordStand() {
+    if (!this.discordBereit()) return null;
+    if (this.dcStand && Date.now() - this.dcStand.zeit < 60000) return this.dcStand;
+    const x = { zeit: Date.now(), punkte: [] }, p = (ok, text) => x.punkte.push({ ok, text });
+    try {
+      const [b, g, k] = await Promise.all([this.discordApi("GET", "/users/@me"), this.discordApi("GET", `/guilds/${this.dc("DISCORD_GUILD")}`), this.discordApi("GET", `/channels/${this.dc("DISCORD_KANAL")}`)]);
+      if (!b.ok) p(false, b.status === 401 ? "Token ungültig: DISCORD_TOKEN in Cloudflare neu eintragen" : `Bot antwortet nicht (Discord-Fehler ${b.status})`);
+      else {
+        p(b.d.id === LEITSTELLEN_BOT, b.d.id === LEITSTELLEN_BOT ? `Bot: ${b.d.username}` : `Falscher Bot: ${b.d.username} (${b.d.id}). In Cloudflare muss bei DISCORD_TOKEN der Token von ${LEITSTELLEN_BOT} stehen`);
+        p(g.ok, g.ok ? `Server: ${g.d.name}` : "Der Bot ist nicht auf dem Server aus DISCORD_GUILD");
+        p(k.ok && k.d.guild_id === this.dc("DISCORD_GUILD"), !k.ok ? "Den Kanal aus DISCORD_KANAL gibt es nicht, oder der Bot sieht ihn nicht" : k.d.guild_id !== this.dc("DISCORD_GUILD") ? `Kanal „${k.d.name}“ gehört zu einem anderen Server` : `Kanal: ${k.d.name}`);
+      }
+    } catch (e) { p(false, "Discord nicht erreichbar"); }
+    return this.dcStand = x;
+  }
+  discordBereit() { return !!(this.dc("DISCORD_TOKEN") && this.dc("DISCORD_GUILD") && this.dc("DISCORD_KANAL")); }
   async discordApi(methode, pfad, body) {
     const r = await fetch((this.env.DISCORD_API || "https://discord.com/api/v10") + pfad, {
-      method: methode, headers: { Authorization: "Bot " + this.env.DISCORD_TOKEN, "Content-Type": "application/json", "User-Agent": "DiscordBot (https://spottingmg.github.io/nbusexpert/, 1)" },
+      method: methode, headers: { Authorization: "Bot " + this.dc("DISCORD_TOKEN"), "Content-Type": "application/json", "User-Agent": "DiscordBot (https://spottingmg.github.io/nbusexpert/, 1)" },
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await r.text();
@@ -579,7 +597,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   }
   // in den Leitstellen-Kanal holen; nur möglich, wenn die Person gerade in irgendeinem Sprachkanal ist
   async discordVerschieben(id, kanal) {
-    const g = this.env.DISCORD_GUILD;
+    const g = this.dc("DISCORD_GUILD");
     const vs = await this.discordApi("GET", `/guilds/${g}/voice-states/${id}`);
     // 404: Discord sieht die Person in keinem Sprachkanal (oder Server/ID stimmen nicht), das Verschieben entscheidet
     // 403: Der Bot darf den jetzigen Kanal der Person nicht betreten und ihn deshalb nicht sehen. Verschieben kann trotzdem klappen
@@ -593,7 +611,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   }
   // Nicht im Sprachkanal: zeigen, wo und bei wem nachgeschaut wurde, damit eine falsche ID auffällt
   async discordWo(id) {
-    const g = this.env.DISCORD_GUILD, [gr, mr] = await Promise.all([this.discordApi("GET", `/guilds/${g}`), this.discordApi("GET", `/guilds/${g}/members/${id}`)]);
+    const g = this.dc("DISCORD_GUILD"), [gr, mr] = await Promise.all([this.discordApi("GET", `/guilds/${g}`), this.discordApi("GET", `/guilds/${g}/members/${id}`)]);
     if (!gr.ok) return `nicht gefunden: Der Bot ist nicht auf dem Server aus DISCORD_GUILD (…${String(g).slice(-4)})`;
     const server = `Server „${gr.d.name}“`;
     if (!mr.ok) return mr.d?.code === 10013 ? `hat eine falsche Discord-ID (…${String(id).slice(-4)})` : `ist nicht auf dem ${server} (Discord-ID …${String(id).slice(-4)})`;
@@ -601,7 +619,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   }
   // Discord sagt bei 403 nicht, was fehlt: Rechte des Bots im Leitstellen-Kanal selbst nachrechnen
   async discordRechte(kanal) {
-    const g = this.env.DISCORD_GUILD, ich = await this.discordApi("GET", "/users/@me");
+    const g = this.dc("DISCORD_GUILD"), ich = await this.discordApi("GET", "/users/@me");
     if (!ich.ok) return `Discord-Fehler ${ich.status}: Bot-Token prüfen`;
     const [rr, mm, kk] = await Promise.all([this.discordApi("GET", `/guilds/${g}/roles`), this.discordApi("GET", `/guilds/${g}/members/${ich.d.id}`), this.discordApi("GET", `/channels/${kanal}`)]);
     const bot = `Bot „${ich.d.username}“`;
@@ -622,18 +640,18 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const dispoId = (await this.discordListe()).nutzer[String(disponent).toLowerCase()] || null;
     const erg = { fahrerId, dispoId };
     try {
-      if (dispoId) { const r = await this.discordVerschieben(dispoId, this.env.DISCORD_KANAL); erg.dispo = r.ok ? "im Kanal" : r.grund; erg.dispoVorher = r.vorher || null; }
+      if (dispoId) { const r = await this.discordVerschieben(dispoId, this.dc("DISCORD_KANAL")); erg.dispo = r.ok ? "im Kanal" : r.grund; erg.dispoVorher = r.vorher || null; }
       if (!fahrerId) erg.text = "Fahrer nicht mit Discord verknüpft";
       else {
-        const r = await this.discordVerschieben(fahrerId, this.env.DISCORD_KANAL);
+        const r = await this.discordVerschieben(fahrerId, this.dc("DISCORD_KANAL"));
         erg.ok = r.ok; erg.vorher = r.vorher || null;
         erg.text = r.ok ? "Fahrer in den Leitstellen-Kanal verschoben" : "Fahrer " + r.grund;
       }
-      if (this.env.DISCORD_INFO) {
+      if (this.dc("DISCORD_INFO")) {
         const an = fahrerId ? `<@${fahrerId}> ` : "";
-        const zeile = w.Art === "ruf" ? `${an}📢 Die Leitstelle (**${disponent}**) ruft Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""}.` + (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "") : `${an}${w.Art === "notruf" ? "🚨 **NOTRUF**" : "📞 Sprechwunsch"} Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
-          (erg.ok ? ` Du bist jetzt in <#${this.env.DISCORD_KANAL}>.` : fahrerId ? ` Bitte in <#${this.env.DISCORD_KANAL}> kommen.` : "");
-        await this.discordApi("POST", `/channels/${this.env.DISCORD_INFO}/messages`, { content: zeile, allowed_mentions: { users: fahrerId ? [fahrerId] : [] } });
+        const zeile = w.Art === "ruf" ? `${an}📢 Die Leitstelle (**${disponent}**) ruft Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""}.` + (erg.ok ? ` Du bist jetzt in <#${this.dc("DISCORD_KANAL")}>.` : fahrerId ? ` Bitte in <#${this.dc("DISCORD_KANAL")}> kommen.` : "") : `${an}${w.Art === "notruf" ? "🚨 **NOTRUF**" : "📞 Sprechwunsch"} Wagen ${w.Fahrzeug}${w.Linie ? " · Linie " + w.Linie : ""}${w.Kurs ? " / Kurs " + w.Kurs : ""} angenommen von **${disponent}**.` +
+          (erg.ok ? ` Du bist jetzt in <#${this.dc("DISCORD_KANAL")}>.` : fahrerId ? ` Bitte in <#${this.dc("DISCORD_KANAL")}> kommen.` : "");
+        await this.discordApi("POST", `/channels/${this.dc("DISCORD_INFO")}/messages`, { content: zeile, allowed_mentions: { users: fahrerId ? [fahrerId] : [] } });
       }
     } catch (e) { erg.text = "Discord nicht erreichbar"; }
     return erg;
@@ -645,8 +663,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       // zurück in den Kanal von vorher (nur wenn er noch im Leitstellen-Kanal ist)
       for (const [id, vorher] of [[d.fahrerId, d.vorher], [d.dispoId, d.dispoVorher]]) {
         if (!id || !vorher) continue;
-        const vs = await this.discordApi("GET", `/guilds/${this.env.DISCORD_GUILD}/voice-states/${id}`);
-        if (vs.ok && vs.d && vs.d.channel_id === this.env.DISCORD_KANAL) await this.discordApi("PATCH", `/guilds/${this.env.DISCORD_GUILD}/members/${id}`, { channel_id: vorher });
+        const vs = await this.discordApi("GET", `/guilds/${this.dc("DISCORD_GUILD")}/voice-states/${id}`);
+        if (vs.ok && vs.d && vs.d.channel_id === this.dc("DISCORD_KANAL")) await this.discordApi("PATCH", `/guilds/${this.dc("DISCORD_GUILD")}/members/${id}`, { channel_id: vorher });
       }
       d.text = (d.text || "") + " · zurückverschoben";
     } catch (e) {}
@@ -676,7 +694,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         if (w && w.status === "angenommen") { w.discord = await this.discordHolen(w, w.disponent); await this.ctx.storage.put("sprechwuensche", liste); }
       }
     }
-    return json({ bereit: this.discordBereit(), info: !!this.env.DISCORD_INFO, ...L, sprechwunsch: w });
+    return json({ bereit: this.discordBereit(), info: !!this.dc("DISCORD_INFO"), stand: (await this.discordStand())?.punkte || [], ...L, sprechwunsch: w });
   }
   // erlaubte Nutzernamen (Rollen); "Admin" gibt es immer
   async rollen() {
