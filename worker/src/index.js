@@ -581,16 +581,23 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   async discordVerschieben(id, kanal) {
     const g = this.env.DISCORD_GUILD;
     const vs = await this.discordApi("GET", `/guilds/${g}/voice-states/${id}`);
-    if (vs.status === 404) return { ok: false, grund: "nicht im Sprachkanal" };
+    // 404: Discord sieht die Person in keinem Sprachkanal (oder Server/ID stimmen nicht), das Verschieben entscheidet
     // 403: Der Bot darf den jetzigen Kanal der Person nicht betreten und ihn deshalb nicht sehen. Verschieben kann trotzdem klappen
-    if (!vs.ok && vs.status !== 403) return { ok: false, grund: `Discord-Fehler ${vs.status}` };
+    if (!vs.ok && vs.status !== 403 && vs.status !== 404) return { ok: false, grund: `Discord-Fehler ${vs.status}` };
     const vorher = (vs.ok && vs.d?.channel_id) || null;
     if (vorher === kanal) return { ok: true, vorher: null };
     const m = await this.discordApi("PATCH", `/guilds/${g}/members/${id}`, { channel_id: kanal });
     if (m.ok) return { ok: true, vorher };
-    if (m.d?.code === 40032) return { ok: false, grund: "nicht im Sprachkanal" };
-    if (m.d?.code === 10007) return { ok: false, grund: "ist nicht auf dem Discord-Server" };
+    if (m.d?.code === 40032 || m.status === 404) return { ok: false, grund: await this.discordWo(id) };
     return { ok: false, grund: m.status === 403 ? await this.discordRechte(kanal) : `Discord-Fehler ${m.status}${m.d?.code ? ` (${m.d.code})` : ""}` };
+  }
+  // Nicht im Sprachkanal: zeigen, wo und bei wem nachgeschaut wurde, damit eine falsche ID auffällt
+  async discordWo(id) {
+    const g = this.env.DISCORD_GUILD, [gr, mr] = await Promise.all([this.discordApi("GET", `/guilds/${g}`), this.discordApi("GET", `/guilds/${g}/members/${id}`)]);
+    if (!gr.ok) return `nicht gefunden: Der Bot ist nicht auf dem Server aus DISCORD_GUILD (…${String(g).slice(-4)})`;
+    const server = `Server „${gr.d.name}“`;
+    if (!mr.ok) return mr.d?.code === 10013 ? `hat eine falsche Discord-ID (…${String(id).slice(-4)})` : `ist nicht auf dem ${server} (Discord-ID …${String(id).slice(-4)})`;
+    return `nicht im Sprachkanal (gesucht: @${mr.d.user?.username} auf ${server})`;
   }
   // Discord sagt bei 403 nicht, was fehlt: Rechte des Bots im Leitstellen-Kanal selbst nachrechnen
   async discordRechte(kanal) {
