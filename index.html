@@ -542,7 +542,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <label class="fld" data-dpshift><span>Shiftbeginn (Fahrgäste)</span><input type="time" id="dpShift" value="18:00"></label>
     <label class="fld" data-dpshift><span>Dauer</span><select id="dpDauer"><option value="120">2 Std</option><option value="135">2:15 Std</option><option value="150" selected>2:30 Std</option><option value="165">2:45 Std</option><option value="180">3 Std</option></select></label>
     <label class="fld" data-dpshift><span>Ablösungen</span><select id="dpAbl"><option value="0">keine, wenn möglich</option><option value="1" selected>etwa einmal je Kurs</option><option value="2">etwa zweimal je Kurs</option></select></label>
-    <label class="fld" data-dpshift><span>Linienwechsel mit dem Bus</span><select id="dpBusW"><option value="0" selected>nur laut Fahrplan</option><option value="1">zusätzlich planen</option></select></label>
+    <label class="fld" data-dpshift><span>Linienwechsel mit dem Bus</span><select id="dpBusW"><option value="2" selected>beides: Bus und Ablösung</option><option value="1">möglichst jeder Bus</option><option value="0">nur laut Fahrplan</option></select></label>
     <label class="fld" data-dpshift><span>Fahrer</span><input type="number" id="dpAnzahl" min="1" max="60" inputmode="numeric" placeholder="einer je Kurs"></label>
     <label class="fld" data-dptag><span>von</span><input type="time" id="dpVon" value="04:00"></label>
     <label class="fld" data-dptag><span>bis</span><input type="time" id="dpBis" value="01:00"></label>
@@ -2956,7 +2956,8 @@ function busWechselPlanen(ketten, o, inShift) {
     if (!paare.has(k) || wert < paare.get(k).wert) paare.set(k, { x, y, p, q, wert });
   }
   // möglichst viele Kurse sollen einmal wechseln, dann möglichst in der Mitte der Shift
-  const such = (l, da) => { if (!l.length) return { n: 0, w: 0, t: [] }; const [e, ...rest] = l, ohne = such(rest, da); if (da.has(e.x) || da.has(e.y)) return ohne; const m = such(rest, new Set([...da, e.x, e.y])), mit = { n: m.n + 1, w: m.w + e.wert, t: [e, ...m.t] }; return mit.n > ohne.n || (mit.n === ohne.n && mit.w < ohne.w) ? mit : ohne; };
+  const HOECHST = o.busW === 2 ? Math.max(1, Math.floor(ketten.length / 4)) : 99; // beides: etwa ein Drittel der Busse, den Rest machen die Ablösungen
+  const such = (l, da) => { if (!l.length || da.size >= 2 * HOECHST) return { n: 0, w: 0, t: [] }; const [e, ...rest] = l, ohne = such(rest, da); if (da.has(e.x) || da.has(e.y)) return ohne; const m = such(rest, new Set([...da, e.x, e.y])), mit = { n: m.n + 1, w: m.w + e.wert, t: [e, ...m.t] }; return mit.n > ohne.n || (mit.n === ohne.n && mit.w < ohne.w) ? mit : ohne; };
   const wahl = such([...paare.values()].sort((a, b) => a.wert - b.wert).slice(0, 16), new Set()).t.sort((a, b) => a.p.a.an - b.p.a.an), neu = [...ketten], studio = [];
   for (const { x, y, p, q } of wahl) {
     const restX = ketten[x].slice(p.i + 1), restY = ketten[y].slice(q.i + 1), kx = p.a.kurs, ky = q.a.kurs;
@@ -3001,10 +3002,12 @@ function fahrerVerteilen(uml, o, hof, warnungen, start0) {
     if (!best || best.v < 20) { warnungen.push(`Für ${mehr} Fahrer ist in dieser Shift kein sinnvoller Dienst mehr übrig`); break; }
     vor[nach[best.i]] = -1; nach[best.i] = -1; mehr--;
   }
+  // "beides": Kurse, deren Bus selbst die Linie wechselt, brauchen keine Ablösung
+  const ablZiel = uml.map(k => o.busW === 2 && k.some((t, i) => i && !t.art && !k[i - 1].art && t.linie !== k[i - 1].linie) ? 0 : o.abl);
   const kosten = () => {
     let x = 0, sum = 0; const zeiten = [], bruch = uml.map(() => 0);
     for (const n of N) if (n.k < uml[n.c].length - 1 && nach[n.i] !== n.i + 1) { bruch[n.c]++; if (N[n.i + 1].t.linie !== n.t.linie) x += 8; } // nicht ablösen, wo der Bus die Linie wechselt
-    if (!start0) for (const b of bruch) x += 4 * (b - o.abl) ** 2;
+    if (!start0) bruch.forEach((b, c) => { x += 4 * (b - ablZiel[c]) ** 2; });
     for (const s of N) { if (vor[s.i] >= 0) continue;
       let fahr = 0, ab = s.t.ab, l = -1, wechsel = 0; const linien = new Set();
       const stueck = an => { const d = an - ab; fahr += d; if (d < 45) x += (45 - d) / 8; };
