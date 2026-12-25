@@ -557,7 +557,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <label class="fld" data-dpshift><span>Dauer</span><select id="dpDauer"><option value="120">2 Std</option><option value="135">2:15 Std</option><option value="150" selected>2:30 Std</option><option value="165">2:45 Std</option><option value="180">3 Std</option></select></label>
     <label class="fld" data-dpshift><span>Ablösungen</span><select id="dpAbl"><option value="0">keine, wenn möglich</option><option value="1" selected>etwa einmal je Kurs</option><option value="2">etwa zweimal je Kurs</option></select></label>
     <label class="fld" data-dpshift><span>Linienwechsel mit dem Bus</span><select id="dpBusW"><option value="2" selected>beides: Bus und Ablösung</option><option value="1">möglichst jeder Bus</option><option value="0">nur laut Fahrplan</option></select></label>
-    <label class="fld" data-dpshift><span>Fahrer</span><input type="number" id="dpAnzahl" min="1" max="60" inputmode="numeric" placeholder="einer je Kurs"></label>
+    <label class="fld" data-dpshift><span>Fahrer</span><input type="number" id="dpAnzahl" min="1" max="60" inputmode="numeric" placeholder="automatisch"></label>
     <label class="fld" data-dptag><span>von</span><input type="time" id="dpVon" value="04:00"></label>
     <label class="fld" data-dptag><span>bis</span><input type="time" id="dpBis" value="01:00"></label>
     <label class="fld" data-dptag><span>Dienstlänge</span><select id="dpLaenge"><option value="90-150">1,5–2,5 Std</option><option value="120-180" selected>2–3 Std</option><option value="150-210">2,5–3,5 Std</option><option value="180-240">3–4 Std</option></select></label>
@@ -3019,7 +3019,10 @@ function shiftBilden(o) {
   }
   if (entfallen.length) warnungen.push(`Aus dem Betriebshof nicht rechtzeitig erreichbar: ${entfallen.sort((a, b) => a.ab - b.ab).map(t => `Linie ${dpLin(t.linie)} ${hmx(t.ab)} ab ${halteName(t.von)}`).join(", ")}`);
   uml.sort((a, b) => String(a[1].kurs || "").localeCompare(String(b[1].kurs || "")) || a[0].ab - b[0].ab);
-  const wege = uml.length ? fahrerVerteilen(uml, o, hof, warnungen) : [];
+  // Reihum ablösen geht nur, wenn ein Fahrer mehr da ist als Busse: der erste wird frei und übernimmt den nächsten Bus
+  const anzahl = o.anzahl || uml.length + (o.abl && uml.length > 1 ? Math.max(1, Math.round(uml.length / 6)) : 0);
+  const wege = uml.length ? fahrerVerteilen(uml, { ...o, anzahl }, hof, warnungen) : [];
+  if (o.abl && o.anzahl && o.anzahl <= uml.length && uml.length > 1) warnungen.push(`Mit ${o.anzahl} Fahrern für ${uml.length} Busse können immer nur zwei Fahrer direkt die Busse tauschen. Mit ${uml.length + 1} Fahrern wird reihum abgelöst`);
   const U = uml.map((k, i) => ({ id: "U" + String(i + 1).padStart(2, "0"), kurs: [...new Set(k.map(t => t.kurs).filter(Boolean))].join("/"), bus: "",
     fahrten: k.map(({ next, aus, ...t }, j) => ({ ...t, leer: j > 0 && k[j - 1].nach !== t.von })) }));
   const dienste = wege.sort((a, b) => a[0].t.ab - b[0].t.ab || a[0].c - b[0].c).map((w, i) => ({ id: "D" + String(i + 1).padStart(2, "0"), umlauf: U[w[0].c].id, fahrten: w.map(n => n.t.id + "@" + n.t.ab), fahrer: "" }));
@@ -3103,34 +3106,56 @@ function fahrerVerteilen(uml, o, hof, warnungen, start0) {
     if (!best || best.v < 20) { warnungen.push(`Für ${mehr} Fahrer ist in dieser Shift kein sinnvoller Dienst mehr übrig`); break; }
     vor[nach[best.i]] = -1; nach[best.i] = -1; mehr--;
   }
-  // "beides": Kurse, deren Bus selbst die Linie wechselt, brauchen keine Ablösung
+  // "beides": Kurse, deren Bus selbst die Linie wechselt, brauchen keine Ablösung (dürfen aber eine haben, sonst fehlt beim Reihum-Ablösen ein Glied)
   const ablZiel = uml.map(k => o.busW === 2 && k.some((t, i) => i && !t.art && !k[i - 1].art && t.linie !== k[i - 1].linie) ? 0 : o.abl);
+  const wer = N.map(() => 0); // Nummer des Dienstes je Fahrt
+  const knapp = !start0 && (o.anzahl || 0) <= uml.length; // kein Fahrer frei: nur direkter Tausch möglich
+  let streng = 0.1; // wird während der Suche strenger, sonst kommt sie von der ersten Aufteilung nicht weg
   const kosten = () => {
-    let x = 0, sum = 0; const zeiten = [], bruch = uml.map(() => 0);
+    let x = 0, sum = 0, nrD = 0; const zeiten = [], bruch = uml.map(() => 0);
     for (const n of N) if (n.k < uml[n.c].length - 1 && nach[n.i] !== n.i + 1) { bruch[n.c]++; if (N[n.i + 1].t.linie !== n.t.linie) x += 8; } // nicht ablösen, wo der Bus die Linie wechselt
-    if (!start0) bruch.forEach((b, c) => { x += 4 * (b - ablZiel[c]) ** 2; });
-    for (const s of N) { if (vor[s.i] >= 0) continue;
+    if (!start0) bruch.forEach((b, c) => { x += knapp ? 4 * (b - ablZiel[c]) ** 2 : 8 * (b - (ablZiel[c] || Math.min(b, 1, o.abl))) ** 2; });
+    for (const s of N) { if (vor[s.i] >= 0) continue; nrD++;
       let fahr = 0, ab = s.t.ab, l = -1, wechsel = 0; const linien = new Set();
-      const stueck = an => { const d = an - ab; fahr += d; if (d < 45) x += (45 - d) / 8; };
-      for (let i = s.i; i >= 0; i = nach[i]) { const n = N[i]; linien.add(n.t.linie);
+      const stueck = an => { const d = an - ab; fahr += d; if (d < 45) x += (45 - d) / (start0 ? 4 : 8); };
+      for (let i = s.i; i >= 0; i = nach[i]) { const n = N[i]; linien.add(n.t.linie); wer[i] = nrD;
         if (l >= 0 && !folgt(N[l], n)) { wechsel++; stueck(N[l].t.an); ab = n.t.ab; const p = n.t.ab - N[l].t.an; x += p < 5 ? 0.6 : p > 25 ? (p - 25) / 8 : 0; }
         l = i; }
       stueck(N[l].t.an); zeiten.push(fahr); sum += fahr; if (linien.size > 1) x -= 2;
-      if (start0) { const d = N[l].t.an - s.t.ab + o.ruest, y = (d - (o.minS + o.maxS) / 2) / ((o.maxS - o.minS) / 2 || 1); x += y * y + (d > o.maxS ? 6 + (d - o.maxS) / 4 : d < o.minS ? 2 + (o.minS - d) / 15 : 0) + 1.5 * Math.abs(wechsel - 1); }
+      if (start0) { const d = N[l].t.an - s.t.ab + o.ruest, y = (d - (o.minS + o.maxS) / 2) / ((o.maxS - o.minS) / 2 || 1); x += y * y + (d > o.maxS ? 12 + (d - o.maxS) / 3 : d < o.minS ? 2 + (o.minS - d) / 15 : 0) + 6 * Math.abs(wechsel - 1); }
     }
+    // Wer wen ablöst: nicht zu zweit hin und her tauschen, sondern reihum (D1 → D2 → D3 → D1)
+    // Direkter Tausch zweier Busse im selben Moment kostet wenig (ohne freien Fahrer geht es nicht anders), späteres Zurücktauschen viel
+    const paar = new Map();
+    for (const n of N) if (n.k < uml[n.c].length - 1 && nach[n.i] !== n.i + 1) { const a = wer[n.i], b = wer[n.i + 1], k = a < b ? a * 1000 + b : b * 1000 + a, z = paar.get(k); if (z) z.push(n.t.an); else paar.set(k, [n.t.an]); }
+    for (const z of paar.values()) if (z.length > 1) x += knapp && z.length === 2 && Math.abs(z[0] - z[1]) <= 15 ? 2 : streng * (start0 ? 14 : 30) * (z.length - 1);
     const m = sum / zeiten.length; if (!start0) for (const z of zeiten) x += ((z - m) / 18) ** 2;
     return x;
   };
   let rnd = 12345; const zufall = () => (rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; // immer dasselbe Ergebnis
-  let jetzt = kosten(), best = jetzt, merk = [...nach]; const start = N.filter(n => kann[n.i].length).map(n => n.i), RUNDEN = start0 ? 60000 : 40000;
+  let jetzt = kosten(), best = jetzt, merk = [...nach]; const start = N.filter(n => kann[n.i].length).map(n => n.i), RUNDEN = start0 ? 300000 : 50000;
+  // Shift: mehrere Anläufe von derselben Aufteilung aus, der beste zählt
+  const nach0 = [...nach], vor0 = [...vor]; let sieger = null;
+  for (let lauf = 0; lauf < (start0 ? 1 : 10); lauf++) {
+  nach0.forEach((x, i) => { nach[i] = x; vor[i] = vor0[i]; });
   for (let r = 0; r < RUNDEN && start.length; r++) {
-    const a = start[zufall() * start.length | 0], b = kann[a][zufall() * kann[a].length | 0], b0 = nach[a], a0 = vor[b];
-    if (b === b0 || (b0 < 0 && a0 < 0) || (b0 >= 0 && a0 >= 0 && !geht(N[a0], N[b0])) || (b0 >= 0 && a0 < 0 && !beginnt(N[b0])) || (b0 < 0 && a0 >= 0 && !frei(N[a0]))) continue;
-    nach[a] = b; vor[b] = a; if (a0 >= 0) nach[a0] = b0; if (b0 >= 0) vor[b0] = a0;
+    if (r % (RUNDEN / 10) === 0) { streng = start0 ? 3 : Math.min(1, 0.1 + r / RUNDEN * 1.5); jetzt = kosten(); if (r <= RUNDEN * 0.6) { best = jetzt; merk = [...nach]; } }
+    // zwei oder drei Fahrer tauschen den Rest ihres Dienstes: a → b, wer b hatte → c, wer c hatte → bisherige Fortsetzung von a
+    const a = start[zufall() * start.length | 0], b = kann[a][zufall() * kann[a].length | 0], b0 = nach[a], a0 = vor[b]; if (b === b0) continue;
+    const zug = [[a, b]]; let rest = a0;
+    if (a0 >= 0 && zufall() < (start0 ? 0.8 : 0.5) && kann[a0].length) { const c = kann[a0][zufall() * kann[a0].length | 0], d = vor[c]; if (c !== b && c !== b0 && d !== a && d !== a0) { zug.push([a0, c]); rest = d; } }
+    if (rest < 0 && b0 < 0) { if (zug.length > 1 || a0 < 0) continue; } // sonst änderte sich die Zahl der Dienste
+    if (rest >= 0 && b0 >= 0 ? !geht(N[rest], N[b0]) : rest >= 0 ? !frei(N[rest]) : b0 >= 0 && !beginnt(N[b0])) continue;
+    const alt = [a, a0, rest].filter(x => x >= 0).map(x => [x, nach[x]]), altV = [b, b0, zug[1]?.[1] ?? -1].filter(x => x >= 0).map(x => [x, vor[x]]);
+    for (const [x, y] of zug) { nach[x] = y; vor[y] = x; }
+    if (rest >= 0) nach[rest] = b0; if (b0 >= 0) vor[b0] = rest;
     const neu = kosten();
     if (neu <= jetzt || zufall() < Math.exp((jetzt - neu) / (4 * (1 - r / RUNDEN) ** 2 + 0.01))) { jetzt = neu; if (neu < best - 1e-9) { best = neu; merk = [...nach]; } }
-    else { nach[a] = b0; vor[b] = a0; if (a0 >= 0) nach[a0] = b; if (b0 >= 0) vor[b0] = a; }
+    else { for (const [x, y] of alt) nach[x] = y; for (const [x, y] of altV) vor[x] = y; }
   }
+  if (!sieger || best < sieger.best) sieger = { best, merk };
+  }
+  merk = sieger.merk;
   const ziel = new Set(merk.filter(j => j >= 0));
   return N.filter(n => !ziel.has(n.i)).map(n => { const w = []; for (let i = n.i; i >= 0; i = merk[i]) w.push(N[i]); return w; });
 }
