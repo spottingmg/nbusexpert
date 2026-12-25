@@ -587,7 +587,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .glab b{font-size:14px}
 .glab select{height:30px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;color:var(--ink);padding:0 6px}
 .glab select.konflikt{border-color:var(--rot);color:var(--rot)}
-.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}#dpShiftInfo{margin:10px 0 0}#dpShiftInfo:empty{display:none}.dpstudio{border-color:var(--acc)}.dpstudio p{margin:6px 0}.dpstudio h4{margin:12px 0 0;font-size:14px}.dpstudio li{overflow-wrap:anywhere;user-select:text}.dpzeit{margin:0 0 12px;font-size:16px}.gshift{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--acc)}
+.gbahn{position:relative;min-height:66px}.dpform .fld[hidden]{display:none}#dpShiftInfo{margin:10px 0 0}#dpShiftInfo:empty{display:none}.dpstudio{border-color:var(--acc)}.dpstudio p{margin:6px 0}.dpstudio h4{margin:12px 0 0;font-size:14px}.dpstudio summary{cursor:pointer;padding:8px 0;color:var(--mut)}.dplua{display:grid;grid-template-columns:auto auto 1fr;gap:4px 14px;align-items:center;margin-top:12px}.dplua details{grid-column:1/-1}.dplua textarea{width:100%;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:4;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--ink)}.dpstudio li{overflow-wrap:anywhere;user-select:text}.dpzeit{margin:0 0 12px;font-size:16px}.gshift{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--acc)}
 .gfahrt.hof{background-image:repeating-linear-gradient(135deg,rgb(0 0 0/.38) 0 4px,transparent 4px 8px)!important}
 .gwechsel{position:absolute;top:33px;transform:translateX(-50%);font:600 11px Arial,Helvetica,sans-serif;color:var(--ink);white-space:nowrap;padding-top:3px}
 .gwechsel::before{content:"";position:absolute;left:50%;top:-28px;height:30px;width:2px;margin-left:-1px;background:var(--ink)}
@@ -2977,6 +2977,25 @@ function studioZeilen(w) {
   }
   return o;
 }
+// Fertige Trips-Blöcke für die Linienmodule, im Format des Spiels: { lid, text }
+function studioLua(stu) {
+  const neu = new Map(), hol = lid => neu.get(lid) || neu.set(lid, structuredClone(DB.Linien[lid]?.Trips || {})).get(lid);
+  const setz = (lid, id, feld, wert) => { const t = hol(lid)[id]; if (t) t[feld] = wert; };
+  for (const s of stu.flatMap(w => w.seiten)) { setz(s.vonLinie, s.fahrt, "NextTrip", s.next); setz(s.nachLinie, s.next, "PrevTrip", s.fahrt); for (const t of s.rest) setz(t.linie, t.id, "Kurs", s.kurs); }
+  const q = x => typeof x === "string" ? JSON.stringify(x) : String(x), erst = ["Route", "Start", "Kurs", "PrevTrip", "NextTrip"];
+  const linieVon = id => Object.keys(DB.Linien).find(l => DB.Linien[l].Trips?.[id]);
+  return [...neu].sort((a, b) => a[0] - b[0]).map(([lid, trips]) => {
+    const ids = Object.keys(trips).sort((a, b) => a - b), bloecke = [...new Set(ids.map(id => id.slice(0, -2)))], o = ["\tTrips = {"];
+    bloecke.forEach((b, i) => {
+      if (bloecke.length > 1) { if (i) o.push(""); o.push(`\t\t-- Umlaufblock ${b.slice(-2)} (Fahrzeug je Fahrt siehe Kurs)`); }
+      for (const id of ids.filter(x => x.slice(0, -2) === b)) {
+        const t = trips[id], felder = [...erst, ...Object.keys(t).filter(k => !erst.includes(k) && typeof t[k] !== "object")].filter(k => t[k] != null), nl = t.NextTrip && linieVon(t.NextTrip);
+        o.push(`\t\t["${id}"] = {${felder.map(k => `${k}=${q(t[k])}`).join(", ")}},` + (nl && nl !== lid ? ` -- Linienwechsel: weiter als ${dpLin(nl)} (${t.NextTrip})` : ""));
+      }
+    });
+    return { lid, text: [...o, "\t},"].join("\n") };
+  });
+}
 const studioFertig = w => w.seiten.every(s => fahrt(s.fahrt)?.next === s.next && s.rest.every(t => fahrt(t.id)?.kurs === s.kurs));
 const studioTitel = w => `${halteName(w.ort)}: ` + w.seiten.map(s => `Kurs ${s.kurs} wechselt ${hmx(s.zeit)}/${hmx(s.ab)} von Linie ${dpLin(s.vonLinie)} auf ${dpLin(s.nachLinie)}`).join(", ");
 // Fahrer auf die Kurse verteilen. Jede Fahrt hat höchstens eine nächste Fahrt desselben Fahrers; bewertet wird: gleich viel
@@ -3140,8 +3159,8 @@ function dpZeigen() {
   const fahrerOpt = sel => `<option value="">– Fahrer –</option>` + alleFahrer().map(n => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("") + (sel && !alleFahrer().includes(sel) ? `<option selected>${esc(sel)}</option>` : "");
   let achse = ""; for (let h = aVon + 60; h < aBis; h += 60) achse += `<i style="left:${pct(h)}">${hmx(h)}</i>`;
   const breite = Math.max(900, Math.round(span * 4.5));
-  const stuAlle = PLAN.studio || [], stu = stuAlle.filter(w => !studioFertig(w));
-  ziel.innerHTML = (stu.length ? `<div class="dpwarn dpstudio"><b>In Studio anpassen, bevor nach diesem Plan gefahren wird</b><p>${stu.length === 1 ? "Zwei Busse tauschen" : `${stu.length * 2} Busse tauschen paarweise`} die Linie und behalten ihre Kursnummer. Zu ändern unter ServerStorage › IBIS › Linien:</p>${stu.map(w => `<h4>${esc(studioTitel(w))}</h4><ul>${studioZeilen(w).map(z => `<li>${esc(z)}</li>`).join("")}</ul>`).join("")}<p>Die Kurse gelten danach jeden Tag bis zur Einfahrt, nicht nur in dieser Shift.</p><button type="button" class="klein" id="dpStudioKopie">Liste kopieren</button></div>` : stuAlle.length ? `<p class="hint">Die Linienwechsel mit dem Bus sind im Spiel eingetragen, der Plan passt.</p>` : "") + (o.shift ? `<p class="dpzeit"><b>Dienstbeginn ${hmx(o.dienstAb)}</b> – Fahrgäste ${hmx(o.von)}–${hmx(o.bis)} – letzter Bus im Betriebshof ${hmx(Math.max(...infos.map(i => i.ende)))}</p>` : "") + `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${ausf} / ${einf}</b><span>Ausfahrten / Einfahrten</span></div><div><b>${o.shift ? infos.filter(i => i.linien.length > 1).length : wechsel}</b><span>${o.shift ? "Dienste mit Linienwechsel" : "Linienwechsel"}</span></div>${o.shift ? `<div><b>${wechsel}</b><span>Linienwechsel mit dem Bus</span></div>` : ""}<div><b>${infos.reduce((n, i) => n + i.stuecke.filter(s => dpNachbarn(s).vor).length, 0)}</b><span>Ablösungen unterwegs</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste${o.shift ? "" : ` (${o.minS / 60}–${o.maxS / 60} h)`}</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
+  const stuAlle = PLAN.studio || [], stu = stuAlle.filter(w => !studioFertig(w)), lua = stu.length ? studioLua(stu) : [];
+  ziel.innerHTML = (stu.length ? `<div class="dpwarn dpstudio"><b>In Studio anpassen, bevor nach diesem Plan gefahren wird</b><p>${stu.length === 1 ? "Zwei Busse tauschen" : `${stu.length * 2} Busse tauschen paarweise`} die Linie und behalten ihre Kursnummer. Kopiere für jede Linie den Block und ersetze damit im Modul unter ServerStorage › IBIS › Linien den ganzen alten Block <code>Trips = { … },</code>. Alles andere im Modul bleibt.</p>${lua.map((l, i) => `<div class="dplua"><b>Modul ${esc(l.lid)}${dpLin(l.lid) !== l.lid ? ` (${esc(dpLin(l.lid))})` : ""}</b><button type="button" class="klein" data-lua="${i}">Trips kopieren</button><details><summary>Block ansehen</summary><textarea readonly rows="12" spellcheck="false" aria-label="Trips-Block Linie ${esc(dpLin(l.lid))}">${esc(l.text)}</textarea></details></div>`).join("")}<details><summary>Was sich ändert</summary>${stu.map(w => `<h4>${esc(studioTitel(w))}</h4><ul>${studioZeilen(w).map(z => `<li>${esc(z)}</li>`).join("")}</ul>`).join("")}</details><p>${lua.length > 1 ? "Immer alle Blöcke zusammen ersetzen, sonst passen die Linien nicht zueinander. " : ""}Die Kurse gelten danach jeden Tag bis zur Einfahrt, nicht nur in dieser Shift.</p></div>` : stuAlle.length ? `<p class="hint">Die Linienwechsel mit dem Bus sind im Spiel eingetragen, der Plan passt.</p>` : "") + (o.shift ? `<p class="dpzeit"><b>Dienstbeginn ${hmx(o.dienstAb)}</b> – Fahrgäste ${hmx(o.von)}–${hmx(o.bis)} – letzter Bus im Betriebshof ${hmx(Math.max(...infos.map(i => i.ende)))}</p>` : "") + `<div class="dpsum"><div><b>${PLAN.fahrtenAnzahl}</b><span>Fahrten ${hmx(o.von)}–${hmx(o.bis)}</span></div><div><b>${PLAN.umlaeufe.length}</b><span>Umläufe = Busse nötig</span></div><div><b>${ausf} / ${einf}</b><span>Ausfahrten / Einfahrten</span></div><div><b>${o.shift ? infos.filter(i => i.linien.length > 1).length : wechsel}</b><span>${o.shift ? "Dienste mit Linienwechsel" : "Linienwechsel"}</span></div>${o.shift ? `<div><b>${wechsel}</b><span>Linienwechsel mit dem Bus</span></div>` : ""}<div><b>${infos.reduce((n, i) => n + i.stuecke.filter(s => dpNachbarn(s).vor).length, 0)}</b><span>Ablösungen unterwegs</span></div><div><b>${PLAN.dienste.length}</b><span>Dienste${o.shift ? "" : ` (${o.minS / 60}–${o.maxS / 60} h)`}</span></div><div><b>${offenF}</b><span>Dienste ohne Fahrer</span></div><div><b>${offenB}</b><span>Umläufe ohne Bus</span></div><div><b>${leerAnz}</b><span>Leerfahrten</span></div></div>
   ${PLAN.warnungen?.length ? `<div class="dpwarn"><b>${PLAN.warnungen.length} Hinweis${PLAN.warnungen.length > 1 ? "e" : ""} zum Fahrplan</b><ul>${PLAN.warnungen.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join("")}</ul>${PLAN.warnungen.length > 8 ? `<span>… und ${PLAN.warnungen.length - 8} weitere</span>` : ""}</div>` : ""}
   <h2 class="dph">Umläufe</h2>
   <p class="dpleg"><span><i></i>Linienfahrt</span><span><i class="hof"></i>Ausfahrt / Einfahrt</span><span><i class="w"></i>Linienwechsel</span><span><i class="d"></i>Dienst</span></p>
@@ -3165,7 +3184,10 @@ function dpZeigen() {
       <div class="ddet" hidden id="det-${i.d.id}">${dpAblauf(i.d, i).map(({ t, hinweis }) => hinweis ? `<div class="dhin">${esc(hinweis)}</div>` : `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${t.art ? `<b>${dpArt(t)}</b> ` : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>${esc(dpNr(t))}</span></div>`).join("")}</div></div>`;
   }).join("")}</div>
   ${konflikt.size ? `<p class="weg" style="margin-top:8px">Rot: Fahrer ist zur selben Zeit in zwei Diensten.</p>` : ""}${busKonflikt.size ? `<p class="weg">Rot: Bus ist mehreren Umläufen zugeteilt.</p>` : ""}`;
-  if ($("dpStudioKopie")) $("dpStudioKopie").onclick = async () => { try { await navigator.clipboard.writeText(stu.map(w => [studioTitel(w), ...studioZeilen(w)].join("\n")).join("\n\n")); $("dpStudioKopie").textContent = "Kopiert"; } catch (e) { $("dpStudioKopie").textContent = "Kopieren nicht möglich"; } };
+  ziel.querySelectorAll("[data-lua]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(lua[b.dataset.lua].text); b.textContent = "Kopiert"; }
+    catch (e) { const d = b.parentElement.querySelector("details"); d.open = true; d.querySelector("textarea").select(); b.textContent = "Text markiert, bitte selbst kopieren"; }
+  });
   ziel.querySelectorAll("[data-ubus]").forEach(s => s.onchange = () => { PLAN.umlaeufe.find(u => u.id === s.dataset.ubus).bus = s.value; dpGeaendert(); });
   ziel.querySelectorAll("[data-dfahrer]").forEach(s => s.onchange = () => { PLAN.dienste.find(d => d.id === s.dataset.dfahrer).fahrer = s.value; dpGeaendert(); });
   ziel.querySelectorAll("[data-dauf]").forEach(b => b.onclick = () => { const el = $("det-" + b.dataset.dauf); el.hidden = !el.hidden; b.setAttribute("aria-expanded", String(!el.hidden)); });
