@@ -552,7 +552,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
             if (x.Art !== "notruf" || x.Fahrzeug !== w.Fahrzeug || x.status === "erledigt") continue;
             const warAngenommen = x.status === "angenommen";
             Object.assign(x, { status: "erledigt", erledigtVon: "Fahrer", erledigtUm: jetzt, zugestellt: true });
-            if (warAngenommen) await this.discordZurueck(x);
+            if (warAngenommen) await this.discordZurueck(x, liste);
           }
           continue;
         }
@@ -603,7 +603,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     } else if (pfad === "/sprechwunsch/beenden") {
       const warAngenommen = w.status === "angenommen";
       Object.assign(w, { status: "erledigt", erledigtVon: s.name, erledigtUm: jetzt, zugestellt: false }); // IVU zeigt "Gespräch beendet"
-      if (warAngenommen) await this.discordZurueck(w);
+      if (warAngenommen) await this.discordZurueck(w, liste);
     } else return json({ fehler: "unbekannt" }, 404);
     await this.ctx.storage.put("sprechwuensche", liste);
     return json({ ok: true, sprechwunsch: w });
@@ -657,9 +657,15 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     // 403: Der Bot darf den jetzigen Kanal der Person nicht betreten und ihn deshalb nicht sehen. Verschieben kann trotzdem klappen
     if (!vs.ok && vs.status !== 403 && vs.status !== 404) return { ok: false, grund: `Discord-Fehler ${vs.status}` };
     const vorher = (vs.ok && vs.d?.channel_id) || null;
-    if (vorher === kanal) return { ok: true, vorher: null };
+    // Kanal, aus dem der Bot jemanden geholt hat, bleibt gemerkt, bis er zurück ist (z. B. zwei Gespräche hintereinander)
+    const merk = (await this.ctx.storage.get("dcVorher")) || {};
+    if (vorher === kanal) return { ok: true, vorher: merk[id] && Date.now() - merk[id].zeit < 6 * 3600 * 1000 ? merk[id].kanal : null };
     const m = await this.discordApi("PATCH", `/guilds/${g}/members/${id}`, { channel_id: kanal });
-    if (m.ok) return { ok: true, vorher };
+    if (m.ok) {
+      if (vorher) merk[id] = { kanal: vorher, zeit: Date.now() }; else delete merk[id];
+      await this.ctx.storage.put("dcVorher", merk);
+      return { ok: true, vorher };
+    }
     if (m.d?.code === 40032 || m.status === 404) return { ok: false, grund: await this.discordWo(id) };
     return { ok: false, grund: m.status === 403 ? await this.discordRechte(kanal) : `Discord-Fehler ${m.status}${m.d?.code ? ` (${m.d.code})` : ""}` };
   }
@@ -710,18 +716,25 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     } catch (e) { erg.text = "Discord nicht erreichbar"; }
     return erg;
   }
-  async discordZurueck(w) {
-    const d = w.discord;
+  // Gespräch beendet: beide zurück in den Kanal von vorher, nur wer noch im Leitstellen-Kanal ist
+  async discordZurueck(w, liste = []) {
+    const d = w.discord, kanal = this.dc("DISCORD_KANAL"), g = this.dc("DISCORD_GUILD");
     if (!this.discordBereit() || !d) return;
+    const merk = (await this.ctx.storage.get("dcVorher")) || {}, text = [];
     try {
-      // zurück in den Kanal von vorher (nur wenn er noch im Leitstellen-Kanal ist)
-      for (const [id, vorher] of [[d.fahrerId, d.vorher], [d.dispoId, d.dispoVorher]]) {
-        if (!id || !vorher) continue;
-        const vs = await this.discordApi("GET", `/guilds/${this.dc("DISCORD_GUILD")}/voice-states/${id}`);
-        if (vs.ok && vs.d && vs.d.channel_id === this.dc("DISCORD_KANAL")) await this.discordApi("PATCH", `/guilds/${this.dc("DISCORD_GUILD")}/members/${id}`, { channel_id: vorher });
+      for (const [wer, id, vorher] of [["Fahrer", d.fahrerId, d.vorher], ["Disponent", d.dispoId, d.dispoVorher]]) {
+        if (!id || !vorher || (wer === "Disponent" && id === d.fahrerId)) continue;
+        // spricht gerade noch mit einem anderen Wagen: erst nach dem letzten Gespräch zurück
+        if (liste.some(x => x !== w && x.status === "angenommen" && [x.discord?.fahrerId, x.discord?.dispoId].includes(id))) continue;
+        const vs = await this.discordApi("GET", `/guilds/${g}/voice-states/${id}`);
+        if (vs.status === 404 || (vs.ok && vs.d?.channel_id !== kanal)) { delete merk[id]; continue; } // schon selbst gegangen
+        const m = await this.discordApi("PATCH", `/guilds/${g}/members/${id}`, { channel_id: vorher });
+        if (m.ok) { delete merk[id]; text.push(`${wer} zurückverschoben`); }
+        else text.push(`${wer} nicht zurückverschoben (Discord-Fehler ${m.status}${m.d?.code ? `, ${m.d.code}` : ""})`);
       }
-      d.text = (d.text || "") + " · zurückverschoben";
-    } catch (e) {}
+    } catch (e) { text.push("Discord nicht erreichbar"); }
+    await this.ctx.storage.put("dcVorher", merk);
+    if (text.length) d.text = [d.text, ...text].filter(Boolean).join(" · ");
   }
   async discord(req) {
     const s = await this.sitzung(req);
