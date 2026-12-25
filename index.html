@@ -2665,6 +2665,7 @@ async function sprechwunschAktion(was, id, fahrzeug) {
     const r = await fetch(QUELLE + "/sprechwunsch/" + was, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(fahrzeug ? { fahrzeug } : { id }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) alert(d.fehler || "Fehler " + r.status);
+    else if (was === "beenden") { const f = String(d.sprechwunsch?.discord?.text || "").split(" · ").filter(x => x.includes("nicht zurückverschoben")); if (f.length) alert("Gespräch beendet. " + f.join(", ")); }
   } catch (e) { alert("Worker nicht erreichbar."); }
   leitLaden();
 }
