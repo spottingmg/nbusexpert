@@ -560,7 +560,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   discordBereit() { return !!(this.env.DISCORD_TOKEN && this.env.DISCORD_GUILD && this.env.DISCORD_KANAL); }
   async discordApi(methode, pfad, body) {
     const r = await fetch((this.env.DISCORD_API || "https://discord.com/api/v10") + pfad, {
-      method: methode, headers: { Authorization: "Bot " + this.env.DISCORD_TOKEN, "Content-Type": "application/json", "User-Agent": "N-Bus-Leitstelle (ibis-echtzeit, 1)" },
+      method: methode, headers: { Authorization: "Bot " + this.env.DISCORD_TOKEN, "Content-Type": "application/json", "User-Agent": "DiscordBot (https://spottingmg.github.io/nbusexpert/, 1)" },
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await r.text();
@@ -581,12 +581,33 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   async discordVerschieben(id, kanal) {
     const g = this.env.DISCORD_GUILD;
     const vs = await this.discordApi("GET", `/guilds/${g}/voice-states/${id}`);
-    if (!vs.ok) return { ok: false, grund: vs.status === 404 ? "nicht im Sprachkanal" : `Discord-Fehler ${vs.status}` };
-    const vorher = vs.d && vs.d.channel_id;
+    if (vs.status === 404) return { ok: false, grund: "nicht im Sprachkanal" };
+    // 403: Der Bot darf den jetzigen Kanal der Person nicht betreten und ihn deshalb nicht sehen. Verschieben kann trotzdem klappen
+    if (!vs.ok && vs.status !== 403) return { ok: false, grund: `Discord-Fehler ${vs.status}` };
+    const vorher = (vs.ok && vs.d?.channel_id) || null;
     if (vorher === kanal) return { ok: true, vorher: null };
     const m = await this.discordApi("PATCH", `/guilds/${g}/members/${id}`, { channel_id: kanal });
-    if (!m.ok) return { ok: false, grund: m.status === 403 ? "Bot darf nicht verschieben (Recht „Mitglieder verschieben“)" : `Discord-Fehler ${m.status}` };
-    return { ok: true, vorher };
+    if (m.ok) return { ok: true, vorher };
+    if (m.d?.code === 40032) return { ok: false, grund: "nicht im Sprachkanal" };
+    if (m.d?.code === 10007) return { ok: false, grund: "ist nicht auf dem Discord-Server" };
+    return { ok: false, grund: m.status === 403 ? await this.discordRechte(kanal) : `Discord-Fehler ${m.status}${m.d?.code ? ` (${m.d.code})` : ""}` };
+  }
+  // Discord sagt bei 403 nicht, was fehlt: Rechte des Bots im Leitstellen-Kanal selbst nachrechnen
+  async discordRechte(kanal) {
+    const g = this.env.DISCORD_GUILD, ich = await this.discordApi("GET", "/users/@me");
+    if (!ich.ok) return `Discord-Fehler ${ich.status}: Bot-Token prüfen`;
+    const [rr, mm, kk] = await Promise.all([this.discordApi("GET", `/guilds/${g}/roles`), this.discordApi("GET", `/guilds/${g}/members/${ich.d.id}`), this.discordApi("GET", `/channels/${kanal}`)]);
+    const bot = `Bot „${ich.d.username}“`;
+    if (!rr.ok || !mm.ok) return `${bot} ist nicht auf dem Server aus DISCORD_GUILD`;
+    const meine = mm.d.roles || [], basis = rr.d.filter(x => x.id === g || meine.includes(x.id)).reduce((x, y) => x | BigInt(y.permissions), 0n), ow = kk.d?.permission_overwrites || [];
+    const kanalText = kk.ok ? `Kanal „${kk.d.name}“` : "Leitstellen-Kanal", alles = !!(basis & 8n);
+    if (!kk.ok) return kk.status === 404 ? "Kanal aus DISCORD_KANAL gibt es nicht" : `${bot} darf den ${kanalText} nicht sehen (Recht „Kanal ansehen“)`;
+    let x = basis;
+    for (const l of [ow.filter(o => o.id === g), ow.filter(o => o.type === 0 && o.id !== g && meine.includes(o.id)), ow.filter(o => o.type === 1 && o.id === ich.d.id)]) {
+      let d = 0n, a = 0n; for (const o of l) { d |= BigInt(o.deny); a |= BigInt(o.allow); } x = (x & ~d) | a;
+    }
+    const fehlt = alles ? [] : [[10n, "Kanal ansehen"], [20n, "Verbinden"], [24n, "Mitglieder verschieben"]].filter(([bit]) => !(x & (1n << bit))).map(y => `„${y[1]}“`);
+    return fehlt.length ? `${bot} fehlt im ${kanalText} das Recht ${fehlt.join(" und ")}` : `${bot} fehlt im jetzigen Sprachkanal der Person „Kanal ansehen“, „Verbinden“ oder „Mitglieder verschieben“`;
   }
   async discordHolen(w, disponent) {
     if (!this.discordBereit()) return { text: "Discord nicht eingerichtet" };
@@ -911,7 +932,7 @@ export class BotZugang extends WorkerEntrypoint {
     if (!BOT_WEGE.some(([m, r]) => m === req.method && r.test(pfad))) return json({ message: "nicht erlaubt" }, 405);
     const token = String(this.env.DISCORD_TOKEN || "").trim();
     if (!token) return json({ message: "DISCORD_TOKEN fehlt im Worker ibis-echtzeit" }, 401);
-    const h = { Authorization: "Bot " + token, "Content-Type": "application/json", "User-Agent": "N-Bus-Bewerbung (nbus-bewerbung, 1)" };
+    const h = { Authorization: "Bot " + token, "Content-Type": "application/json", "User-Agent": "DiscordBot (https://spottingmg.github.io/nbusexpert/, 1)" };
     const grund = req.headers.get("X-Audit-Log-Reason");
     if (grund) h["X-Audit-Log-Reason"] = grund;
     return fetch((this.env.DISCORD_API || "https://discord.com/api/v10") + pfad, { method: req.method, headers: h, body: req.method === "POST" ? await req.text() : undefined });
