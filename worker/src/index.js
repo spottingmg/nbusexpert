@@ -32,6 +32,9 @@
 //      in der Antwort von /server/melden, die IVU zeigt dann den Lautsprecher
 // Secrets in den Einstellungen des Workers: TOKEN (Roblox) und ADMIN (Hauptpasswort; fehlt es, gilt TOKEN)
 // GET/POST /discord (Admin)           -> Verknüpfungen Fahrer (Roblox) / Disponent (Website-Name) -> Discord-ID
+// POST /nachrichten (angemeldet)  { an: "alle" | "linie:31" | Wagen, text } -> Meldung in die Mailbox der IVU | { erledigt: id }
+//      Ins Spiel über /server/melden: Antwort post = [{ id, fahrzeug, text, von, zeit }] bis zur Bestätigung;
+//      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
 //   Beim Annehmen verschiebt der Worker den Fahrer (und den Disponenten) mit dem Bot-Token in den Leitstellen-Kanal,
@@ -402,7 +405,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
-      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, empfangen: jetzt,
+      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, empfangen: jetzt,
       teams: (Array.isArray(d.teams) ? d.teams : []).slice(0, 60).map(t => text(t, 60)),
       spieler: (Array.isArray(d.spieler) ? d.spieler : []).slice(0, 200).map(p => ({ id: text(p.id, 20), name: text(p.name, 40), anzeige: text(p.anzeige, 40), team: text(p.team, 60), darf: typeof p.darf === "boolean" ? p.darf : null })),
     };
@@ -420,7 +423,57 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     a.funk = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => w.status === "angenommen" && jetzt - w.zeit < 3 * 3600 * 1000 && this.gleicherServer(w.server, id))
       .map(w => ({ id: w.id, fahrzeug: w.Fahrzeug, art: w.Art || "sprechwunsch", disponent: w.disponent }));
+    Object.assign(a, await this.postSpiel(id, d));
     return json(a);
+  }
+  // ===== Mailbox der IVU: Meldungen der Leitstelle an Fahrer und Meldungen der Fahrer an die Leitstelle
+  async postLesen() { return this.postListe ||= (await this.ctx.storage.get("post")) || []; }
+  async postSichern() {
+    const jetzt = Date.now();
+    this.postListe = this.postListe.filter(m => jetzt - m.zeit < 12 * 3600 * 1000).slice(-300);
+    await this.ctx.storage.put("post", this.postListe);
+  }
+  async postSpiel(id, d) {
+    if (d.post !== true) return {};
+    const liste = await this.postLesen(), jetzt = Date.now(), ok = []; let neu = false;
+    for (const x of (Array.isArray(d.postStand) ? d.postStand : []).slice(0, 100)) {
+      const m = liste.find(y => y.id === String(x?.id) && y.ri === "an" && this.gleicherServer(y.server, id));
+      if (!m || m.stand === "gelesen" || m.stand === x.stand || !["zugestellt", "gelesen"].includes(x.stand)) continue;
+      m.stand = x.stand; if (x.stand === "gelesen") m.gelesenUm = jetzt; neu = true;
+    }
+    for (const x of (Array.isArray(d.postNeu) ? d.postNeu : []).slice(0, 20)) {
+      const mid = String(x?.id || "").slice(0, 60), text = String(x?.text || "").trim().slice(0, 200), fz = String(x?.fahrzeug || "").slice(0, 20);
+      if (!mid) continue;
+      ok.push(mid);
+      if (!text || !fz || liste.some(m => m.id === mid)) continue; // kam schon an, nur die Bestätigung ging verloren
+      const f = Object.hasOwn(this.fahrzeuge, fz) ? this.fahrzeuge[fz] : {}, m = { id: mid, ri: "von", Fahrzeug: fz, server: id, text, zeit: jetzt, stand: "offen" };
+      for (const k of ["Linie", "Kurs", "Fahrer", "FahrerNr"]) if (f[k] != null) m[k] = f[k];
+      liste.push(m); neu = true;
+    }
+    if (neu) await this.postSichern();
+    return { postOk: ok, post: this.postListe.filter(m => m.ri === "an" && m.stand === "gesendet" && this.gleicherServer(m.server, id)).map(m => ({ id: m.id, fahrzeug: m.Fahrzeug, text: m.text, von: m.von, zeit: Math.floor(m.zeit / 1000) })) };
+  }
+  async nachrichten(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    const d = await req.json().catch(() => ({})), liste = await this.postLesen(), jetzt = Date.now();
+    if (d.erledigt) {
+      const m = liste.find(x => x.id === String(d.erledigt) && x.ri === "von");
+      if (!m) return json({ fehler: "Meldung nicht gefunden" }, 404);
+      Object.assign(m, { stand: "erledigt", erledigtVon: s.name });
+      await this.postSichern();
+      return json({ ok: true });
+    }
+    const text = String(d.text || "").trim().slice(0, 200), an = String(d.an || "");
+    if (!text) return json({ fehler: "Bitte einen Text eingeben" }, 400);
+    const ziele = Object.entries(this.fahrzeuge).filter(([n, f]) => jetzt - f.empfangen < GUELTIG_MS && (an === "alle" || (an.startsWith("linie:") ? String(f.Linie) === an.slice(6) : n === an)));
+    if (!ziele.length) return json({ fehler: an === "alle" || an.startsWith("linie:") ? "Gerade ist kein passender Wagen angemeldet" : "Dieser Wagen meldet sich gerade nicht" }, 404);
+    const gruppe = crypto.randomUUID().slice(0, 8), bereit = f => Object.entries(this.server || {}).some(([k, v]) => v.post && jetzt - v.empfangen < 40 * 1000 && this.gleicherServer(k, f.server));
+    let ohne = 0;
+    ziele.forEach(([n, f], i) => { if (!bereit(f)) ohne++; liste.push({ id: gruppe + "-" + i, gruppe, an, ri: "an", Fahrzeug: n, server: f.server, text, zeit: jetzt, von: s.name, stand: "gesendet" }); });
+    await this.postSichern();
+    return json({ ok: true, wagen: ziele.length, ohne });
   }
   async serverAdmin(req) {
     const s = await this.sitzung(req);
@@ -480,7 +533,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       fahrzeuge[n] = { ...rest, stehtSek: Math.round((jetzt - (bewegtUm || jetzt)) / 1000), alter: Math.round((jetzt - empfangen) / 1000) };
     }
     const wuensche = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => jetzt - w.zeit < 3 * 3600 * 1000);
-    return json({ fahrzeuge, sprechwuensche: wuensche, online: this.onlineListe(), ich: s.name });
+    return json({ fahrzeuge, sprechwuensche: wuensche, post: (await this.postLesen()).filter(m => jetzt - m.zeit < 12 * 3600 * 1000).map(({ server, ...m }) => m), online: this.onlineListe(), ich: s.name });
   }
   async sprechwunsch(req, pfad) {
     let liste = (await this.ctx.storage.get("sprechwuensche")) || [];
@@ -892,6 +945,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/dienstplan") return this.dienstplan(req);
     if (pfad === "/server/melden") return this.serverMelden(req);
     if (pfad === "/server") return this.serverAdmin(req);
+    if (pfad === "/nachrichten") return this.nachrichten(req);
     if (pfad === "/" || pfad === "/datenzentrale") return this.infoSeite();
     if (pfad === "/echtzeit") {
       const jetzt = Date.now();
@@ -968,7 +1022,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
