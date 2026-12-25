@@ -176,12 +176,14 @@ section[hidden]{display:none}
     </div>
     <div class="rechts">
       <div class="vbkopf" id="vbKopf" hidden>
-        <button type="button" class="zurueck" id="zurAb"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Abfahrten</button>
+        <button type="button" class="zurueck" id="zurAb"><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span id="zurAbText">Abfahrten</span></button>
         <h2>Verbindungen</h2>
       </div>
       <div id="panelAb">
         <button type="button" class="zurueck" id="zurVb" hidden><svg class="ico s16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Zur Verbindung</button>
-        <h2 class="tafel-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 13h16M8 16h1m6 0h1M7 19v2m10-2v2M4 7h16"/></svg>Abfahrtstafel</h2><div class="abform">
+        <h2 class="tafel-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 13h16M8 16h1m6 0h1M7 19v2m10-2v2M4 7h16"/></svg><span id="abArtTitel">Abfahrtstafel</span></h2>
+        <div class="seg tafelart" role="group" aria-label="Abfahrten oder Ankünfte"><button type="button" id="artAb" aria-pressed="true">Abfahrten</button><button type="button" id="artAn" aria-pressed="false">Ankünfte</button></div>
+        <div class="abform">
           <div class="fld"><label for="abHst">Haltestelle</label><select id="abHst"></select></div>
           <div class="fld"><label for="abSteig">Steig</label><select id="abSteig"><option value="">Alle</option></select></div>
           <div class="fld"><label for="abDatum">Datum</label><input id="abDatum" type="date"></div>
@@ -200,7 +202,7 @@ section[hidden]{display:none}
 
 <style>
 .vbkopf{display:flex;align-items:center;gap:12px;margin-bottom:16px}.vbkopf h2{font-size:20px}
-.vbkopf[hidden]{display:none}
+.vbkopf[hidden]{display:none}.seg.tafelart{flex-wrap:nowrap;gap:0;margin:0 0 14px;max-width:360px}
 .zurueck{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;color:var(--mut);font-size:14px}.zurueck:hover{color:var(--ink);border-color:var(--mut)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
 .tabs button{height:44px;padding:0 4px;margin-right:16px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;cursor:pointer;font-weight:500;font-size:15px;color:var(--mut)}
@@ -1638,7 +1640,7 @@ function vbPlan(legs) {
 let vbZurueck = null; // von dort zurück zur selben Stelle der Verbindung
 function vbAbfahrten(st, t, fokus) {
   vbZurueck = { fokus, y: scrollY };
-  $("abHst").value = st; steigeFuellen(); abMehr = 12;
+  tafelArtSetzen("ab"); $("abHst").value = st; steigeFuellen();
   $("abDatum").value = nrTag(heute() + Math.floor(t / 1440)); $("abZeit").value = hm(t);
   $("abJetzt").setAttribute("aria-pressed", "false");
   tab("ab"); $("zurVb").hidden = false; $("zurVb").focus({ preventScroll: true }); $("zurVb").scrollIntoView({ block: "start" });
@@ -1736,8 +1738,21 @@ function hstAuswahl() {
   $("abHst").value = ST[alt] ? alt : namen[0]?.id || "";
 }
 function steigeFuellen() { const s = ST[$("abHst").value]; if (!s) return; $("abSteig").innerHTML = `<option value="">Alle</option>` + Object.keys(s.plat).map(p => `<option value="${esc(p)}">Steig ${esc(p)}</option>`).join(""); }
+let tafelArt = "ab"; // "ab" = Abfahrten, "an" = Ankünfte
+function tafelArtSetzen(art) {
+  tafelArt = art; abMehr = 12;
+  $("artAb").setAttribute("aria-pressed", String(art === "ab")); $("artAn").setAttribute("aria-pressed", String(art === "an"));
+  $("abArtTitel").textContent = art === "an" ? "Ankunftstafel" : "Abfahrtstafel"; $("zurAbText").textContent = art === "an" ? "Ankünfte" : "Abfahrten";
+}
+$("artAb").onclick = () => { tafelArtSetzen("ab"); zeigeTafel(); };
+$("artAn").onclick = () => { tafelArtSetzen("an"); zeigeTafel(); };
+// Abweichung der Ankunft in ganzen Minuten; früher ankommen ist erlaubt
+function progAn(f, i, e) {
+  const r = rtZeit(f, i, "an", e);
+  return r ? Math.floor(Math.round(r.t * 60) / 60) - f.halte[i].an : null;
+}
 function zeigeTafel() {
-  const id = $("abHst").value, steig = $("abSteig").value;
+  const art = tafelArt, an = art === "an", id = $("abHst").value, steig = $("abSteig").value;
   const gewaehlt = toMin($("abZeit").value), live = $("abJetzt").getAttribute("aria-pressed") === "true";
   const heuteD = nrTag(heute());
   if (live || !$("abDatum").value) $("abDatum").value = heuteD;
@@ -1751,35 +1766,38 @@ function zeigeTafel() {
   const rows = [];
   for (const tag of [0, 1440]) for (const f of FAHRTEN) f.halte.forEach((h, i) => {
     if (datum && tag && f.start >= BT_START) return; // anderer Tag: bis Betriebsschluss, nicht noch den Tag danach
-    if (h.st !== id || h.intern || h.ab == null || (steig && h.steig !== steig)) return;
-    if (!f.halte.slice(i + 1).some(x => x.st !== id && !x.intern)) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
-    const e = datum ? (frueher ? verlaufVon(f, tag ? folge : datum) : null) : tag ? null : echtzeitVon(f), pv = e ? prog(f, i, e) : null, v = pv ?? 0, ab = h.ab + tag;
+    if (h.st !== id || h.intern || (an ? h.an : h.ab) == null || (steig && h.steig !== steig)) return;
+    if (an) { // Ankunft: vorher muss es einen anderen Halt geben; doppelter Endhalt (Ausstieg, Aufstellplatz) zählt nur einmal
+      const davor = f.halte.slice(0, i).filter(x => !x.intern);
+      if (!davor.length || davor.at(-1).st === id) return;
+    } else if (!f.halte.slice(i + 1).some(x => x.st !== id && !x.intern)) return; // Endhalt steht doppelt im Fahrplan (Ausstieg, Aufstellplatz): keine Abfahrt
+    const e = datum ? (frueher ? verlaufVon(f, tag ? folge : datum) : null) : tag ? null : echtzeitVon(f), pv = !e ? null : an ? progAn(f, i, e) : prog(f, i, e), v = pv ?? 0, ab = (an ? h.an : h.ab) + tag;
     if (ab + v < t - 0.5) return;
     // Echtzeit auch für schon abgefahrene Fahrten (Ist-Zeit), wenn eine frühere Uhrzeit gewählt ist
     const entfaellt = (!tag && mitTag(datum, () => stoerung(f)).ausfall) ? "fällt aus" : mitTag(datum, () => haltStatus(f, i)) === "Entfall" ? "! Halt entfällt" : null;
-    rows.push({ f, i, h, ab, e, v: entfaellt ? 0 : v, pv: entfaellt ? null : pv, tag, rt: !!e && pv != null && !entfaellt, weg: !!e && !entfaellt && (e.beendet || i < e.Station), entfaellt,
+    rows.push({ f, i, h, ab, e, v: entfaellt ? 0 : v, pv: entfaellt ? null : pv, tag, rt: !!e && pv != null && !entfaellt, weg: !!e && !entfaellt && (e.beendet || i < e.Station || (an && !!rtZeit(f, i, "an", e)?.echt)), entfaellt,
       sonder: !entfaellt && !!(e && e.Ersetzt && i >= (+e.Ersetzt.EntfallAb || 0)), sonderWagen: e?.Ersetzt ? e.Fahrzeug : null });
     // doppelt angemeldet: beim Wagen, der länger unterwegs war, entfällt der Halt (der neue fährt als Sonderfahrt)
     if (e && e.Ersetzt && i >= (+e.Ersetzt.EntfallAb || 0)) rows.push({ f, i, h, ab, e, v: 0, pv: null, tag, rt: false, weg: false, entfaellt: "! Halt entfällt", wagen: e.Ersetzt.Fahrzeug });
   });
   rows.sort((a, b) => a.ab + a.v - (b.ab + b.v));
   const top = rows.slice(0, datum ? abMehr : 12);
-  if (!top.length) { $("tafel").innerHTML = `<div class="empty"><h3>Keine Abfahrten</h3>${datum ? "An diesem Tag fährt hier ab der gewählten Zeit kein Bus mehr ab." : "An dieser Haltestelle fährt heute und morgen kein Bus ab."}</div>`; return; }
+  if (!top.length) { $("tafel").innerHTML = `<div class="empty"><h3>Keine ${an ? "Ankünfte" : "Abfahrten"}</h3>${datum ? `An diesem Tag ${an ? "kommt hier ab der gewählten Zeit kein Bus mehr an" : "fährt hier ab der gewählten Zeit kein Bus mehr ab"}.` : `An dieser Haltestelle ${an ? "kommt heute und morgen kein Bus an" : "fährt heute und morgen kein Bus ab"}.`}</div>`; return; }
   const steigHtml = (sg, r) => sg.alt != null ? `<span class="stneu">${esc(sg.steig)}</span><span class="stalt">${esc(sg.alt)}</span>` : esc(r.h.steig);
   const ohneEz = frueher && !rows.some(r => r.e);
-  const hinweis = !datum ? "" : frueher && VERLAUF[datum] === null ? "Die gespeicherte Echtzeit ist gerade nicht erreichbar. Angezeigt werden die Planzeiten." : ohneEz ? "Für diese Abfahrten ist keine Echtzeit gespeichert. Angezeigt werden die Zeiten aus dem aktuellen Fahrplan." : "";
-  $("tafel").innerHTML = (hinweis ? `<p class="abhin">${hinweis}</p>` : "") + `<div class="brow head"><span>Abfahrt</span><span>Linie</span><span>Ziel</span><span class="st">Steig</span><span class="in"></span></div>` +
+  const hinweis = !datum ? "" : frueher && VERLAUF[datum] === null ? "Die gespeicherte Echtzeit ist gerade nicht erreichbar. Angezeigt werden die Planzeiten." : ohneEz ? `Für diese ${an ? "Ankünfte" : "Abfahrten"} ist keine Echtzeit gespeichert. Angezeigt werden die Zeiten aus dem aktuellen Fahrplan.` : "";
+  $("tafel").innerHTML = (hinweis ? `<p class="abhin">${hinweis}</p>` : "") + `<div class="brow head"><span>${an ? "Ankunft" : "Abfahrt"}</span><span>Linie</span><span>${an ? "Von" : "Ziel"}</span><span class="st">Steig</span><span class="in"></span></div>` +
     top.map((r, k) => {
       const min = Math.round(r.ab + r.v - nun), sg = mitTag(datum, () => steigHeute(r.f, r.i)), echt = !datum && r.rt && !!RT[r.f.id];
       const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.f.ring ? "Ringlinie" : "", r.tag ? (datum ? esc(arTagText(folge)) : "morgen") : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
       const rechts = r.entfaellt ? `<span class="weg">${esc(r.entfaellt.replace(/^! /, ""))}</span>`
         : datum ? (r.rt ? vText(r.pv) : "–")
-        : r.weg ? "abgefahren"
+        : r.weg ? (an ? "angekommen" : "abgefahren")
         : (echt ? lastIcon(RT[r.f.id]) : "") + (min < 0 ? "" : min === 0 ? `<span class="rt">sofort</span>` : min < 60 ? `<span class="cd">${min}</span> Min` : `<span class="cd">${hm(r.ab + r.v)}</span>`);
-      return `<div class="brow${r.weg && !datum ? " weg1" : ""}" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? (x => r.tag && x ? { ...x, t: x.t + r.tag } : x)(rtZeit(r.f, r.i, "ab", r.e)) : null, "ab")}</span><span>${linieBadge(r.f.L)}</span><span class="z"><span class="zn">${esc(zielAb(r.f, r.i))}${r.tag || datum ? "" : iKnopf(r.f)}</span><span class="zm">${meta}</span></span><span class="st"><span class="stb">${steigHtml(sg, r)}</span></span><span class="in">${rechts}</span></div>`;
-    }).join("") + (rows.length > top.length && datum ? `<button type="button" class="abmehr" id="abMehr">Spätere Abfahrten</button>` : "");
+      return `<div class="brow${r.weg && !datum ? " weg1" : ""}" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? (x => r.tag && x ? { ...x, t: x.t + r.tag } : x)(rtZeit(r.f, r.i, art, r.e)) : null, art)}</span><span>${linieBadge(r.f.L)}</span><span class="z"><span class="zn">${esc(an ? ST[r.f.halte.find(x => !x.intern).st].lang : zielAb(r.f, r.i))}${r.tag || datum ? "" : iKnopf(r.f)}</span><span class="zm">${meta}</span></span><span class="st"><span class="stb">${steigHtml(sg, r)}</span></span><span class="in">${rechts}</span></div>`;
+    }).join("") + (rows.length > top.length && datum ? `<button type="button" class="abmehr" id="abMehr">Spätere ${an ? "Ankünfte" : "Abfahrten"}</button>` : "");
   if ($("abMehr")) $("abMehr").onclick = () => { abMehr += 12; zeigeTafel(); };
-  $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, r.i, r.f.halte.length - 1, r.wagen ? "alt" : "neu", undefined, datum && (r.tag ? folge : datum)); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
+  $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, an ? 0 : r.i, an ? r.i : r.f.halte.length - 1, r.wagen ? "alt" : "neu", undefined, datum && (r.tag ? folge : datum)); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
 }
 let abMehr = 12;
 // gespeicherte Echtzeit vergangener Betriebstage holen (beendete Tage ändern sich nicht mehr und bleiben im Speicher)
@@ -3803,7 +3821,7 @@ function kopfPruefen() {
 addEventListener("resize", kopfPruefen);
 function route() {
   if (location.hash !== location.hash.toLowerCase()) history.replaceState(null, "", location.hash.toLowerCase()); // #Linien = #linien
-  if (location.hash === "#abfahrten") { history.replaceState(null, "", "#suche"); tab("ab"); }
+  if (location.hash === "#abfahrten" || location.hash === "#ankuenfte") { tafelArtSetzen(location.hash === "#ankuenfte" ? "an" : "ab"); history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
   if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
