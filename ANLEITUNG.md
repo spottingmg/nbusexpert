@@ -52,8 +52,7 @@ Die mit 🔒 trägst du als Typ **Secret** ein, die anderen als **Text**.
 | `FRONTEND_ORIGIN` | `https://spottingmg.github.io` |
 | `FRONTEND_URL` | `https://spottingmg.github.io/nbusexpert/bewerbung.html` |
 | `ADMIN_URL` | `https://spottingmg.github.io/nbusexpert/bewerbung-admin.html` |
-| `ADMIN_DISCORD_IDS` | Discord-IDs der Auswerter, mit Komma getrennt (Discord: Entwicklermodus an → Rechtsklick auf Namen → „ID kopieren“) |
-| `ADMIN_ROLE_IDS` | *(optional)* Rollen-IDs, z. B. deiner Leitstellen- oder Admin-Rolle. Wer eine davon hat, darf auswerten. |
+| `ADMIN_ROLLEN` | Rollen-IDs, mit Komma getrennt (steht in `wrangler.toml`). Wer eine davon hat, ist Admin. |
 | 🔒 `SESSION_SECRET` | eine lange zufällige Zeichenkette (mindestens 40 Zeichen, z. B. aus einem Passwortgenerator) |
 | 🔒 `SAPLING_API_KEY` | *(optional)* Schlüssel für die KI-Prüfung, siehe Schritt 6 |
 | `MIN_ACCOUNT_DAYS` | *(optional)* z. B. `14`: Discord- und Roblox-Accounts müssen so viele Tage alt sein. Leer = nur ein Hinweis fürs Team. |

@@ -305,8 +305,8 @@ async function authCallback(req, env, url, ctx) {
   const name = (user.global_name ? `${user.global_name} (@${user.username})` : "@" + user.username).slice(0, 80);
   let isAdmin = 0;
   if (mode === "admin" || mode === "intern") {   // intern = Anmeldung auf der internen Auskunft (gleiche Admin-Liste)
-    const ids = list(env.ADMIN_DISCORD_IDS), roles = [...list(env.ADMIN_ROLLEN), ...list(env.ADMIN_ROLE_IDS)]; // ADMIN_ROLLEN: wrangler.toml, ADMIN_ROLE_IDS: optional in Cloudflare
-    isAdmin = ids.includes(user.id) || (member && (member.roles || []).some(r => roles.includes(r))) ? 1 : 0;
+    const roles = list(env.ADMIN_ROLLEN); // nur nach Discord-Rolle, siehe wrangler.toml
+    isAdmin = (member?.roles || []).some(r => roles.includes(r)) ? 1 : 0;
     if (!isAdmin) { await audit(env, user.id, "admin_denied", null, name); return back(mode, { error: "keinadmin" }); }
   } else if (mode === "link") {
     if (!member) return htmlPage("Nicht auf dem Server", `Du musst zuerst dem N-Bus-Discord-Server beitreten.`, false);

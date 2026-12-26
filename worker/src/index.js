@@ -14,7 +14,7 @@
 // GET  /wegpunkte (alle)               -> { wegpunkte: { Linie: { "VON>NACH": [[x, z], …] } } } Wegpunkte der Linienwege auf der Karte
 // POST /wegpunkte (angemeldet)         -> { linie, wege: { "VON>NACH": [[x, z], …] } } ersetzt alle Wegpunkte dieser Linie
 // POST /login/discord { token }      -> { token, name, rolle }  token = Admin-Anmeldung vom Bewerbungs-Worker (Discord, mode=intern),
-//      wird über die Service-Bindung BEWERBUNG geprüft. Wer dort Admin ist (ADMIN_DISCORD_IDS / ADMIN_ROLE_IDS), darf hier rein.
+//      wird über die Service-Bindung BEWERBUNG geprüft. Wer dort Admin ist (Discord-Rollen in ADMIN_ROLLEN), darf hier rein.
 // POST /login     (alt, abgeschaltet)  -> Anmeldung mit Passwort gibt es nicht mehr
 // POST /logout    (angemeldet)         -> Sitzung beenden
 // GET  /nutzer    (Admin)              -> erlaubte Nutzernamen;  POST /nutzer { neu: name } oder { loeschen: name }
