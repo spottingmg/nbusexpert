@@ -103,6 +103,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#meldungen">Meldungen</a>
     <a href="#neuigkeiten">Neuigkeiten</a>
     <a href="fahrer-werden/">Fahrer werden</a>
+    <a href="#shifts" id="navShifts" hidden>Shifts</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="#server" id="navSrv" hidden>Server</a>
     <a href="#personal" id="navPers" hidden>Personal</a>
@@ -571,9 +572,26 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
     <label class="fld"><span>Kopieren als</span><select id="persForm"><option value="komma">mit Komma getrennt</option><option value="zeile">eine pro Zeile</option><option value="lua">Lua-Tabelle</option></select></label>
     <button type="button" class="srvknopf frei" id="persIds">Roblox-IDs kopieren</button><button type="button" class="srvknopf" id="persNamen">Roblox-Namen kopieren</button><button type="button" class="srvknopf" id="persNeu">Aus Discord aktualisieren</button>
   </div>
+  <div class="srvlock" id="persZugang" hidden></div>
   <p class="hint" id="persStatus" role="status"></p>
   <div id="persHinweis"></div>
   <ul id="persListe"></ul>
+</section>
+
+<style>
+.shift{border-top:1px solid var(--line);padding:20px 0 24px}.shift .srvkopf{margin-bottom:14px}.shift .srvkopf p{margin:4px 0 0;color:var(--mut);font-size:15px}
+.shift .dein{border-left:3px solid var(--gruen);background:var(--panel);padding:12px 14px;margin:0 0 14px}
+.shift .leute{margin:0 0 14px;font-size:15px;overflow-wrap:anywhere}.shift .leute span{color:var(--mut)}
+.shift summary{min-height:44px;display:grid;grid-template-columns:52px 110px minmax(0,1fr) minmax(0,1fr);gap:4px 14px;align-items:center;cursor:pointer;padding:8px 0;list-style:none}.shift summary::-webkit-details-marker{display:none}
+.shift summary>*{overflow-wrap:anywhere}.shift summary .m{color:var(--mut);font-size:14px}.shift details{border-top:1px solid var(--line)}.shift details.ich summary{font-weight:700}
+.shift .ddet{padding-bottom:12px}
+@media(max-width:700px){.shift summary{grid-template-columns:44px minmax(0,1fr) auto}.shift summary .m{grid-column:2/-1;grid-row:2}}
+</style>
+<section id="v-shifts" hidden>
+  <h1 class="title">Shifts</h1>
+  <p class="sub">Hier meldest du dich für Shifts an und siehst die Dienstpläne. Tippe auf einen Dienst, um den ganzen Ablauf zu sehen.</p>
+  <p class="hint" id="shStatus" role="status"></p>
+  <div id="shListe"></div>
 </section>
 
 <section id="v-dienstplan" hidden>
@@ -607,6 +625,8 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   </div><div class="dpleiste dpbox">
     <label class="fld"><span>Spielserver</span><select id="dpServer"></select></label>
     <button type="button" class="klein" id="dpZuweisen">Server zuweisen</button>
+  </div><div class="dpleiste dpbox"><p class="hint" id="dpFreiText" style="flex:1 1 260px;margin:0"></p>
+    <button type="button" class="klein" id="dpEinteilen" hidden>Angemeldete einteilen</button><button type="button" class="klein" id="dpFrei">Für Fahrer freigeben</button>
   </div></div>
   <p id="dpStatus" class="hint" role="status"></p>
   <div id="dpErgebnis"></div>
@@ -843,7 +863,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ad p[data-t]{white-space:pre-line}
 .adaus .ad,.adaus .titem:has([data-tk^="ad."]),.adaus .fslot:has([data-fplatz="ad.bild"]){display:none!important}
-main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad{display:none}
+main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad,main:has(#v-shifts:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
 <aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
@@ -2220,13 +2240,17 @@ const ART = { Stoerungen: "Störung", Baustellen: "Baustelle", Steigaenderungen:
 // Der kommt mit #token=… zurück, der Echtzeit-Worker prüft ihn und gibt eine eigene Sitzung (30 Tage) zurück.
 const BEW = "https://nbus-bewerbung.spottingmg.workers.dev";
 let admin = null; // { name, token, rolle }
+let SH = null; // Antwort von /shifts
+let fahrer = null; // Anmeldung als Fahrer (nur lesen, Seite „Shifts“): { name, token }
+try { const a = JSON.parse(localStorage.getItem("nbus-fahrer") || "null"); if (a && a.token) fahrer = a; } catch (e) {}
 try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a && a.token) admin = a; } catch (e) {}
 try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
 function adminAnzeigen() {
   const an = !!admin;
-  $("anmKnopf").textContent = an ? `Admin: ${admin.name} – Abmelden` : "Anmelden";
-  $("navAnm").textContent = an ? `Abmelden (${admin.name})` : "Anmelden";
-  $("anmKnopf").classList.toggle("an", an);
+  const wer = admin || fahrer;
+  $("anmKnopf").textContent = wer ? `${an ? "Admin: " : ""}${wer.name} – Abmelden` : "Anmelden";
+  $("navAnm").textContent = wer ? `Abmelden (${wer.name})` : "Anmelden";
+  $("anmKnopf").classList.toggle("an", !!wer); $("navShifts").hidden = !wer; if (!wer) { SH = null; if (location.hash === "#shifts") location.hash = "#karte"; }
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = true; // Nutzernamen gibt es mit Discord-Anmeldung nicht mehr
@@ -2240,10 +2264,11 @@ function adminAnzeigen() {
 }
 $("navAnm").onclick = e => { e.preventDefault(); $("anmKnopf").click(); };
 $("anmKnopf").onclick = () => {
-  if (admin) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + admin.token } }).catch(() => {}); admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} adminAnzeigen(); return; }
+  if (admin || fahrer) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + (admin || fahrer).token } }).catch(() => {}); admin = fahrer = null; try { localStorage.removeItem("nbus-admin"); localStorage.removeItem("nbus-fahrer"); } catch (e) {} adminAnzeigen(); return; }
   try { sessionStorage.setItem("nbus-zurueck", location.hash || "#suche"); } catch (e) {}
   location.href = BEW + "/auth/discord?mode=intern";
 };
+const KEIN_ZUGANG = "Anmelden können sich Fahrer ab der Probezeit und das Team. Dein Discord-Account hat dafür keine passende Rolle auf unserem Server.";
 function anmHinweis(t) { $("anmStatus").textContent = t; if (!$("anmDlg").open) $("anmDlg").showModal(); }
 // Rückkehr von der Discord-Anmeldung: #token=… bzw. #error=…
 {
@@ -2253,14 +2278,15 @@ function anmHinweis(t) { $("anmStatus").textContent = t; if (!$("anmDlg").open) 
     try { ziel = sessionStorage.getItem("nbus-zurueck") || "#suche"; sessionStorage.removeItem("nbus-zurueck"); } catch (e) {}
     history.replaceState(null, "", location.pathname + location.search + ziel);
     const fehler = q.get("error");
-    if (fehler) setTimeout(() => anmHinweis(fehler === "keinadmin" ? "Dein Discord-Account ist nicht freigegeben. Frag einen Admin, ob er dich einträgt." : fehler === "abgebrochen" ? "Anmeldung abgebrochen." : "Die Anmeldung hat nicht geklappt. Bitte nochmal versuchen."), 0);
+    if (fehler) setTimeout(() => anmHinweis(fehler === "keinadmin" ? KEIN_ZUGANG : fehler === "abgebrochen" ? "Anmeldung abgebrochen." : "Die Anmeldung hat nicht geklappt. Bitte nochmal versuchen."), 0);
     else fetch(QUELLE + "/login/discord", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: q.get("token") }) })
       .then(async r => {
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) return anmHinweis(d.fehler === "keinadmin" ? "Dein Discord-Account ist nicht freigegeben." : "Die Anmeldung hat nicht geklappt (" + (d.fehler || r.status) + ").");
-        admin = { name: d.name, token: d.token, rolle: d.rolle };
-        try { localStorage.setItem("nbus-admin", JSON.stringify(admin)); } catch (e) {}
-        adminAnzeigen();
+        if (!r.ok) return anmHinweis(d.fehler === "keinadmin" ? KEIN_ZUGANG : "Die Anmeldung hat nicht geklappt (" + (d.fehler || r.status) + ").");
+        const a = { name: d.name, token: d.token, rolle: d.rolle }, f = d.rolle === "fahrer";
+        admin = f ? null : a; fahrer = f ? a : null;
+        try { localStorage.removeItem(f ? "nbus-admin" : "nbus-fahrer"); localStorage.setItem(f ? "nbus-fahrer" : "nbus-admin", JSON.stringify(a)); } catch (e) {}
+        adminAnzeigen(); if (f) location.hash = "#shifts";
       })
       .catch(() => anmHinweis("Worker nicht erreichbar."));
   }
@@ -3246,7 +3272,7 @@ function dienstInfo(d) {
   const lenk = stuecke.reduce((n, x) => n + x.ts.at(-1).an - x.ts[0].ab, 0);
   return { ts, stuecke, lenk, beginn, ende, dauer: ende - beginn, linien: ts.filter((t, k) => !k || ts[k - 1].linie !== t.linie).map(t => t.linie), abOrt: ts[0].von, endOrt: ts.at(-1).nach, hofAb, hofAn, leer: ts.filter(t => t.leer).length };
 }
-function alleFahrer() { return [...new Set([...(DP.discordFahrer || []), ...(DP.fahrer || [])])].sort((a, b) => a.localeCompare(b, "de")); }
+function alleFahrer() { return [...new Map([...(DP.discordFahrer || []), ...(DP.fahrer || []), ...dpGemeldet().map(m => m.roblox)].map(n => [n.toLowerCase(), n])).values()].sort((a, b) => a.localeCompare(b, "de")); }
 const dpLin = l => DB.Linien[l]?.LineText || l;
 const dpNr = t => t.extra ? `Route ${t.route}, ohne Nummer` : `Fahrt ${t.id}`;
 const dpWechselt = (v, t) => !!v && v.linie !== t.linie && v.art !== "ein";
@@ -3274,12 +3300,14 @@ function dpAblauf(d, i) {
   });
   return o;
 }
+const dpAblaufHtml = (d, i) => dpAblauf(d, i).map(({ t, hinweis }) => hinweis ? `<div class="dhin">${esc(hinweis)}</div>` : `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${t.art ? `<b>${dpArt(t)}</b> ` : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>${esc(dpNr(t))}</span></div>`).join("");
 const dpKurse = i => i.stuecke.map(s => s.u.kurs ? `Kurs ${s.u.kurs}` : s.u.id).filter((x, k, a) => x !== a[k - 1]);
 const linBadge = l => linieBadge(DB.Linien[l] || { LineText: l, LineColor: "#555", TextColor: "#fff" });
 function dpZeigen() {
   const ziel = $("dpErgebnis");
   $("dpSpeicherBox").hidden = !PLAN || !PLAN.dienste.length; $("dpKopie").hidden = $("dpLoeschen").hidden = !PLAN?.id; $("dpNeu").hidden = !PLAN;
   if (!PLAN) { ziel.innerHTML = `<div class="empty"><h3>Noch kein Plan für diesen Tag</h3>Zeitraum wählen und „Plan erstellen“ tippen.</div>`; return; }
+  dpFreigabe();
   if (!PLAN.dienste.length) { ziel.innerHTML = `<div class="empty"><h3>Keine Fahrten</h3>Im gewählten Zeitraum fährt keine Linie.</div>`; return; }
   const alleT = PLAN.umlaeufe.flatMap(u => u.fahrten), aVon = Math.floor((Math.min(...alleT.map(t => t.ab)) - 10) / 60) * 60, aBis = Math.ceil((Math.max(...alleT.map(t => t.an)) + 10) / 60) * 60;
   const o = PLAN.opt, span = aBis - aVon, pct = t => ((t - aVon) / span * 100).toFixed(3) + "%", br = (a, b) => Math.max(0.35, (b - a) / span * 100).toFixed(3) + "%";
@@ -3318,7 +3346,7 @@ function dpZeigen() {
     return `<div class="drow"><b>${i.d.id}</b><span>${hmx(i.beginn)}–${hmx(i.ende)}</span><span title="davon ${dauerText(i.lenk)} am Steuer">${dauerText(i.dauer)}</span><span>${esc(dpKurse(i).join(" → "))} ${i.linien.map(linBadge).join(" → ")}</span><span>${i.hofAb ? "Betriebshof (Ausfahrt)" : esc(halteName(i.abOrt))} → ${i.hofAn ? "Betriebshof (Einfahrt)" : esc(halteName(i.endOrt))}${i.leer ? ` – ${i.leer} Leerfahrt${i.leer > 1 ? "en" : ""}` : ""}</span>
       <select data-dfahrer="${i.d.id}" class="${konflikt.has(i.d.id) ? "konflikt" : ""}" aria-label="Fahrer für ${i.d.id}">${fahrerOpt(i.d.fahrer)}</select>
       <button type="button" class="auf" data-dauf="${i.d.id}" aria-label="Fahrten von ${i.d.id} anzeigen" aria-expanded="false">${IC.chev}</button>
-      <div class="ddet" hidden id="det-${i.d.id}">${dpAblauf(i.d, i).map(({ t, hinweis }) => hinweis ? `<div class="dhin">${esc(hinweis)}</div>` : `<div><span>${hmx(t.ab)}–${hmx(t.an)}</span><span>${linBadge(t.linie)}</span><span>${t.leer ? "Leerfahrt, dann " : ""}${t.art ? `<b>${dpArt(t)}</b> ` : ""}${esc(halteName(t.von))} → ${esc(halteName(t.nach))}</span><span>${esc(dpNr(t))}</span></div>`).join("")}</div></div>`;
+      <div class="ddet" hidden id="det-${i.d.id}">${dpAblaufHtml(i.d, i)}</div></div>`;
   }).join("")}</div>
   ${konflikt.size ? `<p class="weg" style="margin-top:8px">Rot: Fahrer ist zur selben Zeit in zwei Diensten.</p>` : ""}${busKonflikt.size ? `<p class="weg">Rot: Bus ist mehreren Umläufen zugeteilt.</p>` : ""}`;
   ziel.querySelectorAll("[data-lua]").forEach(b => b.onclick = async () => {
@@ -3335,8 +3363,25 @@ async function dpAnfrage(body, plan) {
   const r = await fetch(QUELLE + "/dienstplan" + (plan ? "?plan=" + encodeURIComponent(plan) : ""), body ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) } : { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
-  DP = { ...d, liste: d.liste || [] }; dpStamm(); dpPlanListe(); return d;
+  DP = { ...d, liste: d.liste || [] }; if (d.plan) DPM = { id: d.plan.id, wer: d.meldungen || [] }; dpStamm(); dpFreigabe(); dpPlanListe(); return d;
 }
+let DPM = { id: "", wer: [] }; // Anmeldungen der Fahrer zum geöffneten Plan
+const dpGemeldet = () => PLAN?.id && DPM.id === PLAN.id ? DPM.wer : [];
+function dpFreigabe() {
+  if (!PLAN) return; const p = DP.liste.find(x => x.id === PLAN.id), an = !!p?.oeff, M = dpGemeldet(), da = new Set(PLAN.dienste.map(d => (d.fahrer || "").toLowerCase())), offen = M.filter(m => !da.has(m.roblox.toLowerCase()));
+  $("dpFrei").textContent = an ? "Freigabe zurücknehmen" : "Für Fahrer freigeben";
+  $("dpFreiText").textContent = (an ? "Freigegeben: Fahrer sehen diesen Plan auf der Seite „Shifts“." : "Nicht freigegeben: Nur Admins sehen diesen Plan.") + (M.length ? ` Angemeldet (${M.length}): ${M.map(m => m.roblox).join(", ")}.` : an && PLAN.opt.shift ? " Noch niemand angemeldet." : "");
+  $("dpEinteilen").hidden = !offen.length || !PLAN.dienste.some(d => !d.fahrer);
+}
+$("dpFrei").onclick = async () => {
+  const an = !DP.liste.find(x => x.id === PLAN.id)?.oeff;
+  try { if (an && (dpUngespeichert || !PLAN.id)) await dpSichern(); await dpAnfrage({ freigabe: PLAN.id, wert: an }); $("dpStatus").textContent = an ? "Freigegeben. Fahrer sehen den Plan jetzt" : "Freigabe zurückgenommen"; } catch (e) { $("dpStatus").textContent = e.message; }
+};
+$("dpEinteilen").onclick = () => {
+  const da = new Set(PLAN.dienste.map(d => (d.fahrer || "").toLowerCase())), offen = dpGemeldet().filter(m => !da.has(m.roblox.toLowerCase()));
+  for (const d of PLAN.dienste) if (!d.fahrer && offen.length) d.fahrer = offen.shift().roblox;
+  dpGeaendert(); $("dpStatus").textContent = `Eingeteilt, noch nicht gespeichert${offen.length ? `. Kein Dienst mehr frei für: ${offen.map(m => m.roblox).join(", ")}` : ""}`;
+};
 const planTag = iso => { const [j, m, t] = String(iso || "").split("-"); return t ? `${t}.${m}.${j}` : ""; };
 const planTitel = p => `${planTag(p.datum)} – ${p.name || (p.shift ? "Shift" : "Betriebstag")}${p.shift && p.ab != null ? `, ${hmx(p.ab)}–${hmx(p.bis)}` : ""}`;
 const planOptionen = (liste, leer, wahl) => `<option value="">${leer}</option>` + liste.map(p => `<option value="${esc(p.id)}"${p.id === wahl ? " selected" : ""}>${esc(planTitel(p))}</option>`).join("");
@@ -3382,8 +3427,10 @@ function dpModus() { const s = $("dpModus").value === "shift"; document.querySel
 $("dpModus").onchange = dpModus; $("dpShift").onchange = $("dpDauer").onchange = dpShiftInfo; dpModus();
 $("dpErstellen").onclick = () => {
   if (PLAN && dpUngespeichert && PLAN.dienste.some(d => d.fahrer) && !confirm("Plan neu erstellen? Zugeteilte Fahrer und Busse sind noch nicht gespeichert und gehen verloren.")) return;
-  PLAN = $("dpModus").value === "shift" ? shiftBilden(shiftOptionen()) : planBilden(dpOptionen());
-  dpUngespeichert = true; $("dpName").value = ""; $("dpName").placeholder = PLAN.opt.shift ? "Shift " + hmx(PLAN.opt.von) : "Betriebstag"; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
+  const alt = PLAN, neu = $("dpModus").value === "shift" ? shiftBilden(shiftOptionen()) : planBilden(dpOptionen());
+  if (alt?.id && DP.liste.find(p => p.id === alt.id)?.oeff && alt.datum === neu.datum && !!alt.opt.shift === !!neu.opt.shift && neu.dienste.length && confirm("Soll der neue Plan den freigegebenen ersetzen? Die Anmeldungen der Fahrer bleiben dann erhalten. Bei „Abbrechen“ wird es ein eigener, zweiter Plan.")) neu.id = alt.id;
+  PLAN = neu;
+  dpUngespeichert = true; if (!PLAN.id) $("dpName").value = ""; $("dpName").placeholder = PLAN.opt.shift ? "Shift " + hmx(PLAN.opt.von) : "Betriebstag"; $("dpStatus").textContent = PLAN.dienste.length ? "Neu erstellt – noch nicht gespeichert" : "";
   dpZeigen(); dpPlanListe();
 };
 $("dpSpeichern").onclick = async () => {
@@ -3789,8 +3836,9 @@ $("adKnopf").onclick = async () => {
 function inhAdminZeigen() { adZeigen(); nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server", "personal"];
+const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server", "personal", "shifts"];
 // ===================== Personal: Discord-Rollen und Roblox-Accounts =====================
+let persZug = null; // geöffnete Auswahl der Rollen mit Fahrer-Zugang
 let PERS = null, persWahl = new Set(), persOffen = "";
 try { persWahl = new Set(JSON.parse(localStorage.getItem("nbus-personal") || "[]")); } catch (e) {}
 async function persLaden(neu) {
@@ -3809,6 +3857,7 @@ function persZeigen() {
   $("persRollen").innerHTML = `<button type="button" data-rolle="" aria-pressed="${!persWahl.size}">Alle ${PERS.personen.length}</button>` + PERS.rollen.map(r => `<button type="button" data-rolle="${esc(r.id)}" aria-pressed="${persWahl.has(r.id)}"><i style="background:${esc(r.farbe || "var(--mut)")}"></i>${esc(r.name)} ${r.zahl}</button>`).join("");
   $("persStatus").textContent = `${liste.length} ${liste.length === 1 ? "Person" : "Personen"}, ${ohne ? `${ohne} ohne Roblox-ID` : "alle mit Roblox-ID"}. Stand ${uhrVon(PERS.zeit)}`;
   $("persIds").disabled = $("persNamen").disabled = liste.length === ohne;
+  persZugZeigen();
   $("persHinweis").innerHTML = (PERS.gesperrt ? `<p class="srvwarn">Discord gibt dem Bot die Mitgliederliste nicht. Darum stehen hier nur Leute, die schon verknüpft sind. Zum Freischalten im Discord Developer Portal beim Bot unter „Bot“ den Schalter <b>Server Members Intent</b> einschalten und speichern, danach hier aktualisieren.</p>` : "")
     + (PERS.linksFehler ? `<p class="srvwarn">Die Accounts aus den Bewerbungen sind gerade nicht abrufbar, es können Roblox-IDs fehlen.</p>` : "");
   $("persListe").innerHTML = liste.map(p => `<li class="perszeile"><div><b>${esc(p.name)}</b><span class="m">@${esc(p.nutzer)}${p.rollen.length ? " – " + p.rollen.map(r => esc(R.get(r)?.name || "")).filter(Boolean).join(", ") : ""}</span></div>
@@ -3816,6 +3865,22 @@ function persZeigen() {
     ${p.konten.some(k => k.id) ? `<button type="button" class="klein" data-pid="${esc(p.id)}" aria-label="Roblox-ID von ${esc(p.name)} kopieren">ID kopieren</button>` : `<button type="button" class="klein" data-pvk="${esc(p.id)}" aria-expanded="${persOffen === p.id}">Verknüpfen</button>`}
     ${persOffen === p.id ? `<form data-pform="${esc(p.id)}"><input aria-label="Roblox-Benutzername von ${esc(p.name)}" placeholder="Roblox-Benutzername" maxlength="40" autocomplete="off"><button type="submit" class="klein an">Speichern</button></form>` : ""}</li>`).join("") || `<li class="perszeile"><span class="m">Niemand gefunden</span></li>`;
 }
+function persZugZeigen() {
+  const Z = PERS.zugang, namen = PERS.rollen.filter(r => Z.rollen.includes(r.id)).map(r => r.name), b = $("persZugang"); b.hidden = false;
+  b.innerHTML = `<div class="kopf"><span><b>Zugang für Fahrer</b><br>${namen.length ? `Shifts ansehen und sich anmelden dürfen: ${esc(namen.join(", "))}` : Z.auto ? "Keine Rolle mit „Probezeit“ im Namen gefunden. Bitte selbst wählen." : "Kein Fahrer hat Zugang"}</span><button type="button" class="srvknopf" data-zug="auf" aria-expanded="${!!persZug}">${persZug ? "Schließen" : "Rollen ändern"}</button></div>`
+    + (persZug ? `<div class="persrollen" role="group" aria-label="Rollen mit Zugang">${PERS.rollen.map(r => `<button type="button" data-zrolle="${esc(r.id)}" aria-pressed="${persZug.has(r.id)}"><i style="background:${esc(r.farbe || "var(--mut)")}"></i>${esc(r.name)} ${r.zahl}</button>`).join("")}</div><button type="button" class="srvknopf frei" data-zug="ok">Übernehmen</button>${Z.auto ? "" : ` <button type="button" class="srvknopf" data-zug="auto">Automatisch: ab Probezeit</button>`}` : "");
+}
+$("persZugang").onclick = async ev => {
+  const k = ev.target.closest("[data-zug],[data-zrolle]"); if (!k) return; const r = k.dataset.zrolle, z = k.dataset.zug;
+  if (r) { persZug.has(r) ? persZug.delete(r) : persZug.add(r); persZugZeigen(); $("persZugang").querySelector(`[data-zrolle="${CSS.escape(r)}"]`)?.focus(); return; }
+  if (z === "auf") { persZug = persZug ? null : new Set(PERS.zugang.rollen); persZugZeigen(); $("persZugang").querySelector('[data-zug="auf"]').focus(); return; }
+  k.disabled = true;
+  try {
+    const a = await fetch(QUELLE + "/personal", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify({ zugang: z === "auto" ? null : [...persZug] }) }), d = await a.json().catch(() => ({}));
+    if (!a.ok) throw new Error(d.fehler || "Fehler " + a.status);
+    PERS = d; persZug = null; persZeigen(); $("persStatus").textContent = "Zugang geändert";
+  } catch (e) { k.disabled = false; $("persStatus").textContent = "Zugang nicht geändert: " + e.message; }
+};
 async function persKopieren(text, zahl, was) {
   try { await navigator.clipboard.writeText(text); $("persStatus").textContent = `${zahl} ${zahl === 1 && was.endsWith("s") ? was.slice(0, -1) : zahl === 1 ? was.replace(/Namen$/, "Name") : was} kopiert`; }
   catch (e) { $("persHinweis").innerHTML = `<label class="fld"><span>Kopieren ist hier gesperrt, bitte von Hand markieren:</span><textarea readonly rows="4" style="width:100%">${esc(text)}</textarea></label>`; }
@@ -3844,6 +3909,52 @@ async function dcAnfragePers(body) {
   const r = await fetch(QUELLE + "/discord", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
 }
+// ===================== Shifts: freigegebene Dienstpläne für Fahrer (nur lesen, an- und abmelden) =====================
+const shPlaene = new Map(); // Plan-ID -> { gespeichert, plan } mit allen Fahrten
+async function shAnfrage(body, plan) {
+  const wer = admin || fahrer; if (!wer) throw new Error("nicht angemeldet");
+  const r = await fetch(QUELLE + "/shifts" + (plan ? "?plan=" + encodeURIComponent(plan) : ""), { ...(body ? { method: "POST", body: JSON.stringify(body) } : { cache: "no-store" }), headers: { Authorization: "Bearer " + wer.token, ...(body ? { "Content-Type": "application/json" } : {}) } }), d = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    if (admin) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} } else { fahrer = null; try { localStorage.removeItem("nbus-fahrer"); } catch (e) {} }
+    adminAnzeigen(); anmHinweis("Deine Anmeldung ist abgelaufen oder du hast keine passende Rolle mehr. Melde dich bitte neu an."); throw new Error("nicht angemeldet");
+  }
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  return d;
+}
+async function shLaden() {
+  if (!SH) $("shStatus").textContent = "Wird geladen …";
+  try { SH = await shAnfrage(); $("shStatus").textContent = ""; shZeigen(); } catch (e) { $("shStatus").textContent = "Shifts nicht abrufbar: " + e.message; }
+}
+const shIch = f => !!f && SH.konto.some(k => (k.name && k.name.toLowerCase() === f.toLowerCase()) || (k.id && k.id === f));
+function shZeigen() {
+  const auf = new Set([...$("shListe").querySelectorAll("details[open]")].map(x => x.dataset.dienst)), fokus = document.activeElement?.dataset?.shf;
+  const tag = iso => new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z"));
+  $("shListe").innerHTML = (SH.konto.some(k => k.name) ? "" : `<p class="srvwarn">Dein Roblox-Account ist noch nicht verknüpft. Zum Anmelden für Shifts brauchst du das. <a href="${BEW}/auth/discord?mode=link">Jetzt verknüpfen</a></p>`)
+    + (SH.plaene.map(p => {
+      const mein = p.dienste.filter(d => shIch(d.fahrer)), frei = p.dienste.filter(d => !d.fahrer).length;
+      return `<article class="shift"><div class="srvkopf"><div><h2>${esc(p.name || (p.shift ? "Shift" : "Betriebstag"))}</h2><p>${esc(tag(p.datum))}${p.shift && p.ab != null ? `, ${hmx(p.ab)}–${hmx(p.bis)} Uhr` : ""}</p></div>${p.shift ? `<button type="button" class="srvknopf${p.dabei ? "" : " frei"}" data-sh="${esc(p.id)}" data-shf="${esc(p.id)}">${p.dabei ? "Wieder abmelden" : "Für diese Shift anmelden"}</button>` : ""}</div>
+        ${mein.map(d => `<p class="dein"><b>Dein Dienst: ${esc(d.id)}</b>${d.ab ? `, ${esc(d.ab)}–${esc(d.bis)} Uhr` : ""}${d.kurse ? `, ${esc(d.kurse)}` : ""}</p>`).join("") || (p.dabei ? `<p class="dein"><b>Du bist angemeldet.</b> Sobald du eingeteilt bist, steht hier dein Dienst.</p>` : "")}
+        ${p.shift ? `<p class="leute">${p.meldungen.length ? `<span>Angemeldet (${p.meldungen.length}):</span> ${esc(p.meldungen.join(", "))}` : `<span>Noch niemand angemeldet</span>`}${frei ? `<br><span>${frei} von ${p.dienste.length} Diensten noch frei</span>` : ""}</p>` : ""}
+        ${p.dienste.map(d => `<details data-dienst="${esc(p.id + "#" + d.id)}"${shIch(d.fahrer) ? ' class="ich"' : ""}><summary><b>${esc(d.id)}</b><span>${d.ab ? `${esc(d.ab)}–${esc(d.bis)}` : ""}</span><span class="m">${esc(d.kurse || "")}</span><span>${d.fahrer ? esc(d.fahrer) : "frei"}</span></summary><div class="ddet"></div></details>`).join("")}</article>`;
+    }).join("") || `<div class="empty"><h3>Gerade ist keine Shift geplant</h3>Sobald ein Dienstplan freigegeben ist, steht er hier.</div>`);
+  for (const x of $("shListe").querySelectorAll("details")) if (auf.has(x.dataset.dienst)) x.open = true;
+  if (fokus) [...$("shListe").querySelectorAll("[data-shf]")].find(x => x.dataset.shf === fokus)?.focus({ preventScroll: true });
+}
+$("shListe").addEventListener("toggle", async ev => { // Ablauf erst laden, wenn jemand den Dienst aufklappt
+  const x = ev.target; if (!x.open || !x.dataset.dienst) return;
+  const [id, dienst] = x.dataset.dienst.split("#"), ziel = x.querySelector(".ddet"), stand = SH.plaene.find(p => p.id === id)?.gespeichert;
+  if (ziel.innerHTML) return; ziel.textContent = "Wird geladen …";
+  try {
+    if (shPlaene.get(id)?.gespeichert !== stand) shPlaene.set(id, { gespeichert: stand, plan: (await shAnfrage(null, id)).plan });
+    const merk = PLAN; PLAN = shPlaene.get(id).plan; // die Dienstplan-Funktionen rechnen mit PLAN; danach steht wieder der eigene da
+    try { const d = PLAN.dienste.find(y => y.id === dienst); ziel.innerHTML = dpAblaufHtml(d, dienstInfo(d)); } finally { PLAN = merk; }
+  } catch (e) { ziel.textContent = "Ablauf nicht abrufbar. Bitte später nochmal versuchen."; }
+}, true);
+$("shListe").onclick = async ev => {
+  const k = ev.target.closest("[data-sh]"); if (!k) return; const an = !SH.plaene.find(p => p.id === k.dataset.sh).dabei; k.disabled = true;
+  try { SH = await shAnfrage({ plan: k.dataset.sh, an }); shZeigen(); $("shStatus").textContent = an ? "Du bist angemeldet" : "Du bist wieder abgemeldet"; }
+  catch (e) { k.disabled = false; $("shStatus").textContent = e.message; anmHinweis(e.message === "kein Roblox-Account verknüpft" ? "Verknüpfe zuerst deinen Roblox-Account. Den Link dazu findest du oben auf der Seite." : e.message); }
+};
 // ===================== Spielserver =====================
 let SRV = null, srvBild = "", srvTimer = null, srvNr = 0;
 async function srvAnfrage(body) {
@@ -3978,6 +4089,7 @@ function route() {
   if (location.hash === "#abfahrten" || location.hash === "#ankuenfte") { tafelArtSetzen(location.hash === "#ankuenfte" ? "an" : "ab"); history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
   if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server" || v === "personal") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  if (v === "shifts" && !admin && !fahrer) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
   const mw = document.querySelector(".mapwrap");
   if (v === "leitstelle" && mw.parentElement !== $("leitKarteHier")) { $("leitKarteHier").appendChild(mw); ansicht = null; }
@@ -3990,6 +4102,7 @@ function route() {
   if (v === "inhalte") inhAdminZeigen();
   if (v === "server") srvLaden();
   if (v === "personal") persLaden();
+  if (v === "shifts") shLaden();
 }
 function aktualisieren() {
   $("uhr").innerHTML = `<i class="livedot${liveAn ? " an" : ""}" title="${liveAn ? "Echtzeit live" : "keine Echtzeit"}"></i>${hm(jetzt())}`;

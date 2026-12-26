@@ -35,6 +35,8 @@
 // POST /nachrichten (angemeldet)  { an: "alle" | "linie:31" | Wagen, text } -> Meldung in die Mailbox der IVU | { erledigt: id }
 //      Ins Spiel über /server/melden: Antwort post = [{ id, fahrzeug, text, von, zeit }] bis zur Bestätigung;
 //      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
+// GET  /shifts     (Fahrer und Admin)    -> freigegebene Dienstpläne; ?plan=id = ein Plan mit allen Fahrten
+// POST /shifts     { plan, an }          -> für eine Shift an- oder abmelden
 // GET  /personal   (angemeldet)          -> Discord-Mitglieder mit Rollen und Roblox-Accounts (?neu=1 = frisch von Discord)
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
@@ -114,6 +116,7 @@ export class Speicher extends DurableObject {
     if (!token || token.length < 20) return null;
     const s = await this.ctx.storage.get("sitzung:" + token);
     if (!s || s.bis < Date.now()) return null;
+    if (s.rolle !== "admin") return null; // Fahrer (nur lesen) kommen allein über fahrerSitzung() rein
     if (!s.discord) return null; // alte Passwort-Sitzungen gelten nicht mehr
     this.online[s.name] = Date.now();
     return { ...s, token };
@@ -283,7 +286,7 @@ export class Speicher extends DurableObject {
     return [...this.planListe.values()];
   }
   planKurz(p) {
-    return { id: p.id, name: p.name || "", datum: p.datum, shift: !!p.opt?.shift, ab: p.opt?.von ?? null, bis: p.opt?.bis ?? null, von: p.von, gespeichert: p.gespeichert,
+    return { id: p.id, name: p.name || "", datum: p.datum, shift: !!p.opt?.shift, ab: p.opt?.von ?? null, bis: p.opt?.bis ?? null, von: p.von, gespeichert: p.gespeichert, oeff: p.oeffentlich === true,
       dienste: (p.dienste || []).map(d => ({ id: d.id, fahrer: String(d.fahrer || "").trim(), ab: d.ab || "", bis: d.bis || "", kurse: d.kurse || "" })) };
   }
   async dienstplan(req) {
@@ -298,17 +301,24 @@ export class Speicher extends DurableObject {
         const p = d.plan, datum = String(p.datum || "").slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return json({ fehler: "Datum fehlt" }, 400);
         if (JSON.stringify(p).length > 400000) return json({ fehler: "Plan zu groß" }, 413);
-        id = OK.test(p.id || "") && await this.ctx.storage.get("plan:" + p.id) ? p.id : crypto.randomUUID().slice(0, 8);
+        const alt = OK.test(p.id || "") ? await this.ctx.storage.get("plan:" + p.id) : null;
+        id = alt ? p.id : crypto.randomUUID().slice(0, 8);
         await this.plaeneAlle();
-        const neu = { ...p, id, datum, name: String(p.name || "").trim().slice(0, 60), gespeichert: Date.now(), von: s.name };
+        const neu = { ...p, id, datum, name: String(p.name || "").trim().slice(0, 60), gespeichert: Date.now(), von: s.name, oeffentlich: alt?.oeffentlich === true };
         await this.ctx.storage.put("plan:" + id, neu); this.planListe.set(id, this.planKurz(neu));
         // die 60 zuletzt gespeicherten Pläne aufheben, zugewiesene immer
-        for (const x of (await this.plaeneAlle()).sort((a, b) => b.gespeichert - a.gespeichert).slice(60)) if (!benutzt(x.id)) { await this.ctx.storage.delete("plan:" + x.id); this.planListe.delete(x.id); }
+        for (const x of (await this.plaeneAlle()).sort((a, b) => b.gespeichert - a.gespeichert).slice(60)) if (!benutzt(x.id)) { await this.ctx.storage.delete("plan:" + x.id); await this.ctx.storage.delete("meld:" + x.id); this.planListe.delete(x.id); }
       }
       if (d.loeschen) {
         const x = String(d.loeschen);
         if (benutzt(x)) return json({ fehler: "Der Plan ist gerade einem Server zugewiesen. Weise dort zuerst einen anderen zu." }, 409);
-        await this.plaeneAlle(); await this.ctx.storage.delete("plan:" + x); this.planListe.delete(x);
+        await this.plaeneAlle(); await this.ctx.storage.delete("plan:" + x); await this.ctx.storage.delete("meld:" + x); this.planListe.delete(x);
+      }
+      if (d.freigabe != null) { // für Fahrer sichtbar machen oder verstecken
+        id = String(d.freigabe); const p = OK.test(id) ? await this.ctx.storage.get("plan:" + id) : null;
+        if (!p) return json({ fehler: "Diesen Plan gibt es nicht mehr" }, 404);
+        p.oeffentlich = d.wert === true; await this.plaeneAlle();
+        await this.ctx.storage.put("plan:" + id, p); this.planListe.set(id, this.planKurz(p));
       }
       if (Array.isArray(d.busse)) d0.busse = d.busse.slice(0, 300).map(b => ({ nr: String(b.nr || "").slice(0, 12), typ: String(b.typ || "").slice(0, 40) })).filter(b => b.nr);
       if (Array.isArray(d.fahrer)) d0.fahrer = d.fahrer.slice(0, 300).map(x => String(x).slice(0, 40)).filter(Boolean);
@@ -316,7 +326,7 @@ export class Speicher extends DurableObject {
     }
     const discord = await this.discordListe(), plan = id && OK.test(id) ? await this.ctx.storage.get("plan:" + id) : null;
     const liste = (await this.plaeneAlle()).sort((a, b) => b.datum.localeCompare(a.datum) || (b.ab ?? 0) - (a.ab ?? 0) || b.gespeichert - a.gespeichert);
-    return json({ busse: d0.busse || [], fahrer: d0.fahrer || [], liste, plan: plan || null, discordFahrer: Object.keys(discord.fahrer || {}) });
+    return json({ busse: d0.busse || [], fahrer: d0.fahrer || [], liste, plan: plan || null, meldungen: plan ? Object.values((await this.ctx.storage.get("meld:" + id)) || {}).sort((a, b) => a.zeit - b.zeit) : null, discordFahrer: Object.keys(discord.fahrer || {}) });
   }
   // ===== Infoseite: woher die Prognosen kommen
   infoSeite() {
@@ -757,7 +767,12 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
   // ===== Personal: Mitglieder des Discord-Servers nach Rollen, dazu ihre Roblox-Accounts
   async personal(req) {
     if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
-    if (req.method !== "GET") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    if (req.method === "POST") { // Rollen mit Fahrer-Zugang; null = automatisch
+      const d = await req.json().catch(() => ({}));
+      if (Array.isArray(d.zugang)) await this.ctx.storage.put("fahrerRollen", [...new Set(d.zugang.map(String))].filter(x => /^\d{1,21}$/.test(x)).slice(0, 100));
+      else if (d.zugang === null) await this.ctx.storage.delete("fahrerRollen");
+      else return json({ fehler: "nichts zu tun" }, 400);
+    }
     if (!this.dc("DISCORD_TOKEN") || !this.dc("DISCORD_GUILD")) return json({ fehler: "Discord ist nicht eingerichtet" }, 503);
     const g = this.dc("DISCORD_GUILD"); let P;
     try { P = await this.dcMitglieder(new URL(req.url).searchParams.get("neu") === "1" ? 5000 : 5 * 60 * 1000); } catch (e) { return json({ fehler: e.message }, 502); }
@@ -769,7 +784,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       P.mitglieder = (await Promise.all(wer.map(id => this.discordApi("GET", `/guilds/${g}/members/${id}`)))).filter(m => m.ok).map(m => m.d);
     }
     const personen = P.mitglieder.filter(m => m.user && !m.user.bot).map(m => ({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, nutzer: m.user.username, rollen: m.roles.filter(r => ok.has(r)), konten: konten.get(m.user.id) || [] }));
-    return json({ zeit: P.zeit, gesperrt: P.gesperrt, linksFehler, personen: personen.sort((a, b) => a.name.localeCompare(b.name, "de")),
+    return json({ zugang: await this.fahrerRollen(), zeit: P.zeit, gesperrt: P.gesperrt, linksFehler, personen: personen.sort((a, b) => a.name.localeCompare(b.name, "de")),
       rollen: rollen.sort((a, b) => b.position - a.position).map(r => ({ id: r.id, name: r.name, farbe: r.color ? "#" + r.color.toString(16).padStart(6, "0") : "", zahl: personen.filter(p => p.rollen.includes(r.id)).length })).filter(r => r.zahl) });
   }
   // Rollen und Mitglieder des Discord-Servers, höchstens "alter" ms alt; wirft bei Fehlern
@@ -875,6 +890,64 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const r = (await this.ctx.storage.get("rollen")) || ["Admin", "Leitstelle"];
     return r.some(x => x.toLowerCase() === "admin") ? r : ["Admin", ...r];
   }
+  // ===== Zugang für Fahrer: lesen und für Shifts anmelden, sonst nichts
+  // Rollen mit Zugang: auf der Seite „Personal“ gewählt, sonst „Fahrer (Probezeit)“ und alles, was auf Discord darüber steht
+  async fahrerRollen() {
+    const fest = await this.ctx.storage.get("fahrerRollen");
+    if (fest) return { rollen: fest, auto: false };
+    const P = await this.dcMitglieder(5 * 60 * 1000), g = this.dc("DISCORD_GUILD"), ab = P.rollen.filter(r => /probezeit/i.test(r.name)).sort((a, b) => a.position - b.position)[0];
+    return { rollen: ab ? P.rollen.filter(r => r.id !== g && !r.managed && r.position >= ab.position).map(r => r.id) : [], auto: true };
+  }
+  async fahrerDarf(id, neu) { // wirft, wenn Discord nicht antwortet
+    const M = (this.fMerk ||= new Map()); let m = M.get(id);
+    if (neu || !m || Date.now() - m.zeit > 3 * 60 * 1000) {
+      const r = await this.discordApi("GET", `/guilds/${this.dc("DISCORD_GUILD")}/members/${id}`);
+      if (!r.ok && r.status !== 404) throw new Error(`Rollen nicht abrufbar (Discord-Fehler ${r.status})`);
+      M.set(id, m = { zeit: Date.now(), rollen: r.ok ? r.d.roles : [] });
+    }
+    const Z = (await this.fahrerRollen()).rollen;
+    return m.rollen.some(r => Z.includes(r));
+  }
+  async fahrerSitzung(req) {
+    const a = await this.sitzung(req); if (a) return a;
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const s = token.length >= 20 ? await this.ctx.storage.get("sitzung:" + token) : null;
+    if (!s || s.rolle !== "fahrer" || !s.discord || s.bis < Date.now()) return null;
+    try { if (!(await this.fahrerDarf(s.discord))) return null; } catch (e) {} // Discord gestört: wer angemeldet ist, bleibt es
+    return { ...s, token };
+  }
+  async shifts(req) {
+    const s = await this.fahrerSitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    const heute = betriebstag(Date.now()), offen = (await this.plaeneAlle()).filter(p => p.oeff && p.datum >= heute), konto = (await this.persKonten()).konten.get(String(s.discord)) || [];
+    if (req.method === "POST") {
+      const d = await req.json().catch(() => ({})), p = offen.find(x => x.id === String(d.plan));
+      if (!p) return json({ fehler: "Diese Shift gibt es nicht mehr" }, 404);
+      if (!p.shift) return json({ fehler: "Anmelden geht nur bei Shifts" }, 400);
+      const k = konto.find(x => x.name), key = "meld:" + p.id, M = (await this.ctx.storage.get(key)) || {}, ich = String(s.discord);
+      if (d.an === true) {
+        if (!k) return json({ fehler: "kein Roblox-Account verknüpft" }, 409);
+        M[ich] = { name: s.name, roblox: k.name, zeit: M[ich]?.zeit || Date.now() };
+      } else {
+        const D = p.dienste.find(x => x.fahrer && konto.some(k => [k.name.toLowerCase(), k.id].includes(x.fahrer.toLowerCase())));
+        if (D) return json({ fehler: `Du bist schon für ${D.id} eingeteilt. Sag bitte der Leitung Bescheid, wenn du nicht kannst.` }, 409);
+        delete M[ich];
+      }
+      await this.ctx.storage.put(key, M);
+    }
+    const id = new URL(req.url).searchParams.get("plan");
+    if (id) {
+      const p = offen.some(x => x.id === id) && await this.ctx.storage.get("plan:" + id);
+      if (!p) return json({ fehler: "Diesen Plan gibt es nicht mehr" }, 404);
+      return json({ plan: { id: p.id, name: p.name, datum: p.datum, opt: p.opt, dienste: p.dienste, umlaeufe: p.umlaeufe } });
+    }
+    const plaene = [];
+    for (const p of offen.sort((a, b) => a.datum.localeCompare(b.datum) || (a.ab ?? 0) - (b.ab ?? 0))) {
+      const M = (await this.ctx.storage.get("meld:" + p.id)) || {}, { von, oeff, ...k } = p;
+      plaene.push({ ...k, dabei: Object.hasOwn(M, String(s.discord)), meldungen: Object.values(M).sort((a, b) => a.zeit - b.zeit).map(m => m.roblox) });
+    }
+    return json({ konto: konto.map(k => ({ name: k.name, id: k.id })), plaene });
+  }
   async loginDiscord(req) {
     if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
     if (!this.env.BEWERBUNG) return json({ fehler: "Service-Bindung BEWERBUNG fehlt" }, 500);
@@ -883,7 +956,16 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (!/^[A-Za-z0-9_-]{30,100}$/.test(t)) return json({ fehler: "ungültig" }, 400);
     const H = { Authorization: "Bearer " + t };
     const r = await this.env.BEWERBUNG.fetch("https://nbus-bewerbung/api/admin/me", { headers: H }).catch(() => null);
-    if (!r || !r.ok) return json({ fehler: r && r.status === 401 ? "keinadmin" : "Prüfung fehlgeschlagen" }, 401);
+    if (r && r.status === 401) { // kein Admin: vielleicht ein Fahrer
+      let f; try { f = await this.env.PERSONAL.anmeldung(t); } catch (e) { return json({ fehler: "Prüfung fehlgeschlagen" }, 502); }
+      if (!f) return json({ fehler: "keinadmin" }, 401);
+      let darf; try { darf = await this.fahrerDarf(f.id, true); } catch (e) { return json({ fehler: e.message }, 502); }
+      if (!darf) return json({ fehler: "keinadmin" }, 401);
+      const name = String(f.name || "Fahrer").replace(/\s*\(@[^)]*\)$/, "").replace(/^@/, "").slice(0, 40) || "Fahrer", token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+      await this.ctx.storage.put("sitzung:" + token, { name, rolle: "fahrer", discord: f.id, bis: Date.now() + SITZUNG_MS });
+      return json({ token, name, rolle: "fahrer" });
+    }
+    if (!r || !r.ok) return json({ fehler: "Prüfung fehlgeschlagen" }, 401);
     const me = await r.json().catch(() => ({}));
     if (!me.id) return json({ fehler: "Prüfung fehlgeschlagen" }, 401);
     // die einmalige Anmeldung vom Bewerbungs-Worker gleich wieder beenden
@@ -1029,7 +1111,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/login/discord") return this.loginDiscord(req);
     if (pfad === "/archiv") return this.archiv(req);
     if (pfad === "/verlauf") return this.archiv(req, true);
-    if (pfad === "/logout") { const s = await this.sitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
+    if (pfad === "/shifts") return this.shifts(req);
+    if (pfad === "/logout") { const s = await this.fahrerSitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
     if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
     if (pfad === "/leitstelle") return this.leitstelle(req);
@@ -1144,7 +1227,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/shifts", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
