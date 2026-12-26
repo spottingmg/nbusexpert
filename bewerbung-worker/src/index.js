@@ -6,6 +6,8 @@
 //  Einrichtung: siehe ANLEITUNG.md
 // =====================================================================
 
+import { WorkerEntrypoint } from "cloudflare:workers";
+
 const LIMIT_MS = 60 * 60 * 1000;   // 60 Minuten Bearbeitungszeit
 const GRACE_MS = 10 * 1000;        // kleine Nachfrist für die letzte Speicherung
 const GAP_MS = 90 * 1000;          // Lücke ohne Lebenszeichen = Seite war geschlossen (Pause)
@@ -64,6 +66,17 @@ function sauber(env) {
   const o = {};
   for (const k in env) o[k] = typeof env[k] === "string" ? env[k].trim() : env[k];
   return o;
+}
+
+// Nur intern (Service-Binding PERSONAL im Worker ibis-echtzeit): bestätigte Verknüpfungen Discord ↔ Roblox für die Seite „Personal“
+export class Personaldaten extends WorkerEntrypoint {
+  async links() {
+    await ensureSchema(this.env);
+    const { results: a } = await this.env.DB.prepare("SELECT discord_id, roblox_id, roblox_name FROM links").all();
+    const { results: b } = await this.env.DB.prepare("SELECT discord_id, roblox_id, roblox_name FROM applications WHERE status = 'accepted' AND roblox_verified = 1 AND roblox_id IS NOT NULL").all();
+    const da = new Set(a.map(x => x.discord_id));
+    return [...a, ...b.filter(x => !da.has(x.discord_id))].map(x => ({ discord: String(x.discord_id), id: String(x.roblox_id), name: x.roblox_name || "" }));
+  }
 }
 
 export default {
