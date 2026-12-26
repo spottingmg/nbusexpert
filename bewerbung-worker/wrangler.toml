@@ -33,6 +33,8 @@ ADMIN_URL = "https://spottingmg.github.io/nbusexpert/web/bewerbung-admin.html"
 INTERN_URL = "https://spottingmg.github.io/nbusexpert/"
 ROBLOX_REDIRECT_URI = "https://spottingmg.github.io/nbusexpert/web/bewerbung.html"
 ADMIN_DISCORD_IDS = "668419831216734219, 1460403638995521589, 888811397272731668, 534479650286600221"
+# Discord-Rollen, deren Mitglieder ebenfalls Admin sind (mit Komma getrennt)
+ADMIN_ROLLEN = "1582769527140122800"
 ROBLOX_CLIENT_ID = "3926264808696660261"
 # Rolle, die angenommene Bewerber automatisch bekommen: "Fahrschüler"
 DRIVER_ROLE_ID = "1582768666058170398"
