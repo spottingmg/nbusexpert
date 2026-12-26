@@ -37,6 +37,7 @@
 //      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
 // GET  /shifts     (Fahrer und Admin)    -> freigegebene Dienstpläne; ?plan=id = ein Plan mit allen Fahrten
 // POST /shifts     { plan, an }          -> für eine Shift an- oder abmelden
+// POST /login/fahrer (Admin)            -> Sitzung mit Fahrer-Rechten für eine Stunde („Als Fahrer ansehen“)
 // GET  /personal   (angemeldet)          -> Discord-Mitglieder mit Rollen und Roblox-Accounts (?neu=1 = frisch von Discord)
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
@@ -913,8 +914,17 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const s = token.length >= 20 ? await this.ctx.storage.get("sitzung:" + token) : null;
     if (!s || s.rolle !== "fahrer" || !s.discord || s.bis < Date.now()) return null;
+    if (s.test) return { ...s, token }; // Admin sieht sich die Seite als Fahrer an
     try { if (!(await this.fahrerDarf(s.discord))) return null; } catch (e) {} // Discord gestört: wer angemeldet ist, bleibt es
     return { ...s, token };
+  }
+  async alsFahrer(req) {
+    const s = await this.sitzung(req);
+    if (!s) return json({ fehler: "nicht angemeldet" }, 401);
+    if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+    await this.ctx.storage.put("sitzung:" + token, { name: s.name, rolle: "fahrer", test: true, discord: s.discord, bis: Date.now() + 3600 * 1000 });
+    return json({ token, name: s.name, rolle: "fahrer" });
   }
   async shifts(req) {
     const s = await this.fahrerSitzung(req);
@@ -1111,6 +1121,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/login/discord") return this.loginDiscord(req);
     if (pfad === "/archiv") return this.archiv(req);
     if (pfad === "/verlauf") return this.archiv(req, true);
+    if (pfad === "/login/fahrer") return this.alsFahrer(req);
     if (pfad === "/shifts") return this.shifts(req);
     if (pfad === "/logout") { const s = await this.fahrerSitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
@@ -1227,7 +1238,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/shifts", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/shifts", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/login/fahrer", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);

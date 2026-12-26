@@ -117,6 +117,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
   <button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button><div class="clock" id="uhr">--:--</div>
   <button type="button" class="menu" id="menuKnopf" aria-label="Menü" aria-expanded="false" aria-controls="nav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </header>
+<div id="testBand" hidden><span>Du siehst die Seite als Fahrer.</span><button type="button" class="srvknopf" id="testEnde">Zurück zur Admin-Ansicht</button></div>
 <dialog id="anmDlg" class="anmdlg"><form method="dialog">
   <h2>Anmeldung</h2>
   <p class="hint" id="anmStatus"></p>
@@ -579,6 +580,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 </section>
 
 <style>
+#testBand:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .shift{border-top:1px solid var(--line);padding:20px 0 24px}.shift .srvkopf{margin-bottom:14px}.shift .srvkopf p{margin:4px 0 0;color:var(--mut);font-size:15px}
 .shift .dein{border-left:3px solid var(--gruen);background:var(--panel);padding:12px 14px;margin:0 0 14px}
 .shift .leute{margin:0 0 14px;font-size:15px;overflow-wrap:anywhere}.shift .leute span{color:var(--mut)}
@@ -590,6 +592,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 <section id="v-shifts" hidden>
   <h1 class="title">Shifts</h1>
   <p class="sub">Hier meldest du dich für Shifts an und siehst die Dienstpläne. Tippe auf einen Dienst, um den ganzen Ablauf zu sehen.</p>
+  <p id="shTestZeile" hidden><button type="button" class="srvknopf" id="shTest">Als Fahrer ansehen</button></p>
   <p class="hint" id="shStatus" role="status"></p>
   <div id="shListe"></div>
 </section>
@@ -2243,11 +2246,15 @@ let admin = null; // { name, token, rolle }
 let SH = null; // Antwort von /shifts
 let fahrer = null; // Anmeldung als Fahrer (nur lesen, Seite „Shifts“): { name, token }
 try { const a = JSON.parse(localStorage.getItem("nbus-fahrer") || "null"); if (a && a.token) fahrer = a; } catch (e) {}
-try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (a && a.token) admin = a; } catch (e) {}
+// „Als Fahrer ansehen“: gilt nur in diesem Tab, die Admin-Anmeldung bleibt gespeichert
+let testAnsicht = false;
+try { const a = JSON.parse(sessionStorage.getItem("nbus-test") || "null"); if (a && a.token) { fahrer = a; testAnsicht = true; } } catch (e) {}
+function testEnde() { try { sessionStorage.removeItem("nbus-test"); } catch (e) {} location.reload(); }
+try { const a = JSON.parse(localStorage.getItem("nbus-admin") || "null"); if (!testAnsicht && a && a.token) admin = a; } catch (e) {}
 try { localStorage.removeItem("nbus-meldungen-pw"); } catch (e) {}
 function adminAnzeigen() {
   const an = !!admin;
-  const wer = admin || fahrer;
+  const wer = admin || fahrer; $("testBand").hidden = !testAnsicht; $("shTestZeile").hidden = !an;
   $("anmKnopf").textContent = wer ? `${an ? "Admin: " : ""}${wer.name} – Abmelden` : "Anmelden";
   $("navAnm").textContent = wer ? `Abmelden (${wer.name})` : "Anmelden";
   $("anmKnopf").classList.toggle("an", !!wer); $("navShifts").hidden = !wer; if (!wer) { SH = null; if (location.hash === "#shifts") location.hash = "#karte"; }
@@ -2263,7 +2270,16 @@ function adminAnzeigen() {
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
 $("navAnm").onclick = e => { e.preventDefault(); $("anmKnopf").click(); };
+$("testEnde").onclick = testEnde;
+$("shTest").onclick = async () => {
+  try {
+    const r = await fetch(QUELLE + "/login/fahrer", { method: "POST", headers: { Authorization: "Bearer " + admin.token } }), d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+    sessionStorage.setItem("nbus-test", JSON.stringify(d)); location.reload();
+  } catch (e) { $("shStatus").textContent = "Fahrer-Ansicht nicht möglich: " + e.message; }
+};
 $("anmKnopf").onclick = () => {
+  if (testAnsicht) return testEnde();
   if (admin || fahrer) { fetch(QUELLE + "/logout", { method: "POST", headers: { Authorization: "Bearer " + (admin || fahrer).token } }).catch(() => {}); admin = fahrer = null; try { localStorage.removeItem("nbus-admin"); localStorage.removeItem("nbus-fahrer"); } catch (e) {} adminAnzeigen(); return; }
   try { sessionStorage.setItem("nbus-zurueck", location.hash || "#suche"); } catch (e) {}
   location.href = BEW + "/auth/discord?mode=intern";
@@ -3915,6 +3931,7 @@ async function shAnfrage(body, plan) {
   const wer = admin || fahrer; if (!wer) throw new Error("nicht angemeldet");
   const r = await fetch(QUELLE + "/shifts" + (plan ? "?plan=" + encodeURIComponent(plan) : ""), { ...(body ? { method: "POST", body: JSON.stringify(body) } : { cache: "no-store" }), headers: { Authorization: "Bearer " + wer.token, ...(body ? { "Content-Type": "application/json" } : {}) } }), d = await r.json().catch(() => ({}));
   if (r.status === 401) {
+    if (testAnsicht) { testEnde(); throw new Error("Fahrer-Ansicht abgelaufen"); }
     if (admin) { admin = null; try { localStorage.removeItem("nbus-admin"); } catch (e) {} } else { fahrer = null; try { localStorage.removeItem("nbus-fahrer"); } catch (e) {} }
     adminAnzeigen(); anmHinweis("Deine Anmeldung ist abgelaufen oder du hast keine passende Rolle mehr. Melde dich bitte neu an."); throw new Error("nicht angemeldet");
   }
