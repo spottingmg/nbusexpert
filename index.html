@@ -533,16 +533,18 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .srvsp b{font-weight:600;overflow-wrap:anywhere}.srvsp .m{display:block;font-size:13px;color:var(--mut)}
 .srvsp .ja{color:var(--gruen);font-weight:600;font-size:14px}.srvsp .nein{color:var(--mut);font-size:14px}
 .srvsp button{height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;color:var(--ink)}
+.srvlock{border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin:0 0 14px}.srvlock .kopf{display:flex;gap:10px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.srvlock .kopf>span{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.srvlock .persrollen{margin:12px 0}.srvlock p{margin:0 0 12px;font-size:14px;color:var(--mut);overflow-wrap:anywhere}.srvlock .srvwarn{margin:12px 0 0}
 .srvwarn{padding:12px 14px;border-left:3px solid var(--orange);background:var(--panel);margin:0 0 14px;font-size:15px}
 @media(max-width:700px){.srvform{grid-template-columns:minmax(0,1fr)}.srvsp li{grid-template-columns:minmax(0,1fr) auto}.srvsp li>button{grid-column:1/-1}.srvinfo .srvknopf{flex:1 0 100%}.srvkopf .srvknopf{flex:none}}
 </style>
 <section id="v-server" hidden>
   <h1 class="title">Server</h1>
-  <p class="sub">Alle Spielserver, die gerade laufen. Hier legst du je Server fest, wer ins Fahrer-Team kommt. Änderungen sind nach höchstens 5 Sekunden im Spiel.</p>
+  <p class="sub">Alle Spielserver, die gerade laufen. Hier legst du je Server fest, wer drauf darf und wer ins Fahrer-Team kommt. Änderungen sind nach höchstens 5 Sekunden im Spiel.</p>
   <div class="srvform">
     <label class="fld"><span>Einstellung, wenn Roblox einen weiteren Server öffnet</span><select id="srvStd"><option value="normal">Normal</option><option value="training">Training</option><option value="shift">Shift</option></select></label>
     <label class="fld" id="srvStdPlanFeld" hidden><span>Dienstplan dafür</span><select id="srvStdPlan"></select></label>
   </div>
+  <div id="srvStdLock"></div>
   <p class="hint" id="srvStatus" role="status"></p>
   <div id="srvListe"></div>
 </section>
@@ -3859,6 +3861,50 @@ async function srvLaden() {
 }
 const srvTun = body => srvAnfrage(body).catch(e => { $("srvStatus").textContent = e.message; srvBild = ""; if (SRV) srvZeigen(); });
 const srvEinzahl = n => n === 1 ? "1 Spieler" : n + " Spieler";
+// Serverlock: nur Leute mit bestimmten Discord-Rollen dürfen auf den Server. lockOffen = gerade geöffnete Auswahl
+let lockOffen = null;
+function lockFeld(id, rollen, zahl, alt, aus) {
+  const offen = lockOffen?.id === id, an = rollen.length > 0, std = id === "standard";
+  const text = `<b>Serverlock${std ? " für neue Server" : ""}</b><br>${an ? `Nur ${esc(rollen.map(r => r.name).join(", "))}${zahl != null ? ` (${zahl} Roblox-Accounts)` : ""}` : "Aus, jeder kann beitreten"}`;
+  let feld = "";
+  if (offen) {
+    if (!PERS) feld = `<p style="margin-top:12px">${esc(lockOffen.fehler || "Rollen werden geladen …")}</p>`;
+    else {
+      const wer = PERS.personen.filter(p => p.rollen.some(r => lockOffen.wahl.has(r))), ohne = wer.filter(p => !p.konten.some(k => k.id)), hand = wer.filter(p => p.konten.length && p.konten.some(k => k.id && !k.sicher));
+      feld = `<div class="persrollen" role="group" aria-label="Erlaubte Rollen">${PERS.rollen.map(r => `<button type="button" data-lrolle="${esc(r.id)}" data-srvf="${esc(id)}#l${esc(r.id)}" aria-pressed="${lockOffen.wahl.has(r.id)}"><i style="background:${esc(r.farbe || "var(--mut)")}"></i>${esc(r.name)} ${r.zahl}</button>`).join("")}</div>
+        <p>${lockOffen.wahl.size ? `${wer.length - ohne.length} von ${wer.length} Personen kommen rein.${ohne.length ? ` Ohne Roblox-ID und damit ausgesperrt: ${esc(ohne.map(p => p.name).join(", "))}.` : ""}${hand.length ? ` Von Hand eingetragen, bitte prüfen: ${esc(hand.map(p => p.name).join(", "))}.` : ""} <a href="#personal">Zum Personal</a>` : "Keine Rolle gewählt: Jeder kann beitreten."}</p>
+        <button type="button" class="srvknopf frei" data-lock="speichern" data-srvf="${esc(id)}#ls">Übernehmen</button>`;
+    }
+  }
+  return `<div class="srvlock" data-lid="${esc(id)}"><div class="kopf"><span>${text}</span><button type="button" class="srvknopf" data-lock="auf" data-srvf="${esc(id)}#la" aria-expanded="${offen}"${aus ? " disabled" : ""}>${offen ? "Schließen" : "Rollen wählen"}</button></div>${an && alt ? `<p class="srvwarn">Wirkt noch nicht: Auf diesem Server läuft das alte Script „NBus Serversteuerung“.</p>` : ""}${feld}</div>`;
+}
+async function lockKlick(ev) {
+  const k = ev.target.closest("[data-lock],[data-lrolle]"); if (!k || k.disabled) return;
+  ev.stopImmediatePropagation();
+  const id = k.closest("[data-lid]").dataset.lid, std = id === "standard", neu = () => { srvBild = ""; srvZeigen(); };
+  if (k.dataset.lrolle) { const r = k.dataset.lrolle; lockOffen.wahl.has(r) ? lockOffen.wahl.delete(r) : lockOffen.wahl.add(r); return neu(); }
+  if (k.dataset.lock === "auf") {
+    if (lockOffen?.id === id) { lockOffen = null; return neu(); }
+    const o = lockOffen = { id, wahl: new Set((std ? SRV.standardRollen || [] : SRV.server.find(s => s.id === id)?.rollen || []).map(r => r.id)) };
+    neu(); await persLaden();
+    if (!PERS) o.fehler = $("persStatus").textContent; else for (const r of o.wahl) if (!PERS.rollen.some(x => x.id === r)) o.wahl.delete(r);
+    return neu();
+  }
+  const rollen = [...lockOffen.wahl]; k.disabled = true;
+  try {
+    if (std) await srvAnfrage({ standardRollen: rollen });
+    else {
+      if (rollen.length) {
+        const r = await fetch(QUELLE + "/server", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify({ id, rollen, probe: true }) }), d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+        if (d.raus.length && !confirm(`Serverlock einschalten? ${d.raus.length === 1 ? "Eine Person fliegt" : d.raus.length + " Personen fliegen"} dann sofort vom Server: ${d.raus.join(", ")}`)) { k.disabled = false; return; }
+      }
+      await srvAnfrage({ id, rollen });
+    }
+    lockOffen = null; neu(); $("srvStatus").textContent = rollen.length ? "Serverlock übernommen" : "Serverlock ist aus";
+  } catch (e) { neu(); $("srvStatus").textContent = "Serverlock nicht geändert: " + e.message; }
+}
+$("srvListe").addEventListener("click", lockKlick); $("srvStdLock").addEventListener("click", lockKlick);
 function srvZeigen() {
   const bild = JSON.stringify({ ...SRV, server: SRV.server.map(s => ({ ...s, alter: 0 })) }) + Math.floor(Date.now() / 60000);
   if (bild === srvBild) return; srvBild = bild;
@@ -3866,6 +3912,7 @@ function srvZeigen() {
   const fokus = document.activeElement?.dataset?.srvf;
   $("srvStd").value = SRV.standard; $("srvStdPlanFeld").hidden = SRV.standard !== "shift";
   if (document.activeElement !== $("srvStdPlan")) $("srvStdPlan").innerHTML = planOptionen(SRV.plaene || [], "alle Pläne von heute", SRV.standardPlan);
+  $("srvStdLock").innerHTML = lockFeld("standard", SRV.standardRollen || [], SRV.standardZahl);
   const daAuf = s => new Set(s.spieler.flatMap(p => [p.name.toLowerCase(), p.id]));
   $("srvListe").innerHTML = (SRV.server.map((s, n) => {
     const da = daAuf(s), plan = s.schicht || { fahrer: [], dienste: [], namen: [] }, seit = Math.max(0, Math.floor((Date.now() / 1000 - s.start) / 60)), b = (t, k, kl = "", aus = false) => `<button type="button" class="srvknopf ${kl}" data-srv="${esc(s.id)}" data-tun="${k}" data-srvf="${esc(s.id)}#${k}"${aus ? " disabled" : ""}>${t}</button>`;
@@ -3880,10 +3927,10 @@ function srvZeigen() {
       return `<li><span><b>${esc(p.anzeige && p.anzeige !== p.name ? `${p.anzeige} (@${p.name})` : p.name)}</b><span class="m">${p.team ? `Team ${esc(p.team)}` : "ohne Team"}${regel && e != null ? ", einzeln festgelegt" : ""}${dienst.length ? ` – ${esc(dienst.map(d => `${d.id}${d.ab ? ` ${d.ab}–${d.bis}` : ""}${d.kurse ? `, ${d.kurse}` : ""}`).join("; "))}` : ""}</span></span>${regel ? `<span class="${darf ? "ja" : "nein"}">${darf ? "darf fahren" : "darf nicht fahren"}</span><button type="button" data-srv="${esc(s.id)}" data-sp="${esc(p.id)}" data-darf="${!darf}" data-srvf="${esc(s.id)}#p${esc(p.id)}" aria-label="${esc(p.name)}: Fahren ${darf ? "sperren" : "erlauben"}"${s.runter ? " disabled" : ""}>${darf ? "Sperren" : "Fahren erlauben"}</button>` : ""}</li>`;
     };
     return `<article class="srv"><div class="srvkopf"><div><h2>${s.studio ? "Studio-Test" : "Server " + (n + 1)}</h2><span class="hint">${s.spieler.length} von ${s.max} Spielern, läuft seit ${dauerText(seit)}, Kennung ${esc(s.id.slice(0, 8))}</span></div>${s.runter ? `<b class="hint">Wird heruntergefahren …</b>` : b("Herunterfahren", "runter", "rot")}</div>
-      <div class="seg" role="group" aria-label="Betriebsart">${[["normal", "Normal"], ["training", "Training"], ["shift", "Shift"]].map(([k, t]) => `<button type="button" data-srv="${esc(s.id)}" data-modus="${k}" data-srvf="${esc(s.id)}#${k}" aria-pressed="${s.modus === k}"${s.runter ? " disabled" : ""}>${t}</button>`).join("")}</div>
+      ${lockFeld(s.id, s.rollen || [], s.lockZahl, !s.lock, s.runter)}<div class="seg" role="group" aria-label="Betriebsart">${[["normal", "Normal"], ["training", "Training"], ["shift", "Shift"]].map(([k, t]) => `<button type="button" data-srv="${esc(s.id)}" data-modus="${k}" data-srvf="${esc(s.id)}#${k}" aria-pressed="${s.modus === k}"${s.runter ? " disabled" : ""}>${t}</button>`).join("")}</div>
       ${fehlt}${info}<ul class="srvsp">${s.spieler.map(zeile).join("") || `<li><span class="nein">Niemand auf dem Server</span></li>`}</ul></article>`;
   }).join("") || `<div class="empty"><h3>Kein Server gemeldet</h3>Entweder läuft gerade keiner, oder das Script „NBus Serversteuerung“ ist noch nicht im Spiel.</div>`);
-  if (fokus) [...$("srvListe").querySelectorAll("[data-srvf]")].find(x => x.dataset.srvf === fokus)?.focus({ preventScroll: true });
+  if (fokus) [...$("v-server").querySelectorAll("[data-srvf]")].find(x => x.dataset.srvf === fokus)?.focus({ preventScroll: true });
 }
 $("srvListe").onclick = ev => {
   const k = ev.target.closest("button[data-srv]"); if (!k || k.disabled) return;

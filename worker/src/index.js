@@ -83,6 +83,7 @@ const LEITSTELLEN_BOT = "1580261433214636084"; // dieser Bot verschiebt in den L
 const LEITSTELLEN_KANAL = "1579634805476430095"; // Sprachkanal „Leitstelle“ (gilt statt der Variable DISCORD_KANAL)
 const betriebstag = t => tagFmt.format(new Date(t - 3 * 60 * 60 * 1000)); // 0–3 Uhr gehört zum Vortag
 
+const lockKey = rollen => rollen.map(r => r.id).sort().join(",");
 export class Speicher extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -407,12 +408,12 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
-      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, empfangen: jetzt,
+      start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, lock: d.lock === true, empfangen: jetzt,
       teams: (Array.isArray(d.teams) ? d.teams : []).slice(0, 60).map(t => text(t, 60)),
       spieler: (Array.isArray(d.spieler) ? d.spieler : []).slice(0, 200).map(p => ({ id: text(p.id, 20), name: text(p.name, 40), anzeige: text(p.anzeige, 40), team: text(p.team, 60), darf: typeof p.darf === "boolean" ? p.darf : null })),
     };
     if (!cfg.server[id]) {
-      cfg.server[id] = { modus: cfg.standard, plan: cfg.standard === "shift" ? cfg.standardPlan || "" : "", freigabe: false, einzeln: {}, zeit: jetzt };
+      cfg.server[id] = { modus: cfg.standard, plan: cfg.standard === "shift" ? cfg.standardPlan || "" : "", freigabe: false, einzeln: {}, rollen: cfg.standardRollen || [], zeit: jetzt };
       // abgestürzte Server ohne Abmeldung aufräumen
       for (const [k, v] of Object.entries(cfg.server)) if (!(live[k] && jetzt - live[k].empfangen < GUELTIG_MS) && jetzt - v.zeit > 48 * 3600 * 1000) delete cfg.server[k];
       await this.ctx.storage.put("server", cfg);
@@ -422,6 +423,10 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       const wer = await this.schichtNamen((await this.schichtFahrer(c.plan)).fahrer);
       for (const p of live[id].spieler) if (wer.has(p.id)) wer.add(p.name.toLowerCase()); // im Plan oder in Discord steht die UserId
       a.namen = Object.fromEntries([...wer].map(n => [n, true]));
+    }
+    if (c.rollen?.length) {
+      const ids = await this.lockListe(c.rollen);
+      a.lock = { rollen: c.rollen.map(r => r.name).join(", "), ...(ids ? { ids: Object.fromEntries(ids.map(i => [i, true])) } : {}) }; // ohne ids behält das Spiel seine letzte Liste
     }
     a.funk = ((await this.ctx.storage.get("sprechwuensche")) || []).filter(w => w.status === "angenommen" && jetzt - w.zeit < 3 * 3600 * 1000 && this.gleicherServer(w.server, id))
       .map(w => ({ id: w.id, fahrzeug: w.Fahrzeug, art: w.Art || "sprechwunsch", disponent: w.disponent }));
@@ -486,7 +491,11 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (d.id != null) {
         const id = String(d.id), c = Object.hasOwn(cfg.server, id) ? cfg.server[id] : null;
         if (!c) return json({ fehler: "Diesen Server gibt es nicht mehr" }, 404);
-        if (d.plan != null) {
+        if (d.rollen != null) {
+          let w; try { w = await this.lockPruefen(d.rollen); } catch (e) { return json({ fehler: e.message }, 409); }
+          if (d.probe) return json({ erlaubt: w.ids?.length ?? null, raus: w.ids && live[id] ? live[id].spieler.filter(p => !w.ids.includes(p.id)).map(p => p.name) : [] });
+          c.rollen = w.rollen;
+        } else if (d.plan != null) {
           const p = String(d.plan);
           if (p && !(await this.ctx.storage.get("plan:" + p))) return json({ fehler: "Diesen Dienstplan gibt es nicht mehr" }, 404);
           if (c.modus !== "shift" || (c.plan || "") !== p) Object.assign(c, { modus: "shift", plan: p, freigabe: false, einzeln: {} });
@@ -504,6 +513,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         } else if (d.runter === true) c.runter = true;
         else return json({ fehler: "nichts zu tun" }, 400);
         c.von = s.name; c.zeit = Date.now();
+      } else if (d.standardRollen != null) {
+        try { cfg.standardRollen = (await this.lockPruefen(d.standardRollen)).rollen; } catch (e) { return json({ fehler: e.message }, 409); }
       } else if (d.standard != null) {
         if (!MODI.includes(d.standard)) return json({ fehler: "Betriebsart unbekannt" }, 400);
         const p = String(d.standardPlan || "");
@@ -513,13 +524,19 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         cfg.fahrerTeam = String(d.fahrerTeam).slice(0, 60);
       } else return json({ fehler: "nichts zu tun" }, 400);
       await this.ctx.storage.put("server", cfg);
+      if (d.rollen != null || d.standardRollen != null) { // Listen, die kein Server mehr braucht, weg
+        const L = await this.lockSpeicher(), an = new Set([cfg.standardRollen || [], ...Object.values(cfg.server).map(x => x.rollen || [])].map(lockKey));
+        for (const k of Object.keys(L)) if (!an.has(k)) delete L[k];
+        await this.ctx.storage.put("lock", L);
+      }
     }
     const jetzt = Date.now();
     for (const [k, v] of Object.entries(live)) if (jetzt - v.empfangen > 40 * 1000) delete live[k];
-    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, fahrerTeam: this.fahrerTeam(cfg, v.teams), alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null, plan: c.plan || "" }; }).sort((a, b) => a.start - b.start);
+    const lockAlle = await this.lockSpeicher();
+    const server = Object.entries(live).map(([id, v]) => { const { empfangen, ...rest } = v, c = cfg.server[id] || {}; return { id, ...rest, fahrerTeam: this.fahrerTeam(cfg, v.teams), alter: Math.round((jetzt - empfangen) / 1000), modus: c.modus || "normal", freigabe: !!c.freigabe, einzeln: c.einzeln || {}, runter: !!c.runter, von: c.von || null, plan: c.plan || "", rollen: c.rollen || [], lockZahl: lockAlle[lockKey(c.rollen || [])]?.ids.length ?? null }; }).sort((a, b) => a.start - b.start);
     for (const x of server) if (x.modus === "shift") { x.schicht = await this.schichtFahrer(x.plan); x.schicht.namen = [...await this.schichtNamen(x.schicht.fahrer)]; }
     const plaene = (await this.plaeneAlle()).map(p => { const { dienste, ...k } = p; return { ...k, fahrer: dienste.filter(d => d.fahrer).length, zahl: dienste.length }; }).sort((a, b) => b.datum.localeCompare(a.datum) || (b.ab ?? 0) - (a.ab ?? 0));
-    return json({ server, standard: cfg.standard, standardPlan: cfg.standardPlan || "", plaene, schicht: await this.schichtFahrer() });
+    return json({ server, standard: cfg.standard, standardPlan: cfg.standardPlan || "", standardRollen: cfg.standardRollen || [], standardZahl: lockAlle[lockKey(cfg.standardRollen || [])]?.ids.length ?? null, plaene, schicht: await this.schichtFahrer() });
   }
   onlineListe() {
     const jetzt = Date.now();
@@ -742,30 +759,9 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
     if (req.method !== "GET") return json({ fehler: "Methode nicht erlaubt" }, 405);
     if (!this.dc("DISCORD_TOKEN") || !this.dc("DISCORD_GUILD")) return json({ fehler: "Discord ist nicht eingerichtet" }, 503);
-    const neu = new URL(req.url).searchParams.get("neu") === "1", g = this.dc("DISCORD_GUILD"), jetzt = Date.now();
-    if (!this.dcPers || jetzt - this.dcPers.zeit > (neu ? 5000 : 5 * 60 * 1000)) {
-      const rr = await this.discordApi("GET", `/guilds/${g}/roles`);
-      if (!rr.ok) return json({ fehler: rr.status === 401 ? "Bot-Token ungültig: DISCORD_TOKEN in Cloudflare prüfen" : `Rollen nicht abrufbar (Discord-Fehler ${rr.status})` }, 502);
-      const mitglieder = []; let nach = "0", grund = null;
-      for (let i = 0; i < 10; i++) {
-        const m = await this.discordApi("GET", `/guilds/${g}/members?limit=1000&after=${nach}`);
-        if (!m.ok) { grund = m.status; break; }
-        mitglieder.push(...m.d);
-        if (m.d.length < 1000) break;
-        nach = m.d.at(-1).user.id;
-      }
-      if (grund && grund !== 403) return json({ fehler: `Mitglieder nicht abrufbar (Discord-Fehler ${grund})` }, 502);
-      this.dcPers = { zeit: jetzt, rollen: rr.d, mitglieder, gesperrt: grund === 403 };
-    }
-    const P = this.dcPers, konten = new Map(), L = await this.discordListe();
-    const dazu = (d, k) => { const a = konten.get(d) || konten.set(d, []).get(d); if (!a.some(x => (x.id && x.id === k.id) || (x.name && x.name.toLowerCase() === String(k.name || "").toLowerCase()))) a.push(k); };
-    let linksFehler = false;
-    try { for (const x of await this.env.PERSONAL.links()) dazu(x.discord, { id: x.id, name: x.name, sicher: true }); } catch (e) { linksFehler = true; }
-    // von Hand verknüpft (Kasten „Discord“ in der Leitstelle): Roblox-Name oder UserId, das Fehlende sagt Roblox
-    const hand = Object.entries(L.fahrer || {}), rbx = await this.robloxNachschlagen(hand.map(([n]) => n));
-    // ein bestätigter Account geht vor: Handeinträge sind manchmal Anzeigenamen und könnten zu jemand anderem gehören
-    const sicher = new Set(konten.keys());
-    for (const [n, d] of hand) { if (sicher.has(String(d))) continue; const r = rbx[n]; dazu(String(d), r ? { id: r.id, name: r.name, sicher: false } : { id: /^\d+$/.test(n) ? n : "", name: /^\d+$/.test(n) ? "" : n, sicher: false }); }
+    const g = this.dc("DISCORD_GUILD"); let P;
+    try { P = await this.dcMitglieder(new URL(req.url).searchParams.get("neu") === "1" ? 5000 : 5 * 60 * 1000); } catch (e) { return json({ fehler: e.message }, 502); }
+    const { konten, linksFehler } = await this.persKonten();
     const rollen = P.rollen.filter(r => r.id !== g && !r.managed), ok = new Set(rollen.map(r => r.id));
     // ohne Mitgliederliste wenigstens alle, die schon verknüpft sind (einzeln abgefragt)
     if (P.gesperrt && !P.mitglieder.length) {
@@ -775,6 +771,66 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     const personen = P.mitglieder.filter(m => m.user && !m.user.bot).map(m => ({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, nutzer: m.user.username, rollen: m.roles.filter(r => ok.has(r)), konten: konten.get(m.user.id) || [] }));
     return json({ zeit: P.zeit, gesperrt: P.gesperrt, linksFehler, personen: personen.sort((a, b) => a.name.localeCompare(b.name, "de")),
       rollen: rollen.sort((a, b) => b.position - a.position).map(r => ({ id: r.id, name: r.name, farbe: r.color ? "#" + r.color.toString(16).padStart(6, "0") : "", zahl: personen.filter(p => p.rollen.includes(r.id)).length })).filter(r => r.zahl) });
+  }
+  // Rollen und Mitglieder des Discord-Servers, höchstens "alter" ms alt; wirft bei Fehlern
+  async dcMitglieder(alter) {
+    if (this.dcPers && Date.now() - this.dcPers.zeit <= alter) return this.dcPers;
+    return this.dcLaeuft ||= this.dcHolen().finally(() => { this.dcLaeuft = null; });
+  }
+  async dcHolen() {
+    const g = this.dc("DISCORD_GUILD"), rr = await this.discordApi("GET", `/guilds/${g}/roles`);
+    if (!rr.ok) throw new Error(rr.status === 401 ? "Bot-Token ungültig: DISCORD_TOKEN in Cloudflare prüfen" : `Rollen nicht abrufbar (Discord-Fehler ${rr.status})`);
+    const mitglieder = []; let nach = "0", gesperrt = false;
+    for (let i = 0; i < 10; i++) {
+      const m = await this.discordApi("GET", `/guilds/${g}/members?limit=1000&after=${nach}`);
+      if (m.status === 403) { gesperrt = true; break; }
+      if (!m.ok) throw new Error(`Mitglieder nicht abrufbar (Discord-Fehler ${m.status})`);
+      mitglieder.push(...m.d);
+      if (m.d.length < 1000) break;
+      nach = m.d.at(-1).user.id;
+    }
+    return this.dcPers = { zeit: Date.now(), rollen: rr.d, mitglieder, gesperrt };
+  }
+  // Discord-ID -> Roblox-Accounts [{ id, name, sicher }]
+  async persKonten() {
+    const konten = new Map(), L = await this.discordListe();
+    const dazu = (d, k) => { const a = konten.get(d) || konten.set(d, []).get(d); if (!a.some(x => (x.id && x.id === k.id) || (x.name && x.name.toLowerCase() === String(k.name || "").toLowerCase()))) a.push(k); };
+    let linksFehler = false;
+    try { for (const x of await this.env.PERSONAL.links()) dazu(x.discord, { id: x.id, name: x.name, sicher: true }); } catch (e) { linksFehler = true; }
+    // von Hand verknüpft (Kasten „Discord“ in der Leitstelle): Roblox-Name oder UserId, das Fehlende sagt Roblox
+    const hand = Object.entries(L.fahrer || {}), rbx = await this.robloxNachschlagen(hand.map(([n]) => n));
+    // ein bestätigter Account geht vor: Handeinträge sind manchmal Anzeigenamen und könnten zu jemand anderem gehören
+    const sicher = new Set(konten.keys());
+    for (const [n, d] of hand) { if (sicher.has(String(d))) continue; const r = rbx[n]; dazu(String(d), r ? { id: r.id, name: r.name, sicher: false } : { id: /^\d+$/.test(n) ? n : "", name: /^\d+$/.test(n) ? "" : n, sicher: false }); }
+    return { konten, linksFehler };
+  }
+  // ===== Serverlock: Roblox-IDs aller, die eine der Rollen haben. Die letzte gute Liste bleibt gespeichert und gilt weiter, wenn Discord ausfällt
+  async lockSpeicher() { return this.lock ||= (await this.ctx.storage.get("lock")) || {}; }
+  async lockListe(rollen) { // rollen: [{ id, name }] -> [Roblox-ID] oder null (noch nie abrufbar)
+    const key = lockKey(rollen), alt = (await this.lockSpeicher())[key], jetzt = Date.now();
+    if (!alt) return this.lockNeu(key, 60 * 1000).catch(() => null);
+    if (jetzt - Math.max(alt.zeit, alt.versuch || 0) > 60 * 1000) { alt.versuch = jetzt; this.lockNeu(key, 45 * 1000).catch(() => {}); } // im Hintergrund, das Spiel wartet nicht auf Discord
+    return alt.ids;
+  }
+  async lockNeu(key, alter) {
+    const P = await this.dcMitglieder(alter), { konten, linksFehler } = await this.persKonten(), R = new Set(key.split(","));
+    if (P.gesperrt) throw new Error("Discord gibt dem Bot die Mitgliederliste nicht. Bitte den „Server Members Intent“ einschalten, siehe Seite Personal.");
+    if (linksFehler) throw new Error("Die Roblox-Accounts aus den Bewerbungen sind gerade nicht abrufbar");
+    const ids = [...new Set(P.mitglieder.filter(m => m.user && !m.user.bot && m.roles.some(r => R.has(r))).flatMap(m => (konten.get(m.user.id) || []).map(k => k.id)).filter(Boolean))].sort();
+    if (!ids.length) throw new Error("Mit dieser Auswahl käme niemand auf den Server: Keine dieser Personen hat eine Roblox-ID.");
+    const L = await this.lockSpeicher(), gleich = L[key] && L[key].ids.join() === ids.join();
+    L[key] = { ids, zeit: Date.now() };
+    if (!gleich) await this.ctx.storage.put("lock", L);
+    return ids;
+  }
+  // Auswahl von der Website prüfen: [Rollen-ID] -> { rollen, ids }
+  async lockPruefen(liste) {
+    const wahl = [...new Set((Array.isArray(liste) ? liste : []).map(String))].slice(0, 50);
+    if (!wahl.length) return { rollen: [], ids: null };
+    if (!this.dc("DISCORD_TOKEN") || !this.dc("DISCORD_GUILD")) throw new Error("Discord ist nicht eingerichtet");
+    const P = await this.dcMitglieder(10 * 1000), rollen = P.rollen.filter(r => wahl.includes(r.id) && r.id !== this.dc("DISCORD_GUILD")).map(r => ({ id: r.id, name: r.name }));
+    if (rollen.length !== wahl.length) throw new Error("Eine dieser Rollen gibt es auf Discord nicht mehr");
+    return { rollen, ids: await this.lockNeu(lockKey(rollen), 10 * 1000) };
   }
   // Roblox-Namen (klein) oder UserIds -> { id, name }; Ergebnisse bleiben gespeichert
   async robloxNachschlagen(liste) {
