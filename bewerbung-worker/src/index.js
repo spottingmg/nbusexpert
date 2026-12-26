@@ -70,6 +70,12 @@ function sauber(env) {
 
 // Nur intern (Service-Binding PERSONAL im Worker ibis-echtzeit): bestätigte Verknüpfungen Discord ↔ Roblox für die Seite „Personal“
 export class Personaldaten extends WorkerEntrypoint {
+  // Einmal-Anmeldung eines Fahrers einlösen: Token -> { id, name } oder null
+  async anmeldung(token) {
+    await ensureSchema(this.env);
+    const s = await this.env.DB.prepare("DELETE FROM sessions WHERE token_hash = ? AND is_admin = 0 RETURNING discord_id, name, expires").bind(await sha256(String(token))).first();
+    return s && s.expires > now() ? { id: String(s.discord_id), name: s.name } : null;
+  }
   async links() {
     await ensureSchema(this.env);
     const { results: a } = await this.env.DB.prepare("SELECT discord_id, roblox_id, roblox_name FROM links").all();
@@ -307,7 +313,8 @@ async function authCallback(req, env, url, ctx) {
   if (mode === "admin" || mode === "intern") {   // intern = Anmeldung auf der internen Auskunft (gleiche Admin-Liste)
     const roles = list(env.ADMIN_ROLLEN); // nur nach Discord-Rolle, siehe wrangler.toml
     isAdmin = (member?.roles || []).some(r => roles.includes(r)) ? 1 : 0;
-    if (!isAdmin) { await audit(env, user.id, "admin_denied", null, name); return back(mode, { error: "keinadmin" }); }
+    // Interne Auskunft: auch Fahrer dürfen rein (nur lesen). Ob die Rolle reicht, prüft der Worker ibis-echtzeit
+    if (!isAdmin && (mode === "admin" || !member)) { await audit(env, user.id, "admin_denied", null, name); return back(mode, { error: "keinadmin" }); }
   } else if (mode === "link") {
     if (!member) return htmlPage("Nicht auf dem Server", `Du musst zuerst dem N-Bus-Discord-Server beitreten.`, false);
     const state = randToken(24), verifier = randToken(48);
@@ -329,7 +336,7 @@ async function authCallback(req, env, url, ctx) {
   }
   const token = randToken(32);
   await env.DB.prepare("INSERT INTO sessions (token_hash, discord_id, name, is_admin, expires) VALUES (?, ?, ?, ?, ?)")
-    .bind(await sha256(token), user.id, name, isAdmin, now() + (isAdmin ? ADMIN_SESSION_MS : SESSION_MS)).run();
+    .bind(await sha256(token), user.id, name, isAdmin, now() + (isAdmin ? ADMIN_SESSION_MS : mode === "intern" ? 5 * 60_000 : SESSION_MS)).run();
   if (isAdmin) await audit(env, user.id, "admin_login", null, name);
   return back(mode, { token });
 }
