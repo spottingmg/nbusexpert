@@ -35,6 +35,7 @@
 // POST /nachrichten (angemeldet)  { an: "alle" | "linie:31" | Wagen, text } -> Meldung in die Mailbox der IVU | { erledigt: id }
 //      Ins Spiel über /server/melden: Antwort post = [{ id, fahrzeug, text, von, zeit }] bis zur Bestätigung;
 //      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
+// GET  /personal   (angemeldet)          -> Discord-Mitglieder mit Rollen und Roblox-Accounts (?neu=1 = frisch von Discord)
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
 //   Beim Annehmen verschiebt der Worker den Fahrer (und den Disponenten) mit dem Bot-Token in den Leitstellen-Kanal,
@@ -736,6 +737,56 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     await this.ctx.storage.put("dcVorher", merk);
     if (text.length) d.text = [d.text, ...text].filter(Boolean).join(" · ");
   }
+  // ===== Personal: Mitglieder des Discord-Servers nach Rollen, dazu ihre Roblox-Accounts
+  async personal(req) {
+    if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
+    if (req.method !== "GET") return json({ fehler: "Methode nicht erlaubt" }, 405);
+    if (!this.dc("DISCORD_TOKEN") || !this.dc("DISCORD_GUILD")) return json({ fehler: "Discord ist nicht eingerichtet" }, 503);
+    const neu = new URL(req.url).searchParams.get("neu") === "1", g = this.dc("DISCORD_GUILD"), jetzt = Date.now();
+    if (!this.dcPers || jetzt - this.dcPers.zeit > (neu ? 5000 : 5 * 60 * 1000)) {
+      const rr = await this.discordApi("GET", `/guilds/${g}/roles`);
+      if (!rr.ok) return json({ fehler: rr.status === 401 ? "Bot-Token ungültig: DISCORD_TOKEN in Cloudflare prüfen" : `Rollen nicht abrufbar (Discord-Fehler ${rr.status})` }, 502);
+      const mitglieder = []; let nach = "0", grund = null;
+      for (let i = 0; i < 10; i++) {
+        const m = await this.discordApi("GET", `/guilds/${g}/members?limit=1000&after=${nach}`);
+        if (!m.ok) { grund = m.status; break; }
+        mitglieder.push(...m.d);
+        if (m.d.length < 1000) break;
+        nach = m.d.at(-1).user.id;
+      }
+      if (grund && grund !== 403) return json({ fehler: `Mitglieder nicht abrufbar (Discord-Fehler ${grund})` }, 502);
+      this.dcPers = { zeit: jetzt, rollen: rr.d, mitglieder, gesperrt: grund === 403 };
+    }
+    const P = this.dcPers, konten = new Map(), L = await this.discordListe();
+    const dazu = (d, k) => { const a = konten.get(d) || konten.set(d, []).get(d); if (!a.some(x => (x.id && x.id === k.id) || (x.name && x.name.toLowerCase() === String(k.name || "").toLowerCase()))) a.push(k); };
+    let linksFehler = false;
+    try { for (const x of await this.env.PERSONAL.links()) dazu(x.discord, { id: x.id, name: x.name, sicher: true }); } catch (e) { linksFehler = true; }
+    // von Hand verknüpft (Kasten „Discord“ in der Leitstelle): Roblox-Name oder UserId, das Fehlende sagt Roblox
+    const hand = Object.entries(L.fahrer || {}), rbx = await this.robloxNachschlagen(hand.map(([n]) => n));
+    // ein bestätigter Account geht vor: Handeinträge sind manchmal Anzeigenamen und könnten zu jemand anderem gehören
+    const sicher = new Set(konten.keys());
+    for (const [n, d] of hand) { if (sicher.has(String(d))) continue; const r = rbx[n]; dazu(String(d), r ? { id: r.id, name: r.name, sicher: false } : { id: /^\d+$/.test(n) ? n : "", name: /^\d+$/.test(n) ? "" : n, sicher: false }); }
+    const rollen = P.rollen.filter(r => r.id !== g && !r.managed), ok = new Set(rollen.map(r => r.id));
+    // ohne Mitgliederliste wenigstens alle, die schon verknüpft sind (einzeln abgefragt)
+    if (P.gesperrt && !P.mitglieder.length) {
+      const wer = [...konten.keys()].slice(0, 35);
+      P.mitglieder = (await Promise.all(wer.map(id => this.discordApi("GET", `/guilds/${g}/members/${id}`)))).filter(m => m.ok).map(m => m.d);
+    }
+    const personen = P.mitglieder.filter(m => m.user && !m.user.bot).map(m => ({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, nutzer: m.user.username, rollen: m.roles.filter(r => ok.has(r)), konten: konten.get(m.user.id) || [] }));
+    return json({ zeit: P.zeit, gesperrt: P.gesperrt, linksFehler, personen: personen.sort((a, b) => a.name.localeCompare(b.name, "de")),
+      rollen: rollen.sort((a, b) => b.position - a.position).map(r => ({ id: r.id, name: r.name, farbe: r.color ? "#" + r.color.toString(16).padStart(6, "0") : "", zahl: personen.filter(p => p.rollen.includes(r.id)).length })).filter(r => r.zahl) });
+  }
+  // Roblox-Namen (klein) oder UserIds -> { id, name }; Ergebnisse bleiben gespeichert
+  async robloxNachschlagen(liste) {
+    const merk = (await this.ctx.storage.get("roblox")) || {}, offen = [...new Set(liste)].filter(n => !merk[n]).slice(0, 200);
+    const namen = offen.filter(n => !/^\d+$/.test(n)), ids = offen.filter(n => /^\d+$/.test(n));
+    const frag = async (pfad, body) => { try { const r = await fetch("https://users.roblox.com/v1/" + pfad, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.ok ? (await r.json()).data || [] : []; } catch (e) { return []; } };
+    const [a, b] = await Promise.all([namen.length ? frag("usernames/users", { usernames: namen, excludeBannedUsers: false }) : [], ids.length ? frag("users", { userIds: ids.map(Number), excludeBannedUsers: false }) : []]);
+    for (const x of a) merk[String(x.requestedUsername || x.name).toLowerCase()] = { id: String(x.id), name: x.name };
+    for (const x of b) merk[String(x.id)] = { id: String(x.id), name: x.name };
+    if (a.length || b.length) await this.ctx.storage.put("roblox", merk);
+    return merk;
+  }
   async discord(req) {
     const s = await this.sitzung(req);
     if (!s) return json({ fehler: "nicht angemeldet" }, 401);
@@ -927,6 +978,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/ping") { const s = await this.sitzung(req); return s ? json({ ok: true, online: this.onlineListe() }) : json({ fehler: "nicht angemeldet" }, 401); }
     if (pfad === "/leitstelle") return this.leitstelle(req);
     if (pfad === "/discord") return this.discord(req);
+    if (pfad === "/personal") return this.personal(req);
     if (pfad.startsWith("/sprechwunsch")) return this.sprechwunsch(req, pfad);
     if (pfad === "/meldungen") {
       let liste = (await this.ctx.storage.get("meldungen")) || [];
@@ -1036,7 +1088,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);

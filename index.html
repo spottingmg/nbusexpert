@@ -105,6 +105,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="fahrer-werden/">Fahrer werden</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="#server" id="navSrv" hidden>Server</a>
+    <a href="#personal" id="navPers" hidden>Personal</a>
     <a href="#inhalte" id="navInh" hidden>Inhalte</a>
     <a href="web/bewerbung-admin.html" id="navBew" target="_blank" rel="noopener" hidden>Bewerbungen</a>
     <a href="#leitstelle" id="navLeit" hidden>Leitstelle<span class="lbadge" id="leitBadge" hidden></span></a>
@@ -546,6 +547,33 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   <div id="srvListe"></div>
 </section>
 
+<style>
+.persrollen{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.persrollen button{min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.persrollen button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.persrollen i{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}
+.persleiste{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 6px}.persleiste .fld{font-size:13px;color:var(--mut);flex:1 1 200px;max-width:340px}
+.persleiste select,.persleiste input{height:44px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 10px;font-size:16px;color:var(--ink)}
+.perszeile{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);min-height:56px}
+.perszeile b{overflow-wrap:anywhere}.perszeile .m{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere}.perszeile .kto{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.perszeile form{display:flex;gap:8px;grid-column:2/-1}.perszeile input{height:44px;flex:1;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 10px;font-size:16px;color:var(--ink)}
+#persListe{list-style:none;margin:12px 0 0;padding:0}
+@media(max-width:700px){.perszeile{grid-template-columns:minmax(0,1fr) auto}.perszeile>div:nth-child(2){grid-column:1/-1;grid-row:2}.perszeile form{grid-column:1/-1}.persleiste .fld{flex-basis:100%;max-width:none}.persleiste .srvknopf{flex:1 0 100%}}
+</style>
+<section id="v-personal" hidden>
+  <h1 class="title">Personal</h1>
+  <p class="sub">Alle Leute vom Discord-Server nach Rolle, mit Roblox-Name und Roblox-ID. Rolle antippen, IDs kopieren.</p>
+  <div class="persrollen" id="persRollen" role="group" aria-label="Discord-Rollen"></div>
+  <div class="persleiste">
+    <label class="fld"><span>Suchen</span><input id="persSuche" type="search" autocomplete="off"></label>
+    <label class="fld"><span>Kopieren als</span><select id="persForm"><option value="komma">mit Komma getrennt</option><option value="zeile">eine pro Zeile</option><option value="lua">Lua-Tabelle</option></select></label>
+    <button type="button" class="srvknopf frei" id="persIds">Roblox-IDs kopieren</button><button type="button" class="srvknopf" id="persNamen">Roblox-Namen kopieren</button><button type="button" class="srvknopf" id="persNeu">Aus Discord aktualisieren</button>
+  </div>
+  <p class="hint" id="persStatus" role="status"></p>
+  <div id="persHinweis"></div>
+  <ul id="persListe"></ul>
+</section>
+
 <section id="v-dienstplan" hidden>
   <h1 class="title">Dienstplan</h1>
   <p class="sub">Jeder Kurs ist ein Bus: von der Ausfahrt aus dem Betriebshof über alle Linienwechsel bis zur Einfahrt, so wie es im Fahrplan steht. Für eine Shift wird jeder Kurs aus dem Betriebshof geholt und am Ende wieder hingebracht, dazwischen lösen sich die Fahrer in Neustadt und Hohenbrück ab. Fahrer wählst du je Dienst, Busse je Kurs.</p>
@@ -813,7 +841,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ad p[data-t]{white-space:pre-line}
 .adaus .ad,.adaus .titem:has([data-tk^="ad."]),.adaus .fslot:has([data-fplatz="ad.bild"]){display:none!important}
-main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad{display:none}
+main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
 <aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
@@ -2200,11 +2228,11 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = true; // Nutzernamen gibt es mit Discord-Anmeldung nicht mehr
-  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navSrv").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
+  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navSrv").hidden = !an; $("navPers").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
   if (!an && wpEdit) wpEnde(); else wpLeiste();
-  if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte", "#server"].includes(location.hash)) location.hash = "#karte"; }
+  if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte", "#server", "#personal"].includes(location.hash)) location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
@@ -3759,7 +3787,61 @@ $("adKnopf").onclick = async () => {
 function inhAdminZeigen() { adZeigen(); nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server"];
+const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server", "personal"];
+// ===================== Personal: Discord-Rollen und Roblox-Accounts =====================
+let PERS = null, persWahl = new Set(), persOffen = "";
+try { persWahl = new Set(JSON.parse(localStorage.getItem("nbus-personal") || "[]")); } catch (e) {}
+async function persLaden(neu) {
+  if (!admin) return;
+  $("persStatus").textContent = "Wird geladen …"; $("persNeu").disabled = true;
+  try {
+    const r = await fetch(QUELLE + "/personal" + (neu ? "?neu=1" : ""), { headers: { Authorization: "Bearer " + admin.token }, cache: "no-store" }), d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+    PERS = d; persWahl = new Set([...persWahl].filter(x => d.rollen.some(y => y.id === x))); persZeigen();
+  } catch (e) { $("persStatus").textContent = "Personal nicht abrufbar: " + e.message; }
+  $("persNeu").disabled = false;
+}
+const persGefiltert = () => { const q = $("persSuche").value.trim().toLowerCase(); return PERS.personen.filter(p => (!persWahl.size || p.rollen.some(r => persWahl.has(r))) && (!q || [p.name, p.nutzer, p.id, ...p.konten.flatMap(k => [k.name, k.id])].some(x => String(x).toLowerCase().includes(q)))); };
+function persZeigen() {
+  const R = new Map(PERS.rollen.map(r => [r.id, r])), liste = persGefiltert(), ohne = liste.filter(p => !p.konten.some(k => k.id)).length;
+  $("persRollen").innerHTML = `<button type="button" data-rolle="" aria-pressed="${!persWahl.size}">Alle ${PERS.personen.length}</button>` + PERS.rollen.map(r => `<button type="button" data-rolle="${esc(r.id)}" aria-pressed="${persWahl.has(r.id)}"><i style="background:${esc(r.farbe || "var(--mut)")}"></i>${esc(r.name)} ${r.zahl}</button>`).join("");
+  $("persStatus").textContent = `${liste.length} ${liste.length === 1 ? "Person" : "Personen"}, ${ohne ? `${ohne} ohne Roblox-ID` : "alle mit Roblox-ID"}. Stand ${uhrVon(PERS.zeit)}`;
+  $("persIds").disabled = $("persNamen").disabled = liste.length === ohne;
+  $("persHinweis").innerHTML = (PERS.gesperrt ? `<p class="srvwarn">Discord gibt dem Bot die Mitgliederliste nicht. Darum stehen hier nur Leute, die schon verknüpft sind. Zum Freischalten im Discord Developer Portal beim Bot unter „Bot“ den Schalter <b>Server Members Intent</b> einschalten und speichern, danach hier aktualisieren.</p>` : "")
+    + (PERS.linksFehler ? `<p class="srvwarn">Die Accounts aus den Bewerbungen sind gerade nicht abrufbar, es können Roblox-IDs fehlen.</p>` : "");
+  $("persListe").innerHTML = liste.map(p => `<li class="perszeile"><div><b>${esc(p.name)}</b><span class="m">@${esc(p.nutzer)}${p.rollen.length ? " – " + p.rollen.map(r => esc(R.get(r)?.name || "")).filter(Boolean).join(", ") : ""}</span></div>
+    <div>${p.konten.map(k => `<span class="kto">${esc(k.name || "Name unbekannt")}<span class="m">${k.id ? "ID " + esc(k.id) : "Roblox kennt diesen Namen nicht"}${k.sicher ? "" : ", von Hand eingetragen, bitte prüfen"}</span></span>`).join("") || `<span class="m">kein Roblox-Account verknüpft</span>`}</div>
+    ${p.konten.some(k => k.id) ? `<button type="button" class="klein" data-pid="${esc(p.id)}" aria-label="Roblox-ID von ${esc(p.name)} kopieren">ID kopieren</button>` : `<button type="button" class="klein" data-pvk="${esc(p.id)}" aria-expanded="${persOffen === p.id}">Verknüpfen</button>`}
+    ${persOffen === p.id ? `<form data-pform="${esc(p.id)}"><input aria-label="Roblox-Benutzername von ${esc(p.name)}" placeholder="Roblox-Benutzername" maxlength="40" autocomplete="off"><button type="submit" class="klein an">Speichern</button></form>` : ""}</li>`).join("") || `<li class="perszeile"><span class="m">Niemand gefunden</span></li>`;
+}
+async function persKopieren(text, zahl, was) {
+  try { await navigator.clipboard.writeText(text); $("persStatus").textContent = `${zahl} ${zahl === 1 && was.endsWith("s") ? was.slice(0, -1) : zahl === 1 ? was.replace(/Namen$/, "Name") : was} kopiert`; }
+  catch (e) { $("persHinweis").innerHTML = `<label class="fld"><span>Kopieren ist hier gesperrt, bitte von Hand markieren:</span><textarea readonly rows="4" style="width:100%">${esc(text)}</textarea></label>`; }
+}
+const persForm = (liste, ids) => { const f = $("persForm").value; return f === "zeile" ? liste.join("\n") : f === "lua" ? "{ " + liste.map(x => ids ? x : JSON.stringify(x)).join(", ") + " }" : liste.join(", "); };
+$("persIds").onclick = () => { const l = [...new Set(persGefiltert().flatMap(p => p.konten.map(k => k.id)).filter(Boolean))]; persKopieren(persForm(l, true), l.length, "Roblox-IDs"); };
+$("persNamen").onclick = () => { const l = [...new Set(persGefiltert().flatMap(p => p.konten.filter(k => k.id).map(k => k.name)).filter(Boolean))]; persKopieren(persForm(l), l.length, "Roblox-Namen"); };
+$("persNeu").onclick = () => persLaden(true);
+$("persSuche").oninput = () => { if (PERS) persZeigen(); };
+$("persRollen").onclick = ev => {
+  const b = ev.target.closest("[data-rolle]"); if (!b) return; const r = b.dataset.rolle;
+  if (!r) persWahl.clear(); else if (persWahl.has(r)) persWahl.delete(r); else persWahl.add(r);
+  try { localStorage.setItem("nbus-personal", JSON.stringify([...persWahl])); } catch (e) {}
+  persZeigen(); [...$("persRollen").children].find(x => x.dataset.rolle === r)?.focus();
+};
+$("persListe").onclick = ev => {
+  const b = ev.target.closest("[data-pid],[data-pvk]"); if (!b) return;
+  if (b.dataset.pid) { const l = PERS.personen.find(p => p.id === b.dataset.pid).konten.map(k => k.id).filter(Boolean); persKopieren(l.join(", "), l.length, l.length === 1 ? "Roblox-ID" : "Roblox-IDs"); return; }
+  persOffen = persOffen === b.dataset.pvk ? "" : b.dataset.pvk; persZeigen(); $("persListe").querySelector("form input")?.focus();
+};
+$("persListe").onsubmit = async ev => {
+  ev.preventDefault(); const id = ev.target.dataset.pform, name = ev.target.querySelector("input").value.trim(); if (!name) return;
+  try { await dcAnfragePers({ art: "fahrer", name, discordId: id }); persOffen = ""; await persLaden(); } catch (e) { $("persStatus").textContent = e.message; }
+};
+async function dcAnfragePers(body) {
+  const r = await fetch(QUELLE + "/discord", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + admin.token }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+}
 // ===================== Spielserver =====================
 let SRV = null, srvBild = "", srvTimer = null, srvNr = 0;
 async function srvAnfrage(body) {
@@ -3848,7 +3930,7 @@ function route() {
   if (location.hash !== location.hash.toLowerCase()) history.replaceState(null, "", location.hash.toLowerCase()); // #Linien = #linien
   if (location.hash === "#abfahrten" || location.hash === "#ankuenfte") { tafelArtSetzen(location.hash === "#ankuenfte" ? "an" : "ab"); history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
-  if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server" || v === "personal") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
   const mw = document.querySelector(".mapwrap");
   if (v === "leitstelle" && mw.parentElement !== $("leitKarteHier")) { $("leitKarteHier").appendChild(mw); ansicht = null; }
@@ -3860,6 +3942,7 @@ function route() {
   if (v === "dienstplan") dpOeffnen();
   if (v === "inhalte") inhAdminZeigen();
   if (v === "server") srvLaden();
+  if (v === "personal") persLaden();
 }
 function aktualisieren() {
   $("uhr").innerHTML = `<i class="livedot${liveAn ? " an" : ""}" title="${liveAn ? "Echtzeit live" : "keine Echtzeit"}"></i>${hm(jetzt())}`;

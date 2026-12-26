@@ -17,3 +17,9 @@ new_sqlite_classes = ["Speicher"]
 [[services]]
 binding = "BEWERBUNG"
 service = "nbus-bewerbung"
+
+# Bestätigte Roblox-Accounts für die Seite „Personal“ (nur intern erreichbar)
+[[services]]
+binding = "PERSONAL"
+service = "nbus-bewerbung"
+entrypoint = "Personaldaten"
