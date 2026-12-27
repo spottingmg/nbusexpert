@@ -587,7 +587,9 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .shift summary{min-height:44px;display:grid;grid-template-columns:52px 110px minmax(0,1fr) minmax(0,1fr);gap:4px 14px;align-items:center;cursor:pointer;padding:8px 0;list-style:none}.shift summary::-webkit-details-marker{display:none}
 .shift summary>*{overflow-wrap:anywhere}.shift summary .m{color:var(--mut);font-size:14px}.shift details{border-top:1px solid var(--line)}.shift details.ich summary{font-weight:700}
 .shift .ddet{padding-bottom:12px}
-@media(max-width:700px){.shift summary{grid-template-columns:44px minmax(0,1fr) auto}.shift summary .m{grid-column:2/-1;grid-row:2}}
+.shift summary select{width:100%;min-width:0;max-width:320px;height:44px;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 10px;font-size:16px;color:var(--ink)}
+.shift .verteilen{margin:0 0 14px}
+@media(max-width:700px){.shift summary{grid-template-columns:44px minmax(0,1fr) auto}.shift summary .m{grid-column:2/-1;grid-row:2}.shift summary .wahl{grid-column:2/-1}.shift summary select{max-width:none}}
 </style>
 <section id="v-shifts" hidden>
   <h1 class="title">Shifts</h1>
@@ -3942,6 +3944,26 @@ async function shLaden() {
   if (!SH) $("shStatus").textContent = "Wird geladen …";
   try { SH = await shAnfrage(); $("shStatus").textContent = ""; shZeigen(); } catch (e) { $("shStatus").textContent = "Shifts nicht abrufbar: " + e.message; }
 }
+// Auswahl für Admins: zuerst die Angemeldeten, dann alle anderen bekannten Fahrer
+function shWahl(p, d) {
+  const wo = new Map(p.dienste.filter(x => x.fahrer).map(x => [x.fahrer.toLowerCase(), x.id])), M = new Set(p.meldungen.map(n => n.toLowerCase())), da = (d.fahrer || "").toLowerCase();
+  const rest = [...new Map([...(SH.fahrer || []), ...(d.fahrer ? [d.fahrer] : [])].filter(n => !M.has(n.toLowerCase())).map(n => [n.toLowerCase(), n])).values()].sort((a, b) => a.localeCompare(b, "de"));
+  const opt = n => { const k = n.toLowerCase(), w = wo.get(k); return `<option value="${esc(n)}"${k === da ? " selected" : ""}>${esc(n)}${w && w !== d.id ? ` (hat ${esc(w)})` : ""}</option>`; };
+  return `<select data-ein="${esc(p.id + "#" + d.id)}" data-shf="${esc(p.id + "#" + d.id)}" aria-label="Fahrer für ${esc(d.id)}"><option value="">frei</option>${p.meldungen.length ? `<optgroup label="Angemeldet">${p.meldungen.map(opt).join("")}</optgroup>` : ""}${rest.length ? `<optgroup label="Weitere Fahrer">${rest.map(opt).join("")}</optgroup>` : ""}</select>`;
+}
+const shOhne = p => { const da = new Set(p.dienste.map(d => (d.fahrer || "").toLowerCase())); return p.meldungen.filter(n => !da.has(n.toLowerCase())); }; // angemeldet, aber noch ohne Dienst
+async function shEinteilen(id, dienste, text) {
+  try {
+    SH = await shAnfrage({ plan: id, dienste }); $("shStatus").textContent = text;
+    // derselbe Plan ist auf der Seite „Dienstplan“ offen: dort mitziehen, sonst würde Speichern die Einteilung überschreiben
+    const p = SH.plaene.find(x => x.id === id); if (PLAN?.id === id && p) { for (const d of PLAN.dienste) { const n = p.dienste.find(x => x.id === d.id); if (n) d.fahrer = n.fahrer; } dpZeigen(); }
+  } catch (e) { $("shStatus").textContent = "Nicht eingeteilt: " + e.message; anmHinweis("Nicht eingeteilt: " + e.message); }
+  if (SH) shZeigen();
+}
+$("shListe").addEventListener("change", ev => {
+  const w = ev.target.dataset.ein; if (!w) return; const [id, dienst] = w.split("#"); ev.target.disabled = true;
+  shEinteilen(id, [{ id: dienst, fahrer: ev.target.value }], ev.target.value ? `${ev.target.value} fährt ${dienst}, gespeichert` : `${dienst} ist wieder frei`);
+});
 const shIch = f => !!f && SH.konto.some(k => (k.name && k.name.toLowerCase() === f.toLowerCase()) || (k.id && k.id === f));
 function shZeigen() {
   const auf = new Set([...$("shListe").querySelectorAll("details[open]")].map(x => x.dataset.dienst)), fokus = document.activeElement?.dataset?.shf;
@@ -3952,7 +3974,8 @@ function shZeigen() {
       return `<article class="shift"><div class="srvkopf"><div><h2>${esc(p.name || (p.shift ? "Shift" : "Betriebstag"))}</h2><p>${esc(tag(p.datum))}${p.shift && p.ab != null ? `, ${hmx(p.ab)}–${hmx(p.bis)} Uhr` : ""}</p></div>${p.shift ? `<button type="button" class="srvknopf${p.dabei ? "" : " frei"}" data-sh="${esc(p.id)}" data-shf="${esc(p.id)}">${p.dabei ? "Wieder abmelden" : "Für diese Shift anmelden"}</button>` : ""}</div>
         ${mein.map(d => `<p class="dein"><b>Dein Dienst: ${esc(d.id)}</b>${d.ab ? `, ${esc(d.ab)}–${esc(d.bis)} Uhr` : ""}${d.kurse ? `, ${esc(d.kurse)}` : ""}</p>`).join("") || (p.dabei ? `<p class="dein"><b>Du bist angemeldet.</b> Sobald du eingeteilt bist, steht hier dein Dienst.</p>` : "")}
         ${p.shift ? `<p class="leute">${p.meldungen.length ? `<span>Angemeldet (${p.meldungen.length}):</span> ${esc(p.meldungen.join(", "))}` : `<span>Noch niemand angemeldet</span>`}${frei ? `<br><span>${frei} von ${p.dienste.length} Diensten noch frei</span>` : ""}</p>` : ""}
-        ${p.dienste.map(d => `<details data-dienst="${esc(p.id + "#" + d.id)}"${shIch(d.fahrer) ? ' class="ich"' : ""}><summary><b>${esc(d.id)}</b><span>${d.ab ? `${esc(d.ab)}–${esc(d.bis)}` : ""}</span><span class="m">${esc(d.kurse || "")}</span><span>${d.fahrer ? esc(d.fahrer) : "frei"}</span></summary><div class="ddet"></div></details>`).join("")}</article>`;
+        ${admin && frei && shOhne(p).length ? `<p class="verteilen"><button type="button" class="srvknopf" data-verteil="${esc(p.id)}" data-shf="${esc(p.id)}#v">Angemeldete auf freie Dienste verteilen</button></p>` : ""}
+        ${p.dienste.map(d => `<details data-dienst="${esc(p.id + "#" + d.id)}"${shIch(d.fahrer) ? ' class="ich"' : ""}><summary><b>${esc(d.id)}</b><span>${d.ab ? `${esc(d.ab)}–${esc(d.bis)}` : ""}</span><span class="m">${esc(d.kurse || "")}</span>${admin ? `<span class="wahl">${shWahl(p, d)}</span>` : `<span>${d.fahrer ? esc(d.fahrer) : "frei"}</span>`}</summary><div class="ddet"></div></details>`).join("")}</article>`;
     }).join("") || `<div class="empty"><h3>Gerade ist keine Shift geplant</h3>Sobald ein Dienstplan freigegeben ist, steht er hier.</div>`);
   for (const x of $("shListe").querySelectorAll("details")) if (auf.has(x.dataset.dienst)) x.open = true;
   if (fokus) [...$("shListe").querySelectorAll("[data-shf]")].find(x => x.dataset.shf === fokus)?.focus({ preventScroll: true });
@@ -3968,6 +3991,11 @@ $("shListe").addEventListener("toggle", async ev => { // Ablauf erst laden, wenn
   } catch (e) { ziel.textContent = "Ablauf nicht abrufbar. Bitte später nochmal versuchen."; }
 }, true);
 $("shListe").onclick = async ev => {
+  const v = ev.target.closest("[data-verteil]");
+  if (v) {
+    const p = SH.plaene.find(x => x.id === v.dataset.verteil), wer = shOhne(p), neu = p.dienste.filter(d => !d.fahrer).slice(0, wer.length).map((d, i) => ({ id: d.id, fahrer: wer[i] })), rest = wer.slice(neu.length); v.disabled = true;
+    return shEinteilen(p.id, neu, `${neu.length} eingeteilt, gespeichert${rest.length ? `. Kein Dienst mehr frei für: ${rest.join(", ")}` : ""}`);
+  }
   const k = ev.target.closest("[data-sh]"); if (!k) return; const an = !SH.plaene.find(p => p.id === k.dataset.sh).dabei; k.disabled = true;
   try { SH = await shAnfrage({ plan: k.dataset.sh, an }); shZeigen(); $("shStatus").textContent = an ? "Du bist angemeldet" : "Du bist wieder abgemeldet"; }
   catch (e) { k.disabled = false; $("shStatus").textContent = e.message; anmHinweis(e.message === "kein Roblox-Account verknüpft" ? "Verknüpfe zuerst deinen Roblox-Account. Den Link dazu findest du oben auf der Seite." : e.message); }

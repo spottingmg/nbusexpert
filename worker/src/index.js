@@ -38,6 +38,7 @@
 // GET  /shifts     (Fahrer und Admin)    -> freigegebene Dienstpläne; ?plan=id = ein Plan mit allen Fahrten
 // POST /shifts     { plan, an }          -> für eine Shift an- oder abmelden
 // POST /login/fahrer (Admin)            -> Sitzung mit Fahrer-Rechten für eine Stunde („Als Fahrer ansehen“)
+// POST /shifts     { plan, dienste: [{ id, fahrer }] } (nur Admin) -> Fahrer einteilen, fahrer "" = Dienst wieder frei
 // GET  /personal   (angemeldet)          -> Discord-Mitglieder mit Rollen und Roblox-Accounts (?neu=1 = frisch von Discord)
 // Discord (optional, Secrets/Variablen): DISCORD_TOKEN (Token deines Bots), DISCORD_GUILD (Server-ID),
 //   DISCORD_KANAL (ID des Sprachkanals "Leitstelle"), DISCORD_INFO (optional: ID eines Textkanals für Hinweise).
@@ -933,6 +934,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (req.method === "POST") {
       const d = await req.json().catch(() => ({})), p = offen.find(x => x.id === String(d.plan));
       if (!p) return json({ fehler: "Diese Shift gibt es nicht mehr" }, 404);
+      if (d.dienste != null) return this.shiftEinteilen(s, p.id, d.dienste).then(f => f || this.shiftListe(s, konto));
       if (!p.shift) return json({ fehler: "Anmelden geht nur bei Shifts" }, 400);
       const k = konto.find(x => x.name), key = "meld:" + p.id, M = (await this.ctx.storage.get(key)) || {}, ich = String(s.discord);
       if (d.an === true) {
@@ -951,12 +953,31 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (!p) return json({ fehler: "Diesen Plan gibt es nicht mehr" }, 404);
       return json({ plan: { id: p.id, name: p.name, datum: p.datum, opt: p.opt, dienste: p.dienste, umlaeufe: p.umlaeufe } });
     }
-    const plaene = [];
+    return this.shiftListe(s, konto);
+  }
+  // Fahrer auf Dienste setzen; gibt nur im Fehlerfall eine Antwort zurück
+  async shiftEinteilen(s, id, liste) {
+    if (s.rolle !== "admin") return json({ fehler: "Einteilen dürfen nur Admins" }, 403);
+    const p = await this.ctx.storage.get("plan:" + id);
+    if (!p || !Array.isArray(liste)) return json({ fehler: "Diese Shift gibt es nicht mehr" }, 404);
+    for (const x of liste.slice(0, 300)) {
+      const D = p.dienste.find(y => y.id === String(x?.id)), f = String(x?.fahrer || "").trim().slice(0, 60);
+      if (!D) return json({ fehler: "Diesen Dienst gibt es nicht mehr. Bitte die Seite neu laden." }, 409);
+      if (f && p.opt?.shift) for (const y of p.dienste) if (String(y.fahrer || "").trim().toLowerCase() === f.toLowerCase()) y.fahrer = ""; // je Shift nur ein Dienst: wechselt
+      D.fahrer = f;
+    }
+    p.gespeichert = Date.now(); p.von = s.name;
+    await this.plaeneAlle(); await this.ctx.storage.put("plan:" + id, p); this.planListe.set(id, this.planKurz(p));
+    return null;
+  }
+  async shiftListe(s, konto) {
+    const heute = betriebstag(Date.now()), offen = (await this.plaeneAlle()).filter(p => p.oeff && p.datum >= heute), plaene = [];
     for (const p of offen.sort((a, b) => a.datum.localeCompare(b.datum) || (a.ab ?? 0) - (b.ab ?? 0))) {
       const M = (await this.ctx.storage.get("meld:" + p.id)) || {}, { von, oeff, ...k } = p;
       plaene.push({ ...k, dabei: Object.hasOwn(M, String(s.discord)), meldungen: Object.values(M).sort((a, b) => a.zeit - b.zeit).map(m => m.roblox) });
     }
-    return json({ konto: konto.map(k => ({ name: k.name, id: k.id })), plaene });
+    const fahrer = s.rolle === "admin" ? { fahrer: [...Object.keys((await this.discordListe()).fahrer || {}), ...((await this.dienstStamm()).fahrer || [])] } : {}; // Auswahl zum Einteilen
+    return json({ konto: konto.map(k => ({ name: k.name, id: k.id })), plaene, ...fahrer });
   }
   async loginDiscord(req) {
     if (req.method !== "POST") return json({ fehler: "Methode nicht erlaubt" }, 405);
