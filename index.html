@@ -567,7 +567,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 </style>
 <style>
 .busz{border-top:1px solid var(--line)}.busz summary{min-height:56px;display:grid;grid-template-columns:90px minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:4px 16px;align-items:center;cursor:pointer;padding:8px 0;list-style:none}.busz summary::-webkit-details-marker{display:none}
-.busz summary>*{overflow-wrap:anywhere}.busz summary b{font-size:18px;font-variant-numeric:tabular-nums}.busz .m{color:var(--mut);font-size:14px}.busz .an{color:var(--gruen)}
+.busz summary>*{overflow-wrap:anywhere}.busz summary b{font-size:18px;font-variant-numeric:tabular-nums}.busz .m{color:var(--mut);font-size:14px}.busz .an{color:var(--gruen)}.busz summary>:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .busdet{padding:4px 0 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 32px}.busdet h3{font-size:15px;margin:0 0 6px}
 .busdet dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}.busdet dt{color:var(--mut)}.busdet dd{margin:0;overflow-wrap:anywhere}
 .busdet ol{list-style:none;margin:0;padding:0;font-size:15px}.busdet li{padding:6px 0;border-top:1px solid var(--line)}.busdet li:first-child{border-top:0}
@@ -3890,6 +3890,7 @@ setInterval(() => { if (admin && BUS && !document.hidden && !$("v-busse").hidden
 const busTag = ms => ms ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ms)) : "";
 const busLinie = l => l == null ? "" : "Linie " + (linieDaten(l)?.text ?? l);
 const busRang = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+const busKm = k => k.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " km";
 const busDauer = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
 function busZeigen() {
   const F = { alle: ["Alle", b => !b.weg], an: ["Unterwegs", b => b.jetzt], weg: ["Ausgemustert", b => b.weg] };
@@ -3900,8 +3901,8 @@ function busZeigen() {
   const f = (n, t, w, max) => `<label class="fld"><span>${t}</span><input name="${n}" value="${esc(w || "")}" maxlength="${max}" autocomplete="off"></label>`;
   $("busListe").innerHTML = L.map(b => {
     const j = b.jetzt, st = j ? `<span class="st an">Unterwegs${j.linie != null ? `, ${esc(busLinie(j.linie))}` : ""}${j.kurs ? `, Kurs ${esc(j.kurs)}` : ""}${j.fahrer ? `, ${esc(j.fahrer)}` : ""}</span>` : `<span class="st m">${b.letzt ? `zuletzt ${busTag(b.letzt)}, ${uhrVon(b.letzt)} Uhr` : "noch nicht gefahren"}</span>`;
-    return `<details class="busz" data-bus="${esc(b.nr)}"><summary><b>${esc(b.nr)}</b><span>${b.typ ? esc(b.typ) : `<span class="m">Typ fehlt</span>`}${b.kennz ? `<br><span class="m">${esc(b.kennz)}</span>` : ""}</span>${st}<span class="m">${b.fahrten} ${b.fahrten === 1 ? "Fahrt" : "Fahrten"}</span></summary>
-      <div class="busdet"><div><h3>Übersicht</h3><dl><dt>Zum ersten Mal</dt><dd>${busTag(b.erst) || "–"}</dd><dt>Einsatztage</dt><dd>${b.tage}</dd><dt>Unterwegs</dt><dd>${busDauer(b.min)}</dd><dt>Strecke ab 28.12.2026</dt><dd>etwa ${b.km} km</dd><dt>Linien</dt><dd>${busRang(b.linien).map(([l, n]) => `${esc(busLinie(l).replace("Linie ", ""))} (${n})`).join(", ") || "–"}</dd><dt>Fahrer</dt><dd>${busRang(b.fahrer).slice(0, 8).map(([l, n]) => `${esc(l)} (${n})`).join(", ") || "–"}</dd></dl></div>
+    return `<details class="busz" data-bus="${esc(b.nr)}"><summary><b>${esc(b.nr)}</b><span>${b.typ ? esc(b.typ) : `<span class="m">Typ fehlt</span>`}${b.kennz ? `<br><span class="m">${esc(b.kennz)}</span>` : ""}</span>${st}<span class="m">${b.fahrten} ${b.fahrten === 1 ? "Fahrt" : "Fahrten"}${b.stand != null ? `<br>${busKm(b.stand)}` : ""}</span></summary>
+      <div class="busdet"><div><h3>Übersicht</h3><dl><dt>Zum ersten Mal</dt><dd>${busTag(b.erst) || "–"}</dd><dt>Einsatztage</dt><dd>${b.tage}</dd><dt>Unterwegs</dt><dd>${busDauer(b.min)}</dd><dt>Kilometerstand</dt><dd>${b.stand != null ? `${busKm(b.stand)}${b.standUm ? ` <span class="m">(${busTag(b.standUm)}, ${uhrVon(b.standUm)} Uhr)</span>` : ""}` : `<span class="m">noch nicht gemeldet</span>`}</dd>${b.stand == null ? `<dt>Strecke ab 28.12.2026</dt><dd>etwa ${b.km} km</dd>` : ""}<dt>Linien</dt><dd>${busRang(b.linien).map(([l, n]) => `${esc(busLinie(l).replace("Linie ", ""))} (${n})`).join(", ") || "–"}</dd><dt>Fahrer</dt><dd>${busRang(b.fahrer).slice(0, 8).map(([l, n]) => `${esc(l)} (${n})`).join(", ") || "–"}</dd></dl></div>
       <div><h3>Letzte Fahrten</h3><ol>${b.letzte.map(x => `<li>${busTag(x.zeit)}, ${uhrVon(x.zeit)}: ${esc(busLinie(x.linie))}${x.kurs ? `, Kurs ${esc(x.kurs)}` : ""}${x.fahrer ? ` <span class="m">${esc(x.fahrer)}</span>` : ""}</li>`).join("") || `<li class="m">noch keine</li>`}</ol></div>
       <form class="busform">${f("typ", "Typ", b.typ, 40)}${f("kennz", "Kennzeichen", b.kennz, 16)}${f("notiz", "Notiz", b.notiz, 300)}<div class="kn"><button type="submit" class="srvknopf frei">Speichern</button><button type="button" class="srvknopf" data-bweg>${b.weg ? "Wieder in Betrieb nehmen" : "Ausmustern"}</button><button type="button" class="srvknopf rot" data-bdel>Löschen</button></div></form></div></details>`;
   }).join("") || `<div class="empty"><h3>${BUS.length ? "Kein Bus gefunden" : "Noch kein Bus gefahren"}</h3>${BUS.length ? "" : "Sobald sich im Spiel ein Bus im Kurs anmeldet, erscheint er hier."}</div>`;

@@ -341,6 +341,23 @@ export class Speicher extends DurableObject {
     }
     if (offen.size) await this.busseSpeichern([...offen]);
   }
+  // Kilometerstand aus dem Spiel: km = { [Wagennummer]: Kilometer }, kommt alle 5 Sekunden über /server/melden
+  async busseKm(km, server, jetzt) {
+    if (!km || typeof km !== "object" || Array.isArray(km)) return;
+    const m = await this.busseLesen(), offen = []; this.kmVon ||= {};
+    for (const [n, v0] of Object.entries(km).slice(0, 200)) {
+      const nr = busNr(n), v = Math.round(Number(v0) * 10) / 10; if (!nr || typeof v0 !== "number" || !(v >= 0 && v < 1e8)) continue;
+      let b = m.get(nr);
+      if (!b) { if (m.size >= 1000) continue; m.set(nr, b = this.busNeu(nr)); }
+      if (v === 0 && b.stand > 0) continue; // Stand im Spiel noch nicht geladen
+      const alt = this.kmVon[nr]; // derselbe Wagen auf zwei Servern: der höhere Stand gilt
+      if (alt && alt.server !== server && jetzt - alt.zeit < 60000 && v < b.stand) continue;
+      const k = this.kmVon[nr] = { server, zeit: jetzt, sicher: alt?.sicher ?? 0, wert: alt ? alt.wert : b.stand };
+      if (b.stand !== v) { b.stand = v; b.standUm = jetzt; }
+      if (k.wert !== v && jetzt - k.sicher >= 30000) { k.sicher = jetzt; k.wert = v; offen.push(b); }
+    }
+    if (offen.length) await this.busseSpeichern(offen);
+  }
   async bussePost(req) {
     if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
     const m = await this.busseLesen(), jetzt = Date.now();
@@ -508,6 +525,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (cfg.server[id]) { delete cfg.server[id]; await this.ctx.storage.put("server", cfg); }
       return json({ ok: true });
     }
+    try { await this.busseKm(d.km, id, jetzt); } catch (e) { console.log("Kilometerstand:", e.message); }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
       start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, lock: d.lock === true, empfangen: jetzt,
