@@ -35,7 +35,7 @@
 // POST /nachrichten (angemeldet)  { an: "alle" | "linie:31" | Wagen, text } -> Meldung in die Mailbox der IVU | { erledigt: id }
 //      Ins Spiel über /server/melden: Antwort post = [{ id, fahrzeug, text, von, zeit }] bis zur Bestätigung;
 //      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
-// GET  /busse      (angemeldet)          -> Busdatenbank: füllt sich von selbst aus /echtzeit (Fahrten, Tage, km, Linien, Fahrer)
+// GET  /busse      (offen, ohne Fahrernamen; angemeldet mit) -> Busdatenbank: füllt sich von selbst aus /echtzeit (Fahrten, Tage, km, Linien, Fahrer)
 // POST /busse      { nr, typ, kennz, notiz, weg } | { loeschen: nr }
 // GET  /shifts     (Fahrer und Admin)    -> freigegebene Dienstpläne; ?plan=id = ein Plan mit allen Fahrten
 // POST /shifts     { plan, an }          -> für eine Shift an- oder abmelden
@@ -372,7 +372,9 @@ export class Speicher extends DurableObject {
     if (offen.length) await this.busseSpeichern(offen);
   }
   async bussePost(req) {
-    if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
+    // Lesen darf jeder (API-Link im Browser), nur ohne Fahrernamen – wie bei /echtzeit. Ändern nur angemeldet
+    const offen = req.method === "GET" && !req.headers.get("Authorization");
+    if (!offen && !(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
     const m = await this.busseLesen(), jetzt = Date.now();
     if (req.method === "POST") {
       const d = await req.json().catch(() => ({}));
@@ -389,10 +391,13 @@ export class Speicher extends DurableObject {
         m.set(nr, b); await this.busseSpeichern([b]);
       }
     }
-    return json({ busse: [...m.values()].map(b => {
+    const antwort = { busse: [...m.values()].map(b => {
       const f = Object.hasOwn(this.fahrzeuge, b.nr) ? this.fahrzeuge[b.nr] : null;
       return { ...b, km: Math.round(b.km), min: Math.round(b.min), jetzt: f && jetzt - f.empfangen < GUELTIG_MS ? { linie: f.Linie ?? null, kurs: f.Kurs ?? null, fahrer: f.Fahrer ?? null } : null };
-    }).sort((a, b) => a.nr.localeCompare(b.nr, "de", { numeric: true })) });
+    }).sort((a, b) => a.nr.localeCompare(b.nr, "de", { numeric: true })) };
+    if (!offen) return json(antwort);
+    antwort.busse = antwort.busse.map(({ fahrer, typSpiel, ...b }) => ({ ...b, letzte: b.letzte.map(({ fahrer, ...x }) => x), jetzt: b.jetzt && { linie: b.jetzt.linie, kurs: b.jetzt.kurs } }));
+    return new Response(JSON.stringify(antwort, null, 2), { headers: json({}).headers });
   }
   async dienstStamm() {
     const d0 = (await this.ctx.storage.get("dienstplan")) || { busse: [], fahrer: [] };
