@@ -283,10 +283,11 @@ export class Speicher extends DurableObject {
     return this.busLaden ||= (async () => {
       const m = new Map([...(await this.ctx.storage.list({ prefix: "bus:" })).values()].map(b => [b.nr, b]));
       if (!(await this.ctx.storage.get("busseFertig"))) await this.busseAnlegen(m);
-      if (!(await this.ctx.storage.get("kmKomma"))) { // einmalig: bis 28.12.2026 gespeicherte Rohwerte (72359 = 723,59 km)
+      const komma = (await this.ctx.storage.get("kmKomma")) || 0;
+      if (komma < 2) { // einmalig: Stände von vor dem 28.12.2026 abends; das Spiel zählt Meter (21172 = 21,17 km)
         const alt = [...m.values()].filter(b => b.stand > 0);
-        for (const b of alt) b.stand = Math.round(b.stand) / 100;
-        await this.busseSpeichern(alt); await this.ctx.storage.put("kmKomma", 1);
+        for (const b of alt) b.stand = Math.round(b.stand / (komma ? 10 : 1000) * 100) / 100;
+        await this.busseSpeichern(alt); await this.ctx.storage.put("kmKomma", 2);
       }
       return this.busse = m;
     })().finally(() => { this.busLaden = null; });
@@ -548,7 +549,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (cfg.server[id]) { delete cfg.server[id]; await this.ctx.storage.put("server", cfg); }
       return json({ ok: true });
     }
-    try { await this.busseTypen(d.typen); await this.busseKm(d.km, id, jetzt, d.kmEinheit === "km" ? 1 : 100); // ältere Script-Fassung schickt den Rohwert (72359 = 723,59 km)
+    try { await this.busseTypen(d.typen); await this.busseKm(d.km, id, jetzt, ({ km: 10, kilometer: 1 })[d.kmEinheit] || 1000); // Script vom 28.12.2026 mittags: Meter / 100 als "km", davor Meter
       } catch (e) { console.log("Busdaten:", e.message); }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
