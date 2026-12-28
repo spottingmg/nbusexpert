@@ -106,6 +106,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#shifts" id="navShifts" hidden>Shifts</a>
     <a href="#dienstplan" id="navDienst" hidden>Dienstplan</a>
     <a href="#server" id="navSrv" hidden>Server</a>
+    <a href="#busse" id="navBusse" hidden>Busse</a>
     <a href="#personal" id="navPers" hidden>Personal</a>
     <a href="#inhalte" id="navInh" hidden>Inhalte</a>
     <a href="web/bewerbung-admin.html" id="navBew" target="_blank" rel="noopener" hidden>Bewerbungen</a>
@@ -564,6 +565,31 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 #persListe{list-style:none;margin:12px 0 0;padding:0}
 @media(max-width:700px){.perszeile{grid-template-columns:minmax(0,1fr) auto}.perszeile>div:nth-child(2){grid-column:1/-1;grid-row:2}.perszeile form{grid-column:1/-1}.persleiste .fld{flex-basis:100%;max-width:none}.persleiste .srvknopf{flex:1 0 100%}}
 </style>
+<style>
+.busz{border-top:1px solid var(--line)}.busz summary{min-height:56px;display:grid;grid-template-columns:90px minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:4px 16px;align-items:center;cursor:pointer;padding:8px 0;list-style:none}.busz summary::-webkit-details-marker{display:none}
+.busz summary>*{overflow-wrap:anywhere}.busz summary b{font-size:18px;font-variant-numeric:tabular-nums}.busz .m{color:var(--mut);font-size:14px}.busz .an{color:var(--gruen)}
+.busdet{padding:4px 0 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 32px}.busdet h3{font-size:15px;margin:0 0 6px}
+.busdet dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}.busdet dt{color:var(--mut)}.busdet dd{margin:0;overflow-wrap:anywhere}
+.busdet ol{list-style:none;margin:0;padding:0;font-size:15px}.busdet li{padding:6px 0;border-top:1px solid var(--line)}.busdet li:first-child{border-top:0}
+.busform{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}.busform .fld,#busNeu .fld{display:grid;gap:4px;font-size:13px;color:var(--mut);min-width:0}
+.busform input,#busNeu input{height:44px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 10px;font-size:16px;color:var(--ink)}
+.busform .kn{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+#busNeu{display:grid;grid-template-columns:160px minmax(0,1fr) auto;gap:10px;align-items:end;max-width:640px;margin-top:28px}#busNeu h2{grid-column:1/-1;font-size:18px}
+@media(max-width:700px){.busz summary{grid-template-columns:72px minmax(0,1fr) auto}.busz summary .st{grid-column:2/-1;grid-row:2}.busdet,.busform{grid-template-columns:minmax(0,1fr)}#busNeu{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-busse" hidden>
+  <h1 class="title">Busse</h1>
+  <p class="sub">Die Busdatenbank füllt sich von selbst: Sobald ein Wagen im Spiel unterwegs ist, steht er hier mit Fahrten, Linien und Fahrern.</p>
+  <div class="persrollen" id="busFilter" role="group" aria-label="Anzeigen"></div>
+  <div class="persleiste"><label class="fld"><span>Suchen</span><input id="busSuche" type="search" autocomplete="off" placeholder="Wagen, Typ, Linie, Fahrer"></label></div>
+  <p class="hint" id="busStatus" role="status"></p>
+  <div id="busListe"></div>
+  <form id="busNeu"><h2>Bus von Hand anlegen</h2>
+    <label class="fld"><span>Wagennummer</span><input id="busNeuNr" maxlength="20" autocomplete="off" required></label>
+    <label class="fld"><span>Typ</span><input id="busNeuTyp" maxlength="40" autocomplete="off"></label>
+    <button type="submit" class="srvknopf">Anlegen</button></form>
+</section>
+
 <section id="v-personal" hidden>
   <h1 class="title">Personal</h1>
   <p class="sub">Alle Leute vom Discord-Server nach Rolle, mit Roblox-Name und Roblox-ID. Rolle antippen, IDs kopieren.</p>
@@ -636,9 +662,8 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
   <p id="dpStatus" class="hint" role="status"></p>
   <div id="dpErgebnis"></div>
   <div class="dpstamm">
-    <div class="nutzer"><h2>Busdatenbank</h2><p class="hint">Fahrzeuge für die Umläufe. Wagennummer wie im Spiel (z. B. 3501).</p>
-      <div class="chips" id="dpBusse"></div>
-      <div class="dczeile dpz"><input id="dpBusNr" placeholder="Wagennummer, z. B. 3501"><input id="dpBusTyp" placeholder="Typ, z. B. MAN Lion's City"><button type="button" class="jetzt" id="dpBusAdd">Hinzufügen</button></div></div>
+    <div class="nutzer"><h2>Busdatenbank</h2><p class="hint">Füllt sich von selbst: Jeder Wagen, der im Spiel fährt, steht hier zur Auswahl. <a href="#busse">Busse ansehen und bearbeiten</a></p>
+      <div class="chips" id="dpBusse"></div></div>
     <div class="nutzer"><h2>Fahrer</h2><p class="hint">Alle mit Discord verknüpften Fahrer (Kopfhörer-Symbol) plus diese Namen.</p>
       <div class="chips" id="dpFahrer"></div>
       <div class="dczeile dpz"><input id="dpFahrerName" placeholder="Roblox-Name"><button type="button" class="jetzt" id="dpFahrerAdd">Hinzufügen</button></div></div>
@@ -868,7 +893,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ad p[data-t]{white-space:pre-line}
 .adaus .ad,.adaus .titem:has([data-tk^="ad."]),.adaus .fslot:has([data-fplatz="ad.bild"]){display:none!important}
-main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad,main:has(#v-shifts:not([hidden])) .ad{display:none}
+main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad,main:has(#v-shifts:not([hidden])) .ad,main:has(#v-busse:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
 </style>
 <aside class="ad" aria-label="Stellenanzeige: Busfahrer gesucht">
@@ -2263,11 +2288,11 @@ function adminAnzeigen() {
   $("mgrid").classList.toggle("admin", an);
   $("mSub").textContent = an ? "Adminzugriff: Was du hier einträgst, sehen alle sofort auf der Website und spätestens nach 30 Sekunden auch im Spiel." : "Aktuelle Störungen, Baustellen und Steigänderungen im Netz.";
   $("nutzerBox").hidden = true; // Nutzernamen gibt es mit Discord-Anmeldung nicht mehr
-  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navSrv").hidden = !an; $("navPers").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
+  $("navLeit").hidden = !an; $("navDienst").hidden = !an; $("navInh").hidden = !an; $("navSrv").hidden = !an; $("navPers").hidden = !an; $("navBusse").hidden = !an; $("navBew").hidden = !an; kopfPruefen();
   $("discordBox").hidden = !an;
   if (an && quelleOk) discordAnfrage().catch(() => {});
   if (!an && wpEdit) wpEnde(); else wpLeiste();
-  if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte", "#server", "#personal"].includes(location.hash)) location.hash = "#karte"; }
+  if (an) leitStarten(); else { leitStoppen(); if (["#leitstelle", "#dienstplan", "#inhalte", "#server", "#personal", "#busse"].includes(location.hash)) location.hash = "#karte"; }
   if (an && admin.rolle === "admin") nutzerLaden();
   if (location.hash === "#meldungen") zeigeMeldungen();
 }
@@ -3406,9 +3431,8 @@ const planOptionen = (liste, leer, wahl) => `<option value="">${leer}</option>` 
 function dpPlanListe() { $("dpPlan").innerHTML = planOptionen(DP.liste, DP.liste.length ? "– Plan öffnen –" : "noch keiner gespeichert", PLAN?.id); }
 const dpVerwerfen = () => !dpUngespeichert || confirm("Ungespeicherte Änderungen verwerfen?");
 function dpStamm() {
-  $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>${IC.bus} ${esc(b.nr)}${b.typ ? " – " + esc(b.typ) : ""} <button type="button" data-busweg="${esc(b.nr)}" aria-label="${esc(b.nr)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Busse eingetragen.</span>`;
+  $("dpBusse").innerHTML = (DP.busse || []).map(b => `<label>${IC.bus} ${esc(b.nr)}${b.typ ? " – " + esc(b.typ) : ""}</label>`).join("") || `<span class="hint">Noch kein Bus gefahren.</span>`;
   $("dpFahrer").innerHTML = (DP.discordFahrer || []).map(n => `<label title="mit Discord verknüpft">${IC.kopfh} ${esc(n)}</label>`).join("") + (DP.fahrer || []).map(n => `<label>${IC.person} ${esc(n)} <button type="button" data-fweg="${esc(n)}" aria-label="${esc(n)} entfernen">×</button></label>`).join("") || `<span class="hint">Noch keine Fahrer.</span>`;
-  $("dpBusse").querySelectorAll("[data-busweg]").forEach(b => b.onclick = () => dpAnfrage({ busse: DP.busse.filter(x => x.nr !== b.dataset.busweg) }).then(dpZeigen));
   $("dpFahrer").querySelectorAll("[data-fweg]").forEach(b => b.onclick = () => dpAnfrage({ fahrer: DP.fahrer.filter(x => x !== b.dataset.fweg) }).then(dpZeigen));
 }
 async function dpOeffnen() {
@@ -3487,10 +3511,6 @@ $("dpZuweisen").onclick = async () => {
     $("dpStatus").textContent = `Gespeichert und zugewiesen: ${id === "neu" ? "gilt für jeden Server, der ab jetzt startet" : `${text}, nach höchstens 5 Sekunden im Spiel`}. ${leute} von ${PLAN.dienste.length} Diensten haben einen Fahrer.`;
   } catch (e) { $("dpStatus").textContent = e.message; }
   $("dpZuweisen").disabled = false;
-};
-$("dpBusAdd").onclick = async () => {
-  const nr = $("dpBusNr").value.trim(); if (!nr) return;
-  try { await dpAnfrage({ busse: [...(DP.busse || []).filter(b => b.nr !== nr), { nr, typ: $("dpBusTyp").value.trim() }] }); $("dpBusNr").value = $("dpBusTyp").value = ""; dpZeigen(); } catch (e) { alert(e.message); }
 };
 $("dpFahrerAdd").onclick = async () => {
   const n = $("dpFahrerName").value.trim(); if (!n) return;
@@ -3854,7 +3874,50 @@ $("adKnopf").onclick = async () => {
 function inhAdminZeigen() { adZeigen(); nListeZeigen(); tListeZeigen(); fListeZeigen(); if (!nBearb) nVorschau(); }
 
 // ===================== Navigation, Takt =====================
-const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server", "personal", "shifts"];
+const VIEWS = ["suche", "linien", "karte", "meldungen", "neuigkeiten", "leitstelle", "dienstplan", "inhalte", "server", "personal", "shifts", "busse"];
+// ===================== Busse: automatische Busdatenbank =====================
+let BUS = null, busWahl = "alle";
+async function busAnfrage(body) {
+  const r = await fetch(QUELLE + "/busse", { ...(body ? { method: "POST", body: JSON.stringify(body) } : { cache: "no-store" }), headers: { Authorization: "Bearer " + admin.token, ...(body ? { "Content-Type": "application/json" } : {}) } }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.fehler || "Fehler " + r.status);
+  BUS = d.busse; busZeigen();
+}
+async function busLaden() {
+  if (!admin) return; if (!BUS) $("busStatus").textContent = "Wird geladen …";
+  try { await busAnfrage(); } catch (e) { $("busStatus").textContent = "Busse nicht abrufbar: " + e.message; }
+}
+setInterval(() => { if (admin && BUS && !document.hidden && !$("v-busse").hidden && !$("v-busse").contains(document.activeElement)) busLaden(); }, 15000);
+const busTag = ms => ms ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ms)) : "";
+const busLinie = l => l == null ? "" : "Linie " + (linieDaten(l)?.text ?? l);
+const busRang = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+const busDauer = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
+function busZeigen() {
+  const F = { alle: ["Alle", b => !b.weg], an: ["Unterwegs", b => b.jetzt], weg: ["Ausgemustert", b => b.weg] };
+  $("busFilter").innerHTML = Object.entries(F).map(([k, [t, f]]) => `<button type="button" data-bf="${k}" aria-pressed="${busWahl === k}">${t} ${BUS.filter(f).length}</button>`).join("");
+  const q = $("busSuche").value.trim().toLowerCase(), auf = new Set([...$("busListe").querySelectorAll("details[open]")].map(x => x.dataset.bus));
+  const L = BUS.filter(F[busWahl][1]).filter(b => !q || [b.nr, b.typ, b.kennz, b.notiz, ...Object.keys(b.linien).map(busLinie), ...Object.keys(b.fahrer)].some(x => String(x).toLowerCase().includes(q)));
+  $("busStatus").textContent = `${L.length} ${L.length === 1 ? "Bus" : "Busse"}`;
+  const f = (n, t, w, max) => `<label class="fld"><span>${t}</span><input name="${n}" value="${esc(w || "")}" maxlength="${max}" autocomplete="off"></label>`;
+  $("busListe").innerHTML = L.map(b => {
+    const j = b.jetzt, st = j ? `<span class="st an">Unterwegs${j.linie != null ? `, ${esc(busLinie(j.linie))}` : ""}${j.kurs ? `, Kurs ${esc(j.kurs)}` : ""}${j.fahrer ? `, ${esc(j.fahrer)}` : ""}</span>` : `<span class="st m">${b.letzt ? `zuletzt ${busTag(b.letzt)}, ${uhrVon(b.letzt)} Uhr` : "noch nicht gefahren"}</span>`;
+    return `<details class="busz" data-bus="${esc(b.nr)}"><summary><b>${esc(b.nr)}</b><span>${b.typ ? esc(b.typ) : `<span class="m">Typ fehlt</span>`}${b.kennz ? `<br><span class="m">${esc(b.kennz)}</span>` : ""}</span>${st}<span class="m">${b.fahrten} ${b.fahrten === 1 ? "Fahrt" : "Fahrten"}</span></summary>
+      <div class="busdet"><div><h3>Übersicht</h3><dl><dt>Zum ersten Mal</dt><dd>${busTag(b.erst) || "–"}</dd><dt>Einsatztage</dt><dd>${b.tage}</dd><dt>Unterwegs</dt><dd>${busDauer(b.min)}</dd><dt>Strecke ab 28.12.2026</dt><dd>etwa ${b.km} km</dd><dt>Linien</dt><dd>${busRang(b.linien).map(([l, n]) => `${esc(busLinie(l).replace("Linie ", ""))} (${n})`).join(", ") || "–"}</dd><dt>Fahrer</dt><dd>${busRang(b.fahrer).slice(0, 8).map(([l, n]) => `${esc(l)} (${n})`).join(", ") || "–"}</dd></dl></div>
+      <div><h3>Letzte Fahrten</h3><ol>${b.letzte.map(x => `<li>${busTag(x.zeit)}, ${uhrVon(x.zeit)}: ${esc(busLinie(x.linie))}${x.kurs ? `, Kurs ${esc(x.kurs)}` : ""}${x.fahrer ? ` <span class="m">${esc(x.fahrer)}</span>` : ""}</li>`).join("") || `<li class="m">noch keine</li>`}</ol></div>
+      <form class="busform">${f("typ", "Typ", b.typ, 40)}${f("kennz", "Kennzeichen", b.kennz, 16)}${f("notiz", "Notiz", b.notiz, 300)}<div class="kn"><button type="submit" class="srvknopf frei">Speichern</button><button type="button" class="srvknopf" data-bweg>${b.weg ? "Wieder in Betrieb nehmen" : "Ausmustern"}</button><button type="button" class="srvknopf rot" data-bdel>Löschen</button></div></form></div></details>`;
+  }).join("") || `<div class="empty"><h3>${BUS.length ? "Kein Bus gefunden" : "Noch kein Bus gefahren"}</h3>${BUS.length ? "" : "Sobald sich im Spiel ein Bus im Kurs anmeldet, erscheint er hier."}</div>`;
+  for (const x of $("busListe").querySelectorAll("details")) if (auf.has(x.dataset.bus)) x.open = true;
+}
+async function busTun(body, text) { try { await busAnfrage(body); $("busStatus").textContent = text; } catch (e) { $("busStatus").textContent = e.message; } $("busStatus").scrollIntoView({ block: "nearest" }); }
+$("busSuche").oninput = () => { if (BUS) busZeigen(); };
+$("busFilter").onclick = ev => { const k = ev.target.closest("[data-bf]")?.dataset.bf; if (!k) return; busWahl = k; busZeigen(); $("busFilter").querySelector(`[data-bf="${k}"]`).focus(); };
+$("busListe").onsubmit = ev => { ev.preventDefault(); const nr = ev.target.closest("[data-bus]").dataset.bus; busTun({ nr, ...Object.fromEntries(new FormData(ev.target)) }, `Wagen ${nr} gespeichert`); };
+$("busListe").onclick = ev => {
+  const k = ev.target.closest("[data-bweg],[data-bdel]"); if (!k) return; const nr = k.closest("[data-bus]").dataset.bus, b = BUS.find(x => x.nr === nr);
+  if ("bweg" in k.dataset) return busTun({ nr, weg: !b.weg }, b.weg ? `Wagen ${nr} ist wieder in Betrieb` : `Wagen ${nr} ist ausgemustert und steht im Dienstplan nicht mehr zur Auswahl`);
+  if (confirm(`Wagen ${nr} mit allen gezählten Fahrten löschen? Das lässt sich nicht rückgängig machen. Fährt er wieder, wird er neu angelegt.`)) busTun({ loeschen: nr }, `Wagen ${nr} gelöscht`);
+};
+$("busNeu").onsubmit = async ev => { ev.preventDefault(); const nr = $("busNeuNr").value.trim(); if (!nr) return; await busTun({ nr, typ: $("busNeuTyp").value, neu: true }, `Wagen ${nr} angelegt`); if (BUS?.some(b => b.nr === nr)) ev.target.reset(); };
+
 // ===================== Personal: Discord-Rollen und Roblox-Accounts =====================
 let persZug = null; // geöffnete Auswahl der Rollen mit Fahrer-Zugang
 let PERS = null, persWahl = new Set(), persOffen = "";
@@ -4133,7 +4196,7 @@ function route() {
   if (location.hash !== location.hash.toLowerCase()) history.replaceState(null, "", location.hash.toLowerCase()); // #Linien = #linien
   if (location.hash === "#abfahrten" || location.hash === "#ankuenfte") { tafelArtSetzen(location.hash === "#ankuenfte" ? "an" : "ab"); history.replaceState(null, "", "#suche"); tab("ab"); }
   let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "suche";
-  if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server" || v === "personal") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
+  if ((v === "leitstelle" || v === "dienstplan" || v === "inhalte" || v === "server" || v === "personal" || v === "busse") && !admin) { v = "karte"; history.replaceState(null, "", "#karte"); }
   if (v === "shifts" && !admin && !fahrer) { v = "karte"; history.replaceState(null, "", "#karte"); }
   // die Karte gibt es nur einmal: in der Leitstelle sitzt sie dort, sonst in der Livekarte
   const mw = document.querySelector(".mapwrap");
@@ -4147,6 +4210,7 @@ function route() {
   if (v === "inhalte") inhAdminZeigen();
   if (v === "server") srvLaden();
   if (v === "personal") persLaden();
+  if (v === "busse") busLaden();
   if (v === "shifts") shLaden();
 }
 function aktualisieren() {

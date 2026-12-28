@@ -35,6 +35,8 @@
 // POST /nachrichten (angemeldet)  { an: "alle" | "linie:31" | Wagen, text } -> Meldung in die Mailbox der IVU | { erledigt: id }
 //      Ins Spiel über /server/melden: Antwort post = [{ id, fahrzeug, text, von, zeit }] bis zur Bestätigung;
 //      das Spiel schickt post = true, postStand = [{ id, stand: "zugestellt" | "gelesen" }], postNeu = [{ id, fahrzeug, text }] (Meldung des Fahrers)
+// GET  /busse      (angemeldet)          -> Busdatenbank: füllt sich von selbst aus /echtzeit (Fahrten, Tage, km, Linien, Fahrer)
+// POST /busse      { nr, typ, kennz, notiz, weg } | { loeschen: nr }
 // GET  /shifts     (Fahrer und Admin)    -> freigegebene Dienstpläne; ?plan=id = ein Plan mit allen Fahrten
 // POST /shifts     { plan, an }          -> für eine Shift an- oder abmelden
 // POST /login/fahrer (Admin)            -> Sitzung mit Fahrer-Rechten für eine Stunde („Als Fahrer ansehen“)
@@ -87,6 +89,7 @@ const LEITSTELLEN_BOT = "1580261433214636084"; // dieser Bot verschiebt in den L
 const LEITSTELLEN_KANAL = "1579634805476430095"; // Sprachkanal „Leitstelle“ (gilt statt der Variable DISCORD_KANAL)
 const betriebstag = t => tagFmt.format(new Date(t - 3 * 60 * 60 * 1000)); // 0–3 Uhr gehört zum Vortag
 
+const busNr = x => { const n = String(x ?? "").trim().slice(0, 20); return n && n !== "nil" && n !== "undefined" ? n : ""; };
 const lockKey = rollen => rollen.map(r => r.id).sort().join(",");
 export class Speicher extends DurableObject {
   constructor(ctx, env) {
@@ -274,6 +277,93 @@ export class Speicher extends DurableObject {
     return json({ ok: true, manuell: this.manuellAktiv() });
   }
   // ===== Dienstpläne: beliebig viele mit Namen (Speicher "plan:<id>"), Busdatenbank, zusätzliche Fahrer ("dienstplan")
+  // ===== Busdatenbank: jeder Wagen, der sich meldet, legt sich selbst an ("bus:<Wagennummer>")
+  async busseLesen() {
+    if (this.busse) return this.busse;
+    return this.busLaden ||= (async () => {
+      const m = new Map([...(await this.ctx.storage.list({ prefix: "bus:" })).values()].map(b => [b.nr, b]));
+      if (!(await this.ctx.storage.get("busseFertig"))) await this.busseAnlegen(m);
+      return this.busse = m;
+    })().finally(() => { this.busLaden = null; });
+  }
+  busNeu(nr) { return { nr, typ: "", kennz: "", notiz: "", weg: false, erst: null, letzt: null, tag: "", tage: 0, fahrten: 0, km: 0, min: 0, linien: {}, fahrer: {}, letzte: [] }; }
+  busFahrt(b, u, tag, e, fahrer, kurs, zeit) {
+    b.fahrten++;
+    if (e.Linie != null) b.linien[e.Linie] = (b.linien[e.Linie] || 0) + 1;
+    if (fahrer) b.fahrer[fahrer] = (b.fahrer[fahrer] || 0) + 1;
+    b.letzte.unshift({ u, tag, linie: e.Linie ?? null, kurs: kurs ?? null, fahrer: fahrer ?? null, zeit });
+    b.letzte.length = Math.min(b.letzte.length, 12);
+  }
+  // einmalig: Handliste der Dienstplanung und alle archivierten Tage übernehmen
+  async busseAnlegen(m) {
+    m.clear();
+    const hol = nr => m.get(nr) || m.set(nr, this.busNeu(nr)).get(nr);
+    for (const x of (await this.dienstStamm()).busse || []) hol(x.nr).typ = x.typ || "";
+    for (const tag of ((await this.ctx.storage.get("archivtage")) || []).sort()) {
+      const alle = [...(await this.ctx.storage.list({ prefix: "archiv:" + tag + ":" }))].sort((a, b) => (a[1].erstes || 0) - (b[1].erstes || 0));
+      for (const [k, v] of alle) for (const e of [v.Ersetzt && typeof v.Ersetzt === "object" ? { Linie: v.Linie, ...v.Ersetzt, Station: 1 } : null, v]) {
+        const nr = busNr(e?.Fahrzeug); if (!nr) continue;
+        const b = hol(nr), von = v.erstes || Date.parse(tag), bis = v.letztes || von;
+        b.erst = Math.min(b.erst || von, von); b.letzt = Math.max(b.letzt || 0, bis);
+        if (b.tag !== tag) { b.tag = tag; b.tage++; }
+        if (!(e.Station >= 1)) continue;
+        this.busFahrt(b, k.split(":")[2], tag, e, e.Fahrer, e.Kurs, von);
+        if (e === v) b.min += Math.min(180, Math.max(0, (bis - von) / 60000));
+      }
+    }
+    for (const e of Object.values(this.echtzeit)) if (e.Station >= 1) e.gezaehlt = true; // läuft gerade und steht schon im Archiv
+    await this.busseSpeichern([...m.values()]);
+    await this.ctx.storage.put("busseFertig", Date.now());
+  }
+  async busseSpeichern(liste) {
+    for (let i = 0; i < liste.length; i += 100) await this.ctx.storage.put(Object.fromEntries(liste.slice(i, i + 100).map(b => ["bus:" + b.nr, b])));
+  }
+  // bei jeder Meldung aus dem Spiel; vorher = Stand der Wagen vor dieser Meldung
+  async busseMerken(d, vorher, neueFahrten, jetzt) {
+    const m = await this.busseLesen(), offen = new Set(), tag = betriebstag(jetzt);
+    for (const [n, f] of Object.entries(d.fahrzeuge || {})) {
+      const nr = busNr(n); if (!nr || !f) continue;
+      let b = m.get(nr);
+      if (!b) { if (m.size >= 1000) continue; m.set(nr, b = this.busNeu(nr)); offen.add(b); }
+      if (!b.erst) b.erst = jetzt;
+      if (b.tag !== tag) { b.tag = tag; b.tage++; offen.add(b); }
+      const typ = f.Typ ?? f.Modell; if (!b.typ && typeof typ === "string") b.typ = typ.slice(0, 40);
+      const dt = jetzt - (vorher[n]?.empfangen || 0), v = Number(f.Geschwindigkeit);
+      if (dt > 0 && dt < 40000) { b.min += dt / 60000; if (v > 0 && v < 150) b.km += v * dt / 3600000; }
+      b.letzt = jetzt;
+      if (jetzt - (this.busZeit ||= {})[nr] < 60000) continue;
+      this.busZeit[nr] = jetzt; offen.add(b);
+    }
+    for (const [u, e] of neueFahrten) {
+      const b = m.get(busNr(e.Fahrzeug)); if (!b) continue;
+      const f = (d.fahrzeuge || {})[e.Fahrzeug] || {};
+      this.busFahrt(b, u, e.archivTag || tag, e, f.Fahrer, f.Kurs, jetzt); offen.add(b);
+    }
+    if (offen.size) await this.busseSpeichern([...offen]);
+  }
+  async bussePost(req) {
+    if (!(await this.sitzung(req))) return json({ fehler: "nicht angemeldet" }, 401);
+    const m = await this.busseLesen(), jetzt = Date.now();
+    if (req.method === "POST") {
+      const d = await req.json().catch(() => ({}));
+      if (d.loeschen != null) {
+        const nr = busNr(d.loeschen); m.delete(nr); await this.ctx.storage.delete("bus:" + nr);
+      } else {
+        const nr = busNr(d.nr); if (!nr) return json({ fehler: "Wagennummer fehlt" }, 400);
+        if (d.neu && m.has(nr)) return json({ fehler: `Wagen ${nr} gibt es schon` }, 409);
+        const b = m.get(nr) || this.busNeu(nr), t = (x, n) => String(x).trim().slice(0, n);
+        if (d.typ != null) b.typ = t(d.typ, 40);
+        if (d.kennz != null) b.kennz = t(d.kennz, 16);
+        if (d.notiz != null) b.notiz = t(d.notiz, 300);
+        if (d.weg != null) b.weg = d.weg === true;
+        m.set(nr, b); await this.busseSpeichern([b]);
+      }
+    }
+    return json({ busse: [...m.values()].map(b => {
+      const f = Object.hasOwn(this.fahrzeuge, b.nr) ? this.fahrzeuge[b.nr] : null;
+      return { ...b, km: Math.round(b.km), min: Math.round(b.min), jetzt: f && jetzt - f.empfangen < GUELTIG_MS ? { linie: f.Linie ?? null, kurs: f.Kurs ?? null, fahrer: f.Fahrer ?? null } : null };
+    }).sort((a, b) => a.nr.localeCompare(b.nr, "de", { numeric: true })) });
+  }
   async dienstStamm() {
     const d0 = (await this.ctx.storage.get("dienstplan")) || { busse: [], fahrer: [] };
     if (d0.plaene) { // früher: ein Plan je Datum, alle in einem Eintrag
@@ -322,13 +412,13 @@ export class Speicher extends DurableObject {
         p.oeffentlich = d.wert === true; await this.plaeneAlle();
         await this.ctx.storage.put("plan:" + id, p); this.planListe.set(id, this.planKurz(p));
       }
-      if (Array.isArray(d.busse)) d0.busse = d.busse.slice(0, 300).map(b => ({ nr: String(b.nr || "").slice(0, 12), typ: String(b.typ || "").slice(0, 40) })).filter(b => b.nr);
       if (Array.isArray(d.fahrer)) d0.fahrer = d.fahrer.slice(0, 300).map(x => String(x).slice(0, 40)).filter(Boolean);
-      if (d.busse || d.fahrer) await this.ctx.storage.put("dienstplan", d0);
+      if (d.fahrer) await this.ctx.storage.put("dienstplan", d0);
     }
     const discord = await this.discordListe(), plan = id && OK.test(id) ? await this.ctx.storage.get("plan:" + id) : null;
     const liste = (await this.plaeneAlle()).sort((a, b) => b.datum.localeCompare(a.datum) || (b.ab ?? 0) - (a.ab ?? 0) || b.gespeichert - a.gespeichert);
-    return json({ busse: d0.busse || [], fahrer: d0.fahrer || [], liste, plan: plan || null, meldungen: plan ? Object.values((await this.ctx.storage.get("meld:" + id)) || {}).sort((a, b) => a.zeit - b.zeit) : null, discordFahrer: Object.keys(discord.fahrer || {}) });
+    const busse = [...(await this.busseLesen()).values()].filter(b => !b.weg).map(b => ({ nr: b.nr, typ: b.typ })).sort((a, b) => a.nr.localeCompare(b.nr, "de", { numeric: true }));
+    return json({ busse, fahrer: d0.fahrer || [], liste, plan: plan || null, meldungen: plan ? Object.values((await this.ctx.storage.get("meld:" + id)) || {}).sort((a, b) => a.zeit - b.zeit) : null, discordFahrer: Object.keys(discord.fahrer || {}) });
   }
   // ===== Infoseite: woher die Prognosen kommen
   infoSeite() {
@@ -1143,6 +1233,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
     if (pfad === "/archiv") return this.archiv(req);
     if (pfad === "/verlauf") return this.archiv(req, true);
     if (pfad === "/login/fahrer") return this.alsFahrer(req);
+    if (pfad === "/busse") return this.bussePost(req);
     if (pfad === "/shifts") return this.shifts(req);
     if (pfad === "/logout") { const s = await this.fahrerSitzung(req); if (s) await this.ctx.storage.delete("sitzung:" + s.token); return json({ ok: true }); }
     if (pfad === "/nutzer") return this.nutzer(req);
@@ -1193,7 +1284,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
         if (d.wetter == null && this.wetter && jetzt - this.wetter.seit > 6 * 3600 * 1000) this.wetter = null;
         // Fahrten dieses Servers, die nicht mehr gemeldet werden, sind beendet: Ist-Zeiten bleiben gespeichert
         for (const [u, e] of Object.entries(this.echtzeit)) if (e.server === server && !(u in (d.fahrten || {})) && !e.beendet) { e.beendet = true; this.archivMerken(u, e, null, jetzt); }
-        let gelernt = false;
+        let gelernt = false; const neueFahrten = [], vorher = { ...this.fahrzeuge };
+        await this.busseLesen().catch(() => {});
         for (const [u, e] of Object.entries(d.fahrten || {})) {
           const alt = this.echtzeit[u];
           const neu = { ...e, server, empfangen: jetzt, beendet: !!e.Fertig };
@@ -1201,6 +1293,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
           neu.gelernt = alt && alt.Fahrzeug === e.Fahrzeug && alt.Route === e.Route && alt.gelernt ? alt.gelernt : {};
           if (this.lernen(neu)) gelernt = true;
           if (alt?.archivTag && alt.Fahrzeug === e.Fahrzeug) neu.archivTag = alt.archivTag;
+          neu.gezaehlt = !!(neu.archivTag && alt.gezaehlt); // für die Busdatenbank zählt eine Fahrt ab der ersten verlassenen Haltestelle
+          if (!neu.gezaehlt && e.Station >= 1) { neu.gezaehlt = true; neueFahrten.push([u, neu]); }
           this.echtzeit[u] = neu;
           this.archivMerken(u, neu, (d.fahrzeuge || {})[e.Fahrzeug], jetzt);
         }
@@ -1211,6 +1305,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
           this.fahrzeuge[n] = { ...f, server, empfangen: jetzt, bewegtUm: bewegt ? jetzt : alt.bewegtUm, bewegtPos: bewegt ? p : alt.bewegtPos };
         }
         this.letzteMeldung = jetzt;
+        try { await this.busseMerken(d, vorher, neueFahrten, jetzt); } catch (e) { console.log("Busdatenbank:", e); } // darf die Echtzeit nie aufhalten
         await this.archivSpeichern(jetzt);
         await this.ctx.storage.put({ echtzeit: this.echtzeit, letzteMeldung: jetzt, fahrzeuge: this.fahrzeuge, wetter: this.wetter, ...(gelernt ? { prognose: this.prognose, statistik: this.statistik } : {}) });
         return json({ ok: true, fahrten: Object.keys(d.fahrten || {}).length });
@@ -1219,7 +1314,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       for (const [u, e] of Object.entries(this.echtzeit)) {
         if (jetzt - e.empfangen > AUFHEBEN_MS) { delete this.echtzeit[u]; continue; }
         if (!e.beendet && jetzt - e.empfangen > GUELTIG_MS) e.beendet = true;
-        const { server, empfangen, gelernt, archivTag, ...rest } = e;
+        const { server, empfangen, gelernt, archivTag, gezaehlt, ...rest } = e;
         fahrten[u] = { ...rest, Alter: Math.round((jetzt - empfangen) / 1000) };
       }
       const fahrzeuge = {};
@@ -1259,7 +1354,7 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const pfad = new URL(req.url).pathname;
-    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/shifts", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/login/fahrer", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
+    if (!["/", "/datenzentrale", "/manuell", "/dienstplan", "/server", "/server/melden", "/nachrichten", "/busse", "/shifts", "/personal", "/fahrplan", "/echtzeit", "/strassen", "/meldungen", "/login", "/login/discord", "/login/fahrer", "/archiv", "/verlauf", "/logout", "/nutzer", "/ping", "/leitstelle", "/sprechwunsch", "/sprechwunsch/annehmen", "/sprechwunsch/beenden", "/sprechwunsch/rufen", "/discord", "/prognose", "/wegpunkte", "/inhalte", "/bild"].includes(pfad) && !/^\/bild\/[0-9a-z-]{8,60}$/.test(pfad)) return json({ fehler: "unbekannt" }, 404);
     const roblox = ["/fahrplan", "/echtzeit", "/strassen"].includes(pfad);
     if (req.method === "POST" && roblox) {
       if (!env.TOKEN) return json({ fehler: "Secret TOKEN fehlt im Worker" }, 500);
