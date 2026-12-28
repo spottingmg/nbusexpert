@@ -3890,7 +3890,7 @@ setInterval(() => { if (admin && BUS && !document.hidden && !$("v-busse").hidden
 const busTag = ms => ms ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ms)) : "";
 const busLinie = l => l == null ? "" : "Linie " + (linieDaten(l)?.text ?? l);
 const busRang = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
-const busKm = k => k.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " km";
+const busKm = k => k.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " km";
 const busDauer = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
 function busZeigen() {
   const F = { alle: ["Alle", b => !b.weg], an: ["Unterwegs", b => b.jetzt], weg: ["Ausgemustert", b => b.weg] };

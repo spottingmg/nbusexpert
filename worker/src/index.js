@@ -283,6 +283,11 @@ export class Speicher extends DurableObject {
     return this.busLaden ||= (async () => {
       const m = new Map([...(await this.ctx.storage.list({ prefix: "bus:" })).values()].map(b => [b.nr, b]));
       if (!(await this.ctx.storage.get("busseFertig"))) await this.busseAnlegen(m);
+      if (!(await this.ctx.storage.get("kmKomma"))) { // einmalig: bis 28.12.2026 gespeicherte Rohwerte (72359 = 723,59 km)
+        const alt = [...m.values()].filter(b => b.stand > 0);
+        for (const b of alt) b.stand = Math.round(b.stand) / 100;
+        await this.busseSpeichern(alt); await this.ctx.storage.put("kmKomma", 1);
+      }
       return this.busse = m;
     })().finally(() => { this.busLaden = null; });
   }
@@ -355,11 +360,11 @@ export class Speicher extends DurableObject {
     }
     if (offen.length) await this.busseSpeichern(offen);
   }
-  async busseKm(km, server, jetzt) {
+  async busseKm(km, server, jetzt, teiler) {
     if (!km || typeof km !== "object" || Array.isArray(km)) return;
     const m = await this.busseLesen(), offen = []; this.kmVon ||= {};
     for (const [n, v0] of Object.entries(km).slice(0, 200)) {
-      const nr = busNr(n), v = Math.round(Number(v0) * 10) / 10; if (!nr || typeof v0 !== "number" || !(v >= 0 && v < 1e8)) continue;
+      const nr = busNr(n), v = Math.round(Number(v0) / teiler * 100) / 100; if (!nr || typeof v0 !== "number" || !(v >= 0 && v < 1e8)) continue;
       let b = m.get(nr);
       if (!b) { if (m.size >= 1000) continue; m.set(nr, b = this.busNeu(nr)); }
       if (v === 0 && b.stand > 0) continue; // Stand im Spiel noch nicht geladen
@@ -543,7 +548,8 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (cfg.server[id]) { delete cfg.server[id]; await this.ctx.storage.put("server", cfg); }
       return json({ ok: true });
     }
-    try { await this.busseTypen(d.typen); await this.busseKm(d.km, id, jetzt); } catch (e) { console.log("Busdaten:", e.message); }
+    try { await this.busseTypen(d.typen); await this.busseKm(d.km, id, jetzt, d.kmEinheit === "km" ? 1 : 100); // ältere Script-Fassung schickt den Rohwert (72359 = 723,59 km)
+      } catch (e) { console.log("Busdaten:", e.message); }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
       start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, lock: d.lock === true, empfangen: jetzt,
