@@ -342,6 +342,19 @@ export class Speicher extends DurableObject {
     if (offen.size) await this.busseSpeichern([...offen]);
   }
   // Kilometerstand aus dem Spiel: km = { [Wagennummer]: Kilometer }, kommt alle 5 Sekunden über /server/melden
+  // Bustyp aus den Attributen des Busses: typen = { [Wagennummer]: Typ }. Von Hand eingetragene Typen bleiben stehen
+  async busseTypen(typen) {
+    if (!typen || typeof typen !== "object" || Array.isArray(typen)) return;
+    const m = await this.busseLesen(), offen = [];
+    for (const [n, t] of Object.entries(typen).slice(0, 200)) {
+      const nr = busNr(n), typ = typeof t === "string" ? t.trim().slice(0, 40) : ""; if (!nr || !typ) continue;
+      let b = m.get(nr);
+      if (!b) { if (m.size >= 1000) continue; m.set(nr, b = this.busNeu(nr)); }
+      if (b.typ && (b.typ !== b.typSpiel || b.typ === typ)) { if (b.typSpiel === undefined && b.typ === typ) { b.typSpiel = typ; offen.push(b); } continue; }
+      b.typ = b.typSpiel = typ; offen.push(b);
+    }
+    if (offen.length) await this.busseSpeichern(offen);
+  }
   async busseKm(km, server, jetzt) {
     if (!km || typeof km !== "object" || Array.isArray(km)) return;
     const m = await this.busseLesen(), offen = []; this.kmVon ||= {};
@@ -525,7 +538,7 @@ ${man.length ? `<table><tr><th>Linie</th><th>Prognose</th><th>Grund</th><th>bis<
       if (cfg.server[id]) { delete cfg.server[id]; await this.ctx.storage.put("server", cfg); }
       return json({ ok: true });
     }
-    try { await this.busseKm(d.km, id, jetzt); } catch (e) { console.log("Kilometerstand:", e.message); }
+    try { await this.busseTypen(d.typen); await this.busseKm(d.km, id, jetzt); } catch (e) { console.log("Busdaten:", e.message); }
     const text = (x, n) => String(x ?? "").slice(0, n);
     live[id] = {
       start: +d.start || 0, max: +d.max || 0, version: +d.version || 0, studio: d.studio === true, funk: d.funk === true, post: d.post === true, lock: d.lock === true, empfangen: jetzt,
