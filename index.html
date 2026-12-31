@@ -194,7 +194,7 @@ section[hidden]{display:none}
           <div class="fld"><label for="abZeit">Ab</label><div class="zeitzeile"><input id="abZeit" type="time"><button type="button" class="jetzt" id="abJetzt" aria-pressed="true">Jetzt</button></div></div>
         </div>
         <div class="board">
-          <div class="bkopf"><h2 id="abTitel">Abfahrten</h2><span class="lchips" id="abLinien"></span><span class="bzeit" id="abUhr"></span></div>
+          <div class="bkopf"><h2 id="abTitel">Abfahrten</h2><span class="lchips" id="abLinien"></span><span class="bzeit" id="abUhr"></span><button type="button" class="abneu" id="abNeu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Aktualisieren</button><span class="abstand" id="abStand" role="status"></span></div>
           <div id="tafel"></div>
         </div>
       </div>
@@ -950,6 +950,8 @@ dialog::backdrop{background:#0009}
 .dh{padding:20px 24px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
 .dh h2{font-size:20px}
 .dh .neu{margin-left:auto}.dh .neu+.x{margin-left:0}
+.abneu{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);font:600 14px Arial,Helvetica,sans-serif;cursor:pointer}.abneu:hover{background:var(--panel)}.abneu:disabled{cursor:default;opacity:.7}.abneu .ico{width:17px;height:17px}.abneu.dreht .ico{animation:dreh .8s linear infinite}@media(prefers-reduced-motion:reduce){.abneu.dreht .ico{animation:none}}
+.abstand{flex-basis:100%;text-align:right;color:var(--mut);font-size:13px}.abstand:empty{display:none}
 .dh .neu.dreht{animation:dreh .8s linear infinite}@keyframes dreh{to{transform:rotate(360deg)}}
 .dh .x{margin-left:auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;cursor:pointer;display:grid;place-items:center;padding:0;color:var(--mut)}
 .dh .x:hover{color:var(--ink);background:var(--panel)}
@@ -1821,7 +1823,7 @@ function hstAuswahl() {
   $("abHst").innerHTML = namen.map(s => `<option value="${esc(s.id)}">${esc(s.lang)}${bedient.has(s.id) ? "" : " (keine Linie)"}</option>`).join("");
   $("abHst").value = ST[alt] ? alt : namen[0]?.id || "";
 }
-function steigeFuellen() { const s = ST[$("abHst").value]; if (!s) return; $("abSteig").innerHTML = `<option value="">Alle</option>` + Object.keys(s.plat).map(p => `<option value="${esc(p)}">Steig ${esc(p)}</option>`).join(""); }
+function steigeFuellen(alt = "") { const s = ST[$("abHst").value]; if (!s) return; $("abSteig").innerHTML = `<option value="">Alle</option>` + Object.keys(s.plat).map(p => `<option value="${esc(p)}">Steig ${esc(p)}</option>`).join(""); if (alt in s.plat) $("abSteig").value = alt; }
 let tafelArt = "ab"; // "ab" = Abfahrten, "an" = Ankünfte
 function tafelArtSetzen(art) {
   tafelArt = art; abMehr = 12;
@@ -1844,6 +1846,7 @@ function zeigeTafel() {
   const nun = jetzt(), t = live || gewaehlt == null ? nun : gewaehlt;
   if (live) $("abZeit").value = hm(jetzt());
   $("abTitel").textContent = ST[id].lang;
+  abMerken(live);
   { const ls = new Map(); for (const f of FAHRTEN) if (f.halte.some(h => h.st === id && !h.intern)) ls.set(f.L.LineText, f.L);
     $("abLinien").innerHTML = [...ls.values()].sort((a, b) => String(a.LineText).localeCompare(String(b.LineText), "de", { numeric: true })).map(L => `<span class="lchip"><i style="background:${esc(L.LineColor)}"></i>${esc(L.LineText)}</span>`).join(""); } $("abUhr").textContent = live ? hm(jetzt()) : `${datum ? arTagText(datum) + ", " : ""}ab ${hm(t)}`;
   if (frueher) { const fehlt = [nrTag(tagNr(datum) - 1), datum].filter(d => !(d in VERLAUF)); if (fehlt.length) { $("tafel").innerHTML = `<div class="empty"><h3>Wird geladen</h3>Gespeicherte Echtzeit wird geholt.</div>`; verlaufLaden(fehlt); return; } }
@@ -1884,6 +1887,29 @@ function zeigeTafel() {
   $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, an ? 0 : r.i, an ? r.i : r.f.halte.length - 1, r.wagen ? "alt" : "neu", undefined, datum && (r.tag ? folge : datum)); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
 }
 let abMehr = 12;
+// Auswahl der Tafel (Haltestelle, Steig, Datum, Uhrzeit) übersteht das Neuladen der Seite, nur in diesem Tab
+const AB_MERK = "nbus-tafel";
+let abOffen = null; // gemerkte Auswahl, deren Haltestelle erst mit dem Fahrplan vom Spielserver kommt
+try { const m = JSON.parse(sessionStorage.getItem(AB_MERK)); if (m && Date.now() - m.zeitpunkt < 12 * 3600e3) abOffen = m; } catch (e) {}
+function abMerken(live) {
+  if (abOffen) return;
+  try { sessionStorage.setItem(AB_MERK, JSON.stringify({ hst: $("abHst").value, steig: $("abSteig").value, art: tafelArt, live, datum: $("abDatum").value, zeit: $("abZeit").value, zeitpunkt: Date.now() })); } catch (e) {}
+}
+function abWieder() {
+  const m = abOffen; if (!m || !ST[m.hst]) return;
+  $("abHst").value = m.hst; steigeFuellen(m.steig); tafelArtSetzen(m.art === "an" ? "an" : "ab");
+  if (!m.live && /^\d{4}-\d\d-\d\d$/.test(m.datum) && /^\d\d:\d\d$/.test(m.zeit)) { $("abDatum").value = m.datum; $("abZeit").value = m.zeit; $("abJetzt").setAttribute("aria-pressed", "false"); }
+  abOffen = null;
+}
+$("abNeu").onclick = async () => {
+  const b = $("abNeu"); if (b.disabled) return;
+  b.disabled = true; b.classList.add("dreht"); $("abStand").textContent = "";
+  for (const d of Object.keys(VERLAUF)) if (d >= nrTag(heute() - 1)) delete VERLAUF[d]; // Fahrten von gestern Abend können noch dazugekommen sein
+  if (quelleOk) { await fahrplanLaden(); await Promise.all([echtzeitLaden(), meldungenLaden(), prognoseLaden()]); }
+  zeigeTafel();
+  b.disabled = false; b.classList.remove("dreht");
+  $("abStand").textContent = quelleOk && ezOk ? `Aktualisiert um ${standZeit} Uhr` : "Echtzeit gerade nicht erreichbar, Zeiten nach Fahrplan";
+};
 // gespeicherte Echtzeit vergangener Betriebstage holen (beendete Tage ändern sich nicht mehr und bleiben im Speicher)
 async function verlaufLaden(tage) {
   await Promise.all(tage.map(async d => {
@@ -1895,10 +1921,10 @@ async function verlaufLaden(tage) {
   if (tage.every(d => d in VERLAUF)) zeigeTafel();
 }
 verlaufLaden.laeuft = new Set();
-$("abHst").onchange = () => { abMehr = 12; steigeFuellen(); zeigeTafel(); };
-$("abDatum").onchange = () => { if ($("abDatum").value && $("abDatum").value < "2020") return; /* Jahr wird noch getippt */ abMehr = 12; $("abJetzt").setAttribute("aria-pressed", "false"); if (!$("abDatum").value) $("abJetzt").setAttribute("aria-pressed", "true"); zeigeTafel(); };
+$("abHst").onchange = () => { abOffen = null; abMehr = 12; steigeFuellen(); zeigeTafel(); };
+$("abDatum").onchange = () => { abOffen = null; if ($("abDatum").value && $("abDatum").value < "2020") return; /* Jahr wird noch getippt */ abMehr = 12; $("abJetzt").setAttribute("aria-pressed", "false"); if (!$("abDatum").value) $("abJetzt").setAttribute("aria-pressed", "true"); zeigeTafel(); };
 $("abSteig").onchange = zeigeTafel;
-$("abZeit").oninput = () => { abMehr = 12; $("abJetzt").setAttribute("aria-pressed", "false"); zeigeTafel(); };
+$("abZeit").oninput = () => { abOffen = null; abMehr = 12; $("abJetzt").setAttribute("aria-pressed", "false"); zeigeTafel(); };
 $("abJetzt").onclick = () => { $("abJetzt").setAttribute("aria-pressed", "true"); zeigeTafel(); };
 
 // ===================== Linien =====================
@@ -4256,7 +4282,7 @@ async function fahrplanLaden() {
     if (d && d.Linien && d.Stationen) {
       DB = { Betreiber: d.Betreiber || {}, Stationen: d.Stationen, Ziele: d.Ziele || {}, Linien: d.Linien,
         Baustellen: liste2(d.Baustellen), Stoerungen: liste2(d.Stoerungen), Steigaenderungen: liste2(d.Steigaenderungen) };
-      aufbauen(); hstAuswahl(); steigeFuellen(); mFormFuellen(); if (!wpEdit) wpLeiste();
+      { const hst = $("abHst").value, steig = $("abSteig").value; aufbauen(); hstAuswahl(); steigeFuellen($("abHst").value === hst ? steig : ""); abWieder(); } mFormFuellen(); if (!wpEdit) wpLeiste();
       if (PLAN && !$("v-dienstplan").hidden) { const y = scrollY; dpZeigen(); scrollTo(0, y); } // Namen, Farben und Studio-Hinweis nach dem neuen Fahrplan
       $("linienliste").innerHTML = "";
       { const nl = Object.keys(DB.Linien).length; $("datenstand").textContent = `Fahrplan vom Spielserver – ${nl} ${nl === 1 ? "Linie" : "Linien"}, ${namen.length} Haltestellen`; }
@@ -4268,6 +4294,7 @@ async function fahrplanLaden() {
 async function prognoseLaden() {
   try { const d = await holen("/prognose"); if (d && d.prognose) { PROG = d.prognose; PROG.__stand = Date.now(); WETTER = d.wetter ?? WETTER; aktualisieren(); } } catch (e) { /* ohne Gelerntes: Fahrplan */ }
 }
+let ezOk = true; // letzte Abfrage der Echtzeit hat geklappt
 async function echtzeitLaden() {
   try {
     const d = await holen("/echtzeit");
@@ -4279,8 +4306,9 @@ async function echtzeitLaden() {
     const n = Object.values(liveRT).filter(e => !e.beendet).length + extraFahrzeuge(liveRT).length;
     standZeit = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
     liveAn = !(alter == null || alter > OFFLINE_NACH);
+    ezOk = true;
     liveText = liveAn ? `Live – ${n} ${n === 1 ? "Bus" : "Busse"} unterwegs` : "Spielserver offline – Zeiten nach Fahrplan";
-  } catch (e) { liveRT = {}; liveAn = false; liveText = "Echtzeit gerade nicht erreichbar – Zeiten nach Fahrplan"; }
+  } catch (e) { ezOk = false; liveRT = {}; liveAn = false; liveText = "Echtzeit gerade nicht erreichbar – Zeiten nach Fahrplan"; }
   RT = liveRT; folgenBilden(); aktualisieren();
 }
 addEventListener("hashchange", route);
@@ -4288,7 +4316,7 @@ addEventListener("hashchange", route);
 // Startzustand: Beispielsuche ZOB -> Hohenbrück
 aufbauen(); hstAuswahl();
 $("zeit").value = hm(jetzt());
-steigeFuellen();
+steigeFuellen(); abWieder();
 route();
 kopfPruefen();
 zeigeErgebnis();
