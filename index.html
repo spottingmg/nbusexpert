@@ -1384,7 +1384,7 @@ function aufbauen() {
           entfall: !!o.Entfall, zusatz: !!o.Zusatzhalt, durch: !!o.Durchfahrt, intern: ohneFahrgast(o) }));
       if (halte.length < 2) continue;
       halte.at(-1).an ??= halte.at(-1).ab;
-      FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, halte, start: s0, ende: halte.at(-1).an, ...zielRing(halte.filter(h => !h.intern), halte) });
+      FAHRTEN.push({ id: fid, linie: lid, L, route: F.Route, kurs: F.Kurs, next: F.NextTrip, zusatz: F.Zusatzfahrt === true ? "Zusatzfahrt" : F.Sonderfahrt === true ? "Sonderfahrt" : "", halte, start: s0, ende: halte.at(-1).an, ...zielRing(halte.filter(h => !h.intern), halte) });
     }
   }
   { const nur = new Set(), sonst = new Set();
@@ -1715,7 +1715,7 @@ function vbPlan(legs) {
   return `<ol class="vplan">${legs.map((l, n) => {
     const zw = l.f.halte.slice(l.i + 1, l.j).filter((h, k) => !h.intern && !["Entfall", "Durchfahrt"].includes(mitTag(legDatum(l), () => haltStatus(l.f, l.i + 1 + k)))).length;
     const m = mitTag(legDatum(l), () => meldungen(l.f));
-    return halt(l, l.i, "ab") + `<li class="fa" style="--lc:${esc(l.f.L.LineColor)}"><span></span><span class="vp"></span><div><button type="button" class="vlinie" data-l="${n}" data-fokus="${esc(vbKey(legs))}#${n}" aria-label="Linie ${esc(l.f.L.LineText)} Richtung ${esc(zielAb(l.f, l.i))}, Fahrtverlauf öffnen">${linieBadge(l.f.L)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="vr">Richtung ${esc(zielAb(l.f, l.i))}</span><span class="vd">${vbDauer(l.an - l.ab)}, ${zw ? zw + (zw > 1 ? " Zwischenhalte" : " Zwischenhalt") : "ohne Zwischenhalt"}</span></button>${m.length ? `<div class="vmeld">${meldHtml(m)}</div>` : ""}</div></li>`
+    return halt(l, l.i, "ab") + `<li class="fa" style="--lc:${esc(l.f.L.LineColor)}"><span></span><span class="vp"></span><div><button type="button" class="vlinie" data-l="${n}" data-fokus="${esc(vbKey(legs))}#${n}" aria-label="Linie ${esc(l.f.L.LineText)} Richtung ${esc(zielAb(l.f, l.i))}, Fahrtverlauf öffnen">${linieBadge(l.f.L)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="vr">Richtung ${esc(zielAb(l.f, l.i))}</span><span class="vd">${l.f.zusatz ? `<b class="sonder">${l.f.zusatz}</b>, ` : ""}${vbDauer(l.an - l.ab)}, ${zw ? zw + (zw > 1 ? " Zwischenhalte" : " Zwischenhalt") : "ohne Zwischenhalt"}</span></button>${m.length ? `<div class="vmeld">${meldHtml(m)}</div>` : ""}</div></li>`
       + halt(l, l.j, "an") + (legs[n + 1] ? `<li class="um"><span></span><span class="vp"></span><div>${vbUmstieg(l, legs[n + 1])}</div></li>` : "");
   }).join("")}</ol><div class="vteil"><button type="button" data-fokus="${esc(vbKey(legs))}#t"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><span>Verbindung teilen</span></button></div>`;
 }
@@ -1730,7 +1730,7 @@ function vbAbfahrten(st, t, fokus) {
 }
 async function vbTeilen(legs, knopf) {
   const name = i => ST[i].lang, a = legs[0], z = legs.at(-1);
-  const text = [`${name(a.f.halte[a.i].st)} → ${name(z.f.halte[z.j].st)}, ${arTagText(nrTag(heute() + (a.tag ? 1 : 0)))}`, ...legs.map(l => `${hm(l.ab)} ${name(l.f.halte[l.i].st)}, Steig ${mitTag(legDatum(l), () => steigHeute(l.f, l.i)).steig}\n  Linie ${l.f.L.LineText} Richtung ${zielAb(l.f, l.i)}\n${hm(l.an)} ${name(l.f.halte[l.j].st)}`)].join("\n");
+  const text = [`${name(a.f.halte[a.i].st)} → ${name(z.f.halte[z.j].st)}, ${arTagText(nrTag(heute() + (a.tag ? 1 : 0)))}`, ...legs.map(l => `${hm(l.ab)} ${name(l.f.halte[l.i].st)}, Steig ${mitTag(legDatum(l), () => steigHeute(l.f, l.i)).steig}\n  Linie ${l.f.L.LineText} Richtung ${zielAb(l.f, l.i)}${l.f.zusatz ? ` (${l.f.zusatz})` : ""}\n${hm(l.an)} ${name(l.f.halte[l.j].st)}`)].join("\n");
   if (navigator.share) { try { await navigator.share({ title: "N-Bus Verbindung", text }); return; } catch (e) { if (e.name === "AbortError") return; } }
   const s = knopf.querySelector("span");
   try { await navigator.clipboard.writeText(text); s.textContent = "Kopiert"; } catch (e) { s.textContent = "Teilen nicht möglich"; }
@@ -1759,6 +1759,7 @@ function fahrtZeichnen(f, von = 0, bis = f.halte.length - 1, lauf = "neu", alle 
   $("dBadge").outerHTML = `<span id="dBadge">${linieBadge(f.L)}</span>`;
   $("dTitel").textContent = f.ring ? `Ringlinie ${ortVon(f.halte.find(h => !h.intern).st)} – ${ortVon(f.halte.find(h => !h.intern).st)}` : "Richtung " + f.ziel;
   $("dInfo").innerHTML = (e?.folge ? `Echtzeit: Wagen ${esc(e.Fahrzeug)} fährt gerade Fahrt ${esc(e.folge.jetzt)} Richtung ${esc(fahrt(e.folge.jetzt)?.ziel || "")}, diese Fahrt ist die ${e.folge.vor.id === e.folge.jetzt ? "nächste" : "übernächste"} – ${vText(aktuell(f, e))}` : e && !e.nurManuell ? (e.beendet ? `Fahrt beendet – ${esc(e.Fahrzeug)} – Ist-Zeiten gespeichert` : `Echtzeit: Wagen ${esc(e.Fahrzeug)} – ${vText(aktuell(f, e))}${e.Geschwindigkeit != null ? ` – ${Math.round(+e.Geschwindigkeit)} km/h` : ""}${e.Auslastung != null ? ` – Auslastung ${lastText(+e.Auslastung)} ${lastIcon(e)}` : ""}`) : "Keine Echtzeit – Fahrzeug nicht im Kurs angemeldet") + ` – Fahrt ${esc(f.id)} – Kurs ${esc(f.kurs)}` + (f.ueber ? ` – über ${esc(f.ueber)}` : "") + (standZeit ? ` – Stand ${standZeit}` : "");
+  if (f.zusatz) $("dInfo").innerHTML = `<b class="sonder">${f.zusatz}</b> – ` + $("dInfo").innerHTML; // Trip mit Zusatzfahrt = true im Linienmodul
   if (haupt?.Ersetzt && !alt) $("dInfo").innerHTML = `<b class="sonder">Sonderfahrt</b> ab ${esc(ST[sichtHalt(f, +haupt.Ersetzt.EntfallAb || 0)?.st]?.lang || "")} – ` + $("dInfo").innerHTML;
   if (alt) $("dInfo").innerHTML = `Wagen ${esc(alt.Fahrzeug || "?")} – Halte ab ${esc(ST[sichtHalt(f, entfallAb)?.st]?.lang || "")} entfallen – Fahrt ${esc(f.id)}`;
   if (datum) $("dInfo").insertAdjacentHTML("afterbegin", `<b>${esc(arTagText(datum))}</b>${e ? "" : tagNr(datum) < mitTag(null, heute) ? " – keine Echtzeit gespeichert" : ""} – `);
@@ -1872,7 +1873,7 @@ function zeigeTafel() {
   $("tafel").innerHTML = (hinweis ? `<p class="abhin">${hinweis}</p>` : "") + `<div class="brow head"><span>${an ? "Ankunft" : "Abfahrt"}</span><span>Linie</span><span>${an ? "Von" : "Ziel"}</span><span class="st">Steig</span><span class="in"></span></div>` +
     top.map((r, k) => {
       const min = Math.round(r.ab + r.v - nun), sg = mitTag(datum, () => steigHeute(r.f, r.i)), echt = !datum && r.rt && !!RT[r.f.id];
-      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.f.ring && (an || !zielTafel(r.f)) ? "Ringlinie" : "", r.tag ? (datum ? esc(arTagText(folge)) : "morgen") : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
+      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder || r.f.zusatz ? `<span class="sonder">${r.sonder ? "Sonderfahrt" : r.f.zusatz}</span>` : "", r.f.ring && (an || !zielTafel(r.f)) ? "Ringlinie" : "", r.tag ? (datum ? esc(arTagText(folge)) : "morgen") : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
       const rechts = r.entfaellt ? `<span class="weg">${esc(r.entfaellt.replace(/^! /, ""))}</span>`
         : datum ? (r.rt ? vText(r.pv) : "–")
         : r.weg ? (an ? "angekommen" : "abgefahren")
