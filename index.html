@@ -1350,6 +1350,8 @@ const zielRing = (hs, alle) => {
 };
 const ringText = (st, ueber) => `Ringlinie ${ortVon(st)} – ${ortVon(st)}` + (ueber ? ` über ${ueber}` : "");
 // Ziel ab einem bestimmten Halt: bei Ringlinien wechselt es unterwegs (Hinweg Hohenbrück, Rückweg Neustadt)
+// eigener Zieltext nur für die Abfahrtstafel: DestName im Linienmodul, oder je Route (Routes["01"].DestName), das hat Vorrang
+const zielTafel = f => { const t = f.L.Routes?.[f.route]?.DestName ?? f.L.DestName; return typeof t === "string" ? t.trim() : ""; };
 const zielAb = (f, i) => f.ring ? (f.halte[i].ziel !== "9999" && ziel(f.halte[i].ziel)) || f.ziel : f.ziel;
 
 // Daten in das Format der Seite bringen (eingebaut: Halt als Liste; vom Spiel: Halt als { Id, Arr, Dep, Dest, Plat })
@@ -1869,12 +1871,12 @@ function zeigeTafel() {
   $("tafel").innerHTML = (hinweis ? `<p class="abhin">${hinweis}</p>` : "") + `<div class="brow head"><span>${an ? "Ankunft" : "Abfahrt"}</span><span>Linie</span><span>${an ? "Von" : "Ziel"}</span><span class="st">Steig</span><span class="in"></span></div>` +
     top.map((r, k) => {
       const min = Math.round(r.ab + r.v - nun), sg = mitTag(datum, () => steigHeute(r.f, r.i)), echt = !datum && r.rt && !!RT[r.f.id];
-      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.f.ring ? "Ringlinie" : "", r.tag ? (datum ? esc(arTagText(folge)) : "morgen") : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
+      const meta = [`<span class="ms">Steig ${steigHtml(sg, r)}</span>`, r.sonder ? `<span class="sonder">Sonderfahrt</span>` : "", r.f.ring && (an || !zielTafel(r.f)) ? "Ringlinie" : "", r.tag ? (datum ? esc(arTagText(folge)) : "morgen") : "", r.wagen ? `Wagen ${esc(r.wagen)}` : r.sonder && r.sonderWagen ? `Wagen ${esc(r.sonderWagen)}` : ""].filter(Boolean).map(x => x.startsWith("<") ? x : `<span>${x}</span>`).join("");
       const rechts = r.entfaellt ? `<span class="weg">${esc(r.entfaellt.replace(/^! /, ""))}</span>`
         : datum ? (r.rt ? vText(r.pv) : "–")
         : r.weg ? (an ? "angekommen" : "abgefahren")
         : (echt ? lastIcon(RT[r.f.id]) : "") + (min < 0 ? "" : min === 0 ? `<span class="rt">sofort</span>` : min < 60 ? `<span class="cd">${min}</span> Min` : `<span class="cd">${hm(r.ab + r.v)}</span>`);
-      return `<div class="brow${r.weg && !datum ? " weg1" : ""}" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? (x => r.tag && x ? { ...x, t: x.t + r.tag } : x)(rtZeit(r.f, r.i, art, r.e)) : null, art)}</span><span>${linieBadge(r.f.L)}</span><span class="z"><span class="zn">${esc(an ? ST[r.f.halte.find(x => !x.intern).st].kurz : zielAb(r.f, r.i))}${r.tag || datum ? "" : iKnopf(r.f)}</span><span class="zm">${meta}</span></span><span class="st"><span class="stb">${steigHtml(sg, r)}</span></span><span class="in">${rechts}</span></div>`;
+      return `<div class="brow${r.weg && !datum ? " weg1" : ""}" data-k="${k}" tabindex="0"><span class="tm">${r.entfaellt ? `<span class="zt"><s>${hm(r.ab)}</s></span>` : zt(r.ab, r.rt ? (x => r.tag && x ? { ...x, t: x.t + r.tag } : x)(rtZeit(r.f, r.i, art, r.e)) : null, art)}</span><span>${linieBadge(r.f.L)}</span><span class="z"><span class="zn">${esc(an ? ST[r.f.halte.find(x => !x.intern).st].kurz : zielTafel(r.f) || zielAb(r.f, r.i))}${r.tag || datum ? "" : iKnopf(r.f)}</span><span class="zm">${meta}</span></span><span class="st"><span class="stb">${steigHtml(sg, r)}</span></span><span class="in">${rechts}</span></div>`;
     }).join("") + (rows.length > top.length && datum ? `<button type="button" class="abmehr" id="abMehr">Spätere ${an ? "Ankünfte" : "Abfahrten"}</button>` : "");
   if ($("abMehr")) $("abMehr").onclick = () => { abMehr += 12; zeigeTafel(); };
   $("tafel").querySelectorAll(".brow[data-k]").forEach(el => { const r = top[+el.dataset.k]; const o = ev => { if (ev?.target?.closest?.(".ib")) return; zeigeFahrt(r.f, an ? 0 : r.i, an ? r.i : r.f.halte.length - 1, r.wagen ? "alt" : "neu", undefined, datum && (r.tag ? folge : datum)); }; el.onclick = o; el.onkeydown = e => e.key === "Enter" && o(e); });
