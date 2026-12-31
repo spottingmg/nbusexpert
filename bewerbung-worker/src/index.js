@@ -102,6 +102,8 @@ async function handle(req, env, ctx) {
 
   await ensureSchema(env);
   await fragenLaden(env);
+  if (["/status", "/auth/callback", "/api/me", "/api/start", "/api/submit", "/api/roblox/oauth", "/api/admin/me"].includes(p)) env.OFFEN = await bewerbungOffen(env);
+  if (p === "/status" && req.method === "GET") return json(req, env, { offen: env.OFFEN }); // öffentlich: werden gerade Bewerbungen angenommen?
   if (p === "/auth/discord" && req.method === "GET") return authStart(req, env, url);
   if (p === "/verknuepfen" && req.method === "GET") return Response.redirect(new URL(req.url).origin + "/auth/discord?mode=link", 302);
   if (p === "/auth/roblox" && req.method === "GET") return robloxStart(req, env, url);
@@ -131,6 +133,12 @@ async function handle(req, env, ctx) {
     if (p === "/api/admin/list" && req.method === "GET") return adminList(req, env);
     if (p === "/api/admin/app" && req.method === "GET") return adminDetail(req, env, url.searchParams.get("id"));
     if (p === "/api/admin/action" && req.method === "POST") return adminAction(req, env, ctx, s, body);
+    if (p === "/api/admin/offen" && req.method === "POST") {
+      if (typeof body.offen !== "boolean") return err(req, env, "offen fehlt.");
+      await env.DB.prepare("INSERT INTO einstellungen (k, v) VALUES ('offen', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(body.offen ? "1" : "0").run();
+      await audit(env, s.discord_id || s.name || "admin", body.offen ? "bewerbung_auf" : "bewerbung_zu", null, "");
+      return json(req, env, { ok: true, offen: body.offen });
+    }
     if (p === "/api/admin/fragen" && req.method === "POST") {
       const fehler = fragenPruefen(body.fragen);
       if (fehler) return err(req, env, fehler);
@@ -142,7 +150,7 @@ async function handle(req, env, ctx) {
     if (p === "/api/admin/me" && req.method === "GET") {
       const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM links").first();
       const { results: neu } = await env.DB.prepare("SELECT discord_name, roblox_name FROM applications WHERE status = 'accepted' AND announced_at IS NULL ORDER BY decided_at").all();
-      return json(req, env, { name: s.name, id: s.discord_id, announce: { ready: !!(env.BOT && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
+      return json(req, env, { name: s.name, id: s.discord_id, offen: env.OFFEN, announce: { ready: !!(env.BOT && env.NOTIFY_CHANNEL_ID), neu: neu.map(n => ({ discord: n.discord_name, roblox: n.roblox_name })) },
         setup: { robloxLogin: !!env.ROBLOX_CLIENT_ID, bot: !!env.BOT, loginNeu: !!env.DISCORD_LOGIN_SECRET, loginRedirect: env.REDIRECT_URI, links: n?.n || 0,
         fragen: POOL.length, linkUrl: new URL(req.url).origin + "/verknuepfen", robloxRedirect: robloxRedirect(req, env) } });
     }
@@ -181,6 +189,9 @@ async function handle(req, env, ctx) {
 //  Hilfsfunktionen
 // =====================================================================
 const now = () => Date.now();
+// Bewerbungen offen? Schalter auf der Adminseite. Ohne Eintrag (Stand 31.12.2026) geschlossen
+async function bewerbungOffen(env) { return (await env.DB.prepare("SELECT v FROM einstellungen WHERE k = 'offen'").first())?.v === "1"; }
+const ZU = "Die Bewerbungen sind zurzeit geschlossen.";
 const list = s => String(s || "").split(",").map(x => x.trim()).filter(Boolean);
 const allowedOrigins = env => list(env.FRONTEND_ORIGIN);
 
@@ -323,6 +334,8 @@ async function authCallback(req, env, url, ctx) {
     return new Response(null, { status: 302, headers: { Location: new URL(req.url).origin + "/auth/roblox?s=" + state, "Set-Cookie": "nb_state=; Path=/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0", "Cache-Control": "no-store" } });
   } else {
     if (!member) return back("apply", { error: "keinmitglied" });
+    // geschlossen: nur wer schon eine Bewerbung hat, darf noch rein (Stand ansehen, angefangene zu Ende schreiben)
+    if (!env.OFFEN && !(await env.DB.prepare("SELECT id FROM applications WHERE discord_id = ?").bind(user.id).first())) return back("apply", { error: "geschlossen" });
     const ip = await ipHash(req, env);
     await env.DB.prepare(
       `INSERT INTO applications (id, discord_id, discord_name, discord_created, discord_joined, status, ip_hash, ua, created_at)
@@ -428,6 +441,7 @@ function clientQuestions(app) {
 function publicState(app, env) {
   const s = {
     status: app.status,
+    offen: !!env.OFFEN,
     discord: app.discord_name,
     roblox: app.roblox_verified ? { name: app.roblox_name, id: app.roblox_id, verified: true } : null,
     limitMin: LIMIT_MS / 60000,
@@ -448,6 +462,7 @@ function publicState(app, env) {
 }
 
 async function startApp(req, env, app, body, ip) {
+  if (!env.OFFEN && app.status !== "in_progress") return err(req, env, ZU, 403);
   if (app.status !== "ready") return err(req, env, app.status === "in_progress" ? "Deine Bewerbung läuft bereits." : "Bitte zuerst den Roblox-Account bestätigen.");
   if (!POOL.length) return err(req, env, "Die Bewerbung ist gerade nicht möglich. Bitte versuche es später noch einmal.");
   if (body.accept !== true) return err(req, env, "Bitte bestätige zuerst die Regeln.");
@@ -850,6 +865,7 @@ const RBX = "https://apis.roblox.com/oauth/v1";
 const robloxRedirect = (req, env) => env.ROBLOX_REDIRECT_URI || new URL(req.url).origin + "/auth/roblox/callback";
 
 async function robloxOauthBegin(req, env, app) {
+  if (!env.OFFEN) return err(req, env, ZU, 403);
   if (!env.ROBLOX_CLIENT_ID) return err(req, env, "Roblox-Anmeldung ist noch nicht eingerichtet.");
   if (app.status !== "verify") return err(req, env, "Dein Roblox-Account ist schon bestätigt.");
   if (!(await rateLimit(env, "rbx:" + app.id, 15, 600_000))) return err(req, env, "Zu viele Versuche. Bitte 10 Minuten warten.", 429);

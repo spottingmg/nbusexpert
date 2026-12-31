@@ -892,6 +892,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .ad .pic.hatfoto{padding:0;min-height:260px}.ad .pic.hatfoto::before,.ad .pic.hatfoto::after,.ad .pic.hatfoto svg{display:none}
 .ad .pic .foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ad p[data-t]{white-space:pre-line}
+.bewzu .ad{display:none!important}
 .adaus .ad,.adaus .titem:has([data-tk^="ad."]),.adaus .fslot:has([data-fplatz="ad.bild"]){display:none!important}
 main:has(#v-leitstelle:not([hidden])) .ad,main:has(#v-dienstplan:not([hidden])) .ad,main:has(#v-inhalte:not([hidden])) .ad,main:has(#v-server:not([hidden])) .ad,main:has(#v-personal:not([hidden])) .ad,main:has(#v-shifts:not([hidden])) .ad,main:has(#v-busse:not([hidden])) .ad{display:none}
 @media(max-width:800px){.ad{grid-template-columns:minmax(0,1fr)}.ad .pic{min-height:200px}.ad .pic .hst{left:6%;height:70%}}
@@ -3712,6 +3713,10 @@ document.querySelectorAll("[data-t]").forEach(el => {
 // Stellenanzeige gelöscht? ("ad.aus" bei den Texten; im Browser gemerkt, damit sie beim Laden nicht kurz aufblitzt)
 const adAus = an => document.documentElement.classList.toggle("adaus", an);
 try { adAus(localStorage.getItem("nbus-adaus") === "1"); } catch (e) {}
+// Bewerbungen geschlossen (Schalter auf der Bewerbungs-Adminseite): Stellenanzeige nicht zeigen
+const bewZu = zu => document.documentElement.classList.toggle("bewzu", zu);
+try { bewZu(localStorage.getItem("nbus-bewzu") === "1"); } catch (e) {}
+fetch(BEW + "/status", { cache: "no-store" }).then(r => r.json()).then(d => { const zu = d.offen === false; bewZu(zu); try { localStorage.setItem("nbus-bewzu", zu ? "1" : ""); } catch (e) {} }).catch(() => {});
 const textVon = k => INH.texte[k] ?? TDEF[k];
 function texteAnwenden() {
   const aus = !!INH.texte["ad.aus"]; adAus(aus); try { localStorage.setItem("nbus-adaus", aus ? "1" : ""); } catch (e) {}

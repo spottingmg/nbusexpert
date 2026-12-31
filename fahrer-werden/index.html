@@ -247,7 +247,7 @@ const IC = { uhr: ic('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CAT = { person: "Zu deiner Person", technik: "Technik", betrieb: "Betriebsablauf", verkehr: "Verkehrsregeln" };
 const TKEY = "nbus_bew_token";
-let tok = null, S = null, cur = 0;
+let tok = null, S = null, cur = 0, OFFEN = true; // OFFEN: werden gerade neue Bewerbungen angenommen?
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 3200); }
 function ask(title, html, yes = "OK", no = "Abbrechen") {
@@ -294,21 +294,27 @@ function zeigeLogin(fehler) {
     keinmitglied: `Du bist noch nicht auf unserem Discord-Server. Tritt zuerst bei und melde dich dann noch einmal an.<div class="row" style="margin-top:12px"><a class="btn discord small" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Discord-Server beitreten</a></div>`,
     login: "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
     abgebrochen: "Du hast die Anmeldung abgebrochen. Ohne Discord-Anmeldung geht es leider nicht.",
+    geschlossen: "Mit diesem Discord-Account gibt es noch keine Bewerbung, und neue nehmen wir gerade nicht an.",
   }[fehler] || (fehler ? esc(fehler) : "");
+  document.querySelector('.jump a[href="#ablauf"]').hidden = !OFFEN;
   $("app").innerHTML = `<section class="intro">
   <div class="city" aria-hidden="true"></div>
   <div class="shell">
     <div class="copy">
       <div class="eyebrow"><i></i> Neustädter Busgesellschaft</div>
-      <h1>Fahrer werden<br>bei <em>N-Bus</em></h1>
-      <p>Steig bei uns ein und fahre in Roblox auf den Buslinien von Neustadt.</p>
+      ${OFFEN ? `<h1>Fahrer werden<br>bei <em>N-Bus</em></h1>
+      <p>Steig bei uns ein und fahre in Roblox auf den Buslinien von Neustadt.</p>`
+      : `<h1>Bewerbungen geschlossen</h1>
+      <p>Zurzeit nehmen wir keine neuen Bewerbungen an. Wenn es wieder losgeht, erfährst du es auf unserem Discord-Server.</p>`}
       ${msg ? `<div class="err" role="alert">${msg}</div>` : ""}
-      <a class="btn discord start" href="${API}/auth/discord?mode=apply"><svg aria-hidden="true" width="23" height="20" viewBox="0 0 24 20" fill="currentColor"><path d="M5 2L9 1l1 2h4l1-2 4 1q4 5 4 13l-6 3-1.6-2.2 2.3-1.3q-5.7 2.3-11.4 0l2.3 1.3L7 18l-6-3Q1 7 5 2M8 8a2 2.5 0 1 0 .1 0m7.9 0a2 2.5 0 1 0 .1 0" fill-rule="evenodd"/></svg> Mit Discord anmelden <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-      <div class="duration">${IC.uhr} Etwa 60 Minuten <span></span> Pause möglich</div>
+      ${OFFEN ? `<a class="btn discord start" href="${API}/auth/discord?mode=apply"><svg aria-hidden="true" width="23" height="20" viewBox="0 0 24 20" fill="currentColor"><path d="M5 2L9 1l1 2h4l1-2 4 1q4 5 4 13l-6 3-1.6-2.2 2.3-1.3q-5.7 2.3-11.4 0l2.3 1.3L7 18l-6-3Q1 7 5 2M8 8a2 2.5 0 1 0 .1 0m7.9 0a2 2.5 0 1 0 .1 0" fill-rule="evenodd"/></svg> Mit Discord anmelden <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <div class="duration">${IC.uhr} Etwa 60 Minuten <span></span> Pause möglich</div>`
+      : `<a class="btn discord start" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Zum Discord-Server</a>
+      <p class="stand">Schon beworben? <a href="${API}/auth/discord?mode=apply">Melde dich mit Discord an</a>, um deinen Stand zu sehen oder eine angefangene Bewerbung zu beenden.</p>`}
     </div>
   </div>
 </section>
-<section class="shell route" id="ablauf">
+${OFFEN ? `<section class="shell route" id="ablauf">
   <h2>So läuft deine Bewerbung ab</h2>
   <ol>
     <li><b>1</b><h3>Mit Discord anmelden</h3>Tritt dem <a href="${DISCORD_INVITE}" target="_blank" rel="noopener">N-Bus-Server</a> bei und melde dich mit Discord an.</li>
@@ -317,8 +323,15 @@ function zeigeLogin(fehler) {
     <li><b>4</b><h3>Bewerbung abschicken</h3>Prüfe deine Antworten und sende sie an das N-Bus-Team.</li>
   </ol>
   <div class="pause">${IC.uhr} <span>Wenn du die Seite schließt, pausiert die Zeit für deine Bewerbung.</span></div>
-</section>
+</section>` : ""}
 <footer class="shell" id="datenschutz"><p class="priv"><b>Datenschutz:</b> Wir speichern deine Discord- und Roblox-ID und deine Namen dort, deine Antworten, wie lange du gebraucht hast, wie die Antworten entstanden sind (z. B. Anzahl der Eingaben, Einfügeversuche, Tab-Wechsel) und einen verschlüsselten Netzwerk-Hinweis gegen Doppelbewerbungen. Freitext-Antworten können zur Prüfung auf KI-Texte an den Dienst Sapling geschickt werden. Nach der Entscheidung werden die Daten nach spätestens 180 Tagen gelöscht bzw. die Antworten entfernt. Mehr dazu in der <a href="../web/datenschutz.html">Datenschutzerklärung</a> und den <a href="../web/nutzungsbedingungen.html">Nutzungsbedingungen</a>.</p></footer>`;
+}
+
+// Angemeldet, aber noch nicht gestartet, und die Bewerbungen sind zu
+function zeigeZu() {
+  $("app").innerHTML = `<h1 class="title">Bewerbungen geschlossen</h1>
+    <p class="sub">Du hast deine Bewerbung noch nicht gestartet, und zurzeit nehmen wir keine neuen an. Wenn es wieder losgeht, erfährst du es auf unserem Discord-Server und kannst hier weitermachen.</p>
+    <a class="btn" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Zum Discord-Server</a>`;
 }
 
 // ======================= Roblox =======================
@@ -568,6 +581,7 @@ async function neuLaden() { try { S = await api("/api/me"); } catch (e) { if (!t
 function route() {
   if (!S) return zeigeLogin();
   $("who").hidden = false; $("whoName").textContent = S.discord || "";
+  if (S.offen === false && ["verify", "ready"].includes(S.status)) return zeigeZu();
   if (S.status === "verify") return zeigeRoblox();
   if (S.status === "ready") return zeigeRegeln();
   if (S.status === "in_progress") { startQuiz(); return zeigeFragen(); }
@@ -582,10 +596,11 @@ function route() {
   const RFEHLER = { roblox: "Die Roblox-Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.", robloxabbruch: "Du hast die Roblox-Anmeldung abgebrochen.",
     robloxdoppelt: "Dieser Roblox-Account ist schon mit einem anderen Discord-Account verknüpft oder wurde schon für eine Bewerbung benutzt. Wenn das ein Fehler ist, melde dich beim Team auf Discord." };
   const fehler = h.get("error");
+  try { OFFEN = (await (await fetch(API + "/status", { cache: "no-store" })).json()).offen !== false; } catch {} // nicht erreichbar: der Server prüft beim Anmelden selbst
   if (fehler && !RFEHLER[fehler]) return zeigeLogin(fehler);
   if (!tok) return zeigeLogin();
   if (h.get("roblox") === "ok") setTimeout(() => toast("Roblox-Account bestätigt"), 300);
-  try { S = await api("/api/me"); if (fehler && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler] + (h.get("grund") ? " (" + h.get("grund") + ")" : "")); } else route(); }
+  try { S = await api("/api/me"); if (fehler && S.offen !== false && S.status === "verify") { $("who").hidden = false; $("whoName").textContent = S.discord || ""; zeigeRoblox(RFEHLER[fehler] + (h.get("grund") ? " (" + h.get("grund") + ")" : "")); } else route(); }
   catch (e) { if (tok) $("app").innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Neu laden</button>`; }
 })();
 </script>
@@ -613,7 +628,7 @@ header .who[hidden]~#themeLocal{margin-left:auto}
 .intro .city{position:static;order:2;width:100%;aspect-ratio:1;mask-image:none;filter:none;background:url(../logo/platzhalter.png) center/contain no-repeat;margin:0;max-width:none;z-index:auto}
 .intro .shell,.intro .copy{width:100%;padding:0}
 .copy em{color:inherit}.start.btn{background:var(--brand);border-radius:4px;box-shadow:none}
-.route{border-top:1px solid var(--line)}.pause{border-radius:4px}
+.route{border-top:1px solid var(--line)}.jump a[hidden]{display:none}.copy p.stand{font-size:15px;margin-top:20px}.stand a{color:var(--ink);text-decoration:underline}.pause{border-radius:4px}
 header:has(.intro) #themeLocal,body:has(.intro) header #themeLocal{margin-left:0}
 @media(max-width:740px){.intro{grid-template-columns:1fr;gap:26px}.intro .city{max-width:310px}.intro .copy h1{font-size:clamp(38px,11vw,54px)}}
 </style>

@@ -179,13 +179,26 @@ function login(fehler) {
 }
 
 function layout() {
-  $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="filters">
+  $("root").innerHTML = `<div class="wrap" id="wrap"><aside class="side"><div class="auf" id="auf"></div><div class="filters">
       <div class="tabs" id="tabs"></div><input class="search" id="such" aria-label="Discord- oder Roblox-Name suchen" placeholder="Name suchen …" value="${esc(suche)}"></div>
       <div class="rows" id="rows"><p class="empty" role="status">Bewerbungen werden geladen …</p></div><div class="sammel" id="sammel" hidden></div></aside><section class="main" id="main"></section></div>`;
+  aufZeigen();
   $("such").oninput = e => { suche = e.target.value.toLowerCase(); liste(); };
   start();
 }
-let SETUP = null, ANN = null;
+let SETUP = null, ANN = null, OFFEN = null;
+// Schalter: Bewerbungen annehmen oder schließen
+function aufZeigen() {
+  const b = $("auf"); if (!b) return; b.hidden = OFFEN == null; if (OFFEN == null) return;
+  b.innerHTML = `<span role="status"><i style="background:${OFFEN ? "var(--gruen)" : "var(--rot)"}"></i>Bewerbungen sind <b>${OFFEN ? "offen" : "geschlossen"}</b></span><button class="btn ${OFFEN ? "sec " : ""}mini" id="aufKnopf">${OFFEN ? "Schließen" : "Öffnen"}</button>`;
+  $("aufKnopf").onclick = async () => {
+    const auf = !OFFEN;
+    if (!confirm(auf ? "Bewerbungen öffnen? Danach kann sich jeder auf dem Discord-Server bewerben." : "Bewerbungen schließen? Neue sind dann nicht mehr möglich. Wer schon schreibt, kann seine Bewerbung noch abgeben.")) return;
+    $("aufKnopf").disabled = true;
+    try { OFFEN = (await api("/api/admin/offen", { offen: auf })).offen; toast(OFFEN ? "Bewerbungen sind offen" : "Bewerbungen sind geschlossen"); } catch (e) { toast(e.message); }
+    aufZeigen(); $("aufKnopf")?.focus();
+  };
+}
 function ankuendigung() {
   const a = ANN; if (!a) return "";
   const namen = a.neu.map(n => esc(n.discord) + (n.roblox ? ` (${esc(n.roblox)})` : "")).join(", ");
@@ -198,7 +211,7 @@ function ankuendigung() {
     <div class="act"><button class="btn mini" id="annSend">Im Kanal senden</button></div>`
     : `<p class="hint" style="margin:0">Noch nicht eingerichtet: Im Worker fehlt <code>NOTIFY_CHANNEL_ID</code> oder die Bot-Verbindung.</p>`}</div>`;
 }
-async function meNeu() { try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; } catch {} }
+async function meNeu() { try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; OFFEN = me.offen ?? null; aufZeigen(); } catch {} }
 function start() {
   const s = SETUP;
   $("main").innerHTML = `<p class="empty">Links eine Bewerbung auswählen.</p>` + ankuendigung() + (s ? `<div class="card" style="max-width:640px;margin:0 auto">
@@ -437,7 +450,7 @@ async function detail(id) {
   if (h.get("token")) { tok = h.get("token"); try { localStorage.setItem(TKEY, tok); } catch {} }
   else { try { tok = localStorage.getItem(TKEY); } catch {} }
   if (h.get("error") || !tok) return login(h.get("error"));
-  try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
+  try { const me = await api("/api/admin/me"); SETUP = me.setup || null; ANN = me.announce || null; OFFEN = me.offen ?? null; $("who").hidden = false; $("whoN").textContent = me.name; layout(); laden(); setInterval(laden, 60000); }
   catch (e) { if (tok) login(); }
 })();
 </script>
@@ -461,6 +474,8 @@ header .who[hidden]~#themeLocal{margin-left:auto}
 @media(max-width:600px){header{gap:9px;padding-inline:14px}header .who span{max-width:20vw}header #themeLocal{padding:0 6px;font-size:13px}.jump{gap:10px;font-size:13px}}
 @media(max-width:380px){header .who span{display:none}.jump{font-size:12px}}
 
+.auf{display:flex;gap:10px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}.auf[hidden]{display:none}
+.auf i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px}.auf .btn{margin:0}
 /* Mehrfachauswahl */
 .r.wahl{position:relative;padding-left:58px}
 .r .ck{position:absolute;left:0;top:0;bottom:0;width:58px;display:grid;place-items:center;cursor:pointer}
