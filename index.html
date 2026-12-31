@@ -318,7 +318,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 
 <section id="v-karte" hidden>
   <h1 class="title">Livekarte</h1>
-  <p class="sub" data-t="karte.text" data-tl="Livekarte: Einleitung">Alle Busse im Kurs mit Position, Tempo und Auslastung, alle 10 Sekunden neu. Tippe oben links auf eine Linie, um ihren Verlauf zu sehen.</p>
+  <p class="sub" data-t="karte.text" data-tl="Livekarte: Einleitung">Alle Busse im Kurs mit Position, Tempo und Auslastung, alle 10 Sekunden neu. Tippe auf einen Bus und die Karte folgt ihm, den Fahrtverlauf öffnest du in der Liste. Tippe oben links auf eine Linie, um ihren Verlauf zu sehen.</p>
   <div class="live">
     <div class="mapwrap">
       <canvas id="strassen" aria-hidden="true"></canvas>
@@ -354,7 +354,11 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .wpleiste p{flex-basis:100%;margin:0;color:var(--mut)}.wpleiste label{display:inline-flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}.wpleiste input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .mapwrap:has(.wpleiste:not([hidden])) .mapinfo{bottom:77px}.mapwrap.bearbeiten .mapinfo{display:none}.mapwrap.bearbeiten .fzk{opacity:.35;pointer-events:none}
 .mapinfo{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:8px}
+.mapinfo.folgt{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 12px;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.mapinfo button{height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px;cursor:pointer}
+.visier{fill:none;stroke:var(--bg);stroke-width:5;stroke-linecap:round;paint-order:stroke}.visier *{stroke:var(--ink);stroke-width:2.5}
 .fzliste{display:grid;gap:10px}
+@media(min-width:901px){#v-karte .fzliste{max-height:min(72vh,640px);overflow-y:auto;align-content:start}}
 .fz{border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:var(--bg)}
 .fz.folgt{border-color:var(--ink)}
 .fz .k1{display:flex;align-items:center;gap:8px;font-weight:600}
@@ -511,7 +515,7 @@ tr.klick{cursor:pointer}tr.klick:hover td{background:var(--panel)}
 .lfz .v{font-family:Arial,Helvetica,sans-serif;font-weight:600}
 .lfz .funk{grid-column:2/4;display:flex}.lfz .funk button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;color:var(--ink)}.lfz .funk button.an{background:var(--ink);border-color:var(--ink);color:var(--bg)}.lfz .funk .ico{width:18px;height:18px}
 .lfz .funk{gap:6px;flex-wrap:wrap}.ivupost{display:grid;gap:10px}.ivupost .fld{font-size:13px;color:var(--mut)}.ivupost select,.ivupost textarea{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px;min-width:0}.ivupost textarea{resize:vertical;line-height:1.4}.ivupost .hint{margin:0}.ivupost .hint:empty{display:none}#ipVerlauf summary{cursor:pointer;padding:8px 0;font-weight:600}#ipListe{list-style:none;margin:0;padding:0}#ipListe li{border-top:1px solid var(--line);padding:8px 0;font-size:14px;overflow-wrap:anywhere}#ipListe .m{display:block;font-size:13px;color:var(--mut)}.al .post{font-size:16px;overflow-wrap:anywhere}
-.lfz.alarm{border-color:var(--rot)}.lfz .steht{color:var(--orange);font-weight:600}
+.lfz.folgt{border-color:var(--ink)}.lfz.alarm{border-color:var(--rot)}.lfz .steht{color:var(--orange);font-weight:600}
 .lfilter{position:absolute;left:12px;top:12px;right:68px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .lfilter button{pointer-events:auto;height:36px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);cursor:pointer;font:600 13px Arial,Helvetica,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
 .lfilter button i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -1948,7 +1952,21 @@ function zeigeLinien() {
 
 // ===================== Livekarte =====================
 // Ansicht in Spielkoordinaten: Mitte (cx, cz) und Maßstab k (Pixel pro Stud); null = ganzes Netz
+// folgen = Wagennummer: die Karte bleibt auf diesem Wagen, auch wenn er auf die nächste Fahrt wechselt
 let ansicht = null, folgen = null;
+const fzName = (id, e) => String(e?.Fahrzeug || "Fahrt " + id);
+function folgenSetzen(n, nah = 0.35) {
+  folgen = n;
+  if (n && !ansicht) { const s = $("karte"); ansicht = ganzesNetz(s.clientWidth || 800, s.clientHeight || 500); }
+  if (n) ansicht.k = Math.max(ansicht.k, nah);
+  zeigeKarte();
+  if (n) { // in der Spalte neben der Karte zum Wagen rollen, die Seite selbst bleibt stehen
+    const el = $("fzliste").querySelector(".fz.folgt"), li = $("fzliste");
+    if (el && li.scrollHeight > li.clientHeight + 4) li.scrollTop = el.offsetTop - li.offsetTop - 8;
+  }
+}
+// Zielkreuz um den verfolgten Wagen
+const visierRing = (x, y) => `<g class="visier" transform="translate(${x},${y})"><circle r="36"/><path d="M0-42V-30M0 42V30M-42 0H-30M42 0H30"/></g>`;
 const letztePos = {}, richtung = {};
 const lastText = a => a == null ? "–" : a < 0.34 ? "wenig" : a < 0.67 ? "mittel" : "voll";
 const lastStufe = a => a == null ? 0 : a < 0.34 ? 1 : a < 0.67 ? 2 : 3;
@@ -1980,7 +1998,11 @@ function zeigeKarte() {
   if (!namen.length) { svg.innerHTML = ""; return; }
   const fz = Object.entries(RT).map(([id, e]) => ({ id, e, f: fahrt(id) })).filter(x => x.f && !x.e.beendet);
   if (!ansicht) ansicht = ganzesNetz(W, H);
-  if (folgen) { const x = fz.find(v => v.id === folgen); if (x) { const p = fahrzeugPos(x.f, x.e); ansicht.cx = p.x; ansicht.cz = p.z; } }
+  let folgtLive = false;
+  if (folgen) {
+    const x = fz.filter(v => fzName(v.id, v.e) === folgen).sort((a, b) => (b.e.Stand || 0) - (a.e.Stand || 0))[0], p = x ? fahrzeugPos(x.f, x.e) : extraFahrzeuge().find(v => v.n === folgen)?.f.Position;
+    if (p) { ansicht.cx = p.x; ansicht.cz = p.z; folgtLive = true; }
+  }
   const { cx, cz, k } = ansicht;
   const P = s => [W / 2 + (s.x - cx) * k, H / 2 + (s.z - cz) * k];
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -2018,8 +2040,9 @@ function zeigeKarte() {
     if (alt && Math.hypot(p.x - alt.x, p.z - alt.z) > 3) richtung[id] = Math.atan2(p.z - alt.z, p.x - alt.x) * 180 / Math.PI;
     letztePos[id] = p;
     const v = aktuell(f, e), pfeil = richtung[id] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#d71920" transform="translate(${x},${y}) rotate(${richtung[id].toFixed(0)})"/>` : "";
-    g += `<g class="fzk" data-id="${esc(id)}" style="cursor:pointer">${pfeil}${busMarker(x, y, e.Auslastung != null ? +e.Auslastung : null, f.L.LineColor, f.L.TextColor, f.L.LineText, folgen === id, false)}
-      <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${vKl(v)}" style="fill:currentColor">${vZahl(v)}</tspan></text>${leit ? leitSchild(e.Fahrzeug, x, y) : ""}</g>`;
+    const n = fzName(id, e);
+    g += `<g class="fzk" data-n="${esc(n)}" style="cursor:pointer">${folgen === n ? visierRing(x, y) : ""}${pfeil}${busMarker(x, y, e.Auslastung != null ? +e.Auslastung : null, f.L.LineColor, f.L.TextColor, f.L.LineText, false, false)}
+      <text x="${x + (folgen === n ? 46 : 22)}" y="${y - 8}" style="font-weight:600">${esc(e.Fahrzeug || "")} <tspan class="${vKl(v)}" style="fill:currentColor">${vZahl(v)}</tspan></text>${leit ? leitSchild(e.Fahrzeug, x, y) : ""}</g>`;
   }
   for (const { n, f } of extraFahrzeuge()) {
     const p = { x: f.Position.x, z: f.Position.z }, [x, y] = P(p), L = linieDaten(f.Linie);
@@ -2028,14 +2051,18 @@ function zeigeKarte() {
     letztePos["fz:" + n] = p;
     const farbe = L ? L.LineColor : "#6b7280", tf = L ? L.TextColor : "#fff", nr = L?.LineText || f.Linie || frontText(f.ZielLinie) || "–";
     const pfeil = richtung["fz:" + n] != null ? `<path d="M26 0 L19 -6 L19 6 Z" fill="#d71920" transform="translate(${x},${y}) rotate(${richtung["fz:" + n].toFixed(0)})"/>` : "";
-    g += `<g>${pfeil}${busMarker(x, y, f.Auslastung != null ? +f.Auslastung : null, farbe, tf, nr, false, !!f.Relativ)}
-      <text x="${x + 22}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text>${leit ? leitSchild(n, x, y) : ""}</g>`;
+    g += `<g class="fzk" data-n="${esc(n)}" style="cursor:pointer">${folgen === n ? visierRing(x, y) : ""}${pfeil}${busMarker(x, y, f.Auslastung != null ? +f.Auslastung : null, farbe, tf, nr, false, !!f.Relativ)}
+      <text x="${x + (folgen === n ? 46 : 22)}" y="${y - 8}" style="font-weight:600">${esc(n)} <tspan class="mut">${esc(frontText(f.Front))}</tspan></text>${leit ? leitSchild(n, x, y) : ""}</g>`;
   }
   svg.innerHTML = g;
-  svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => { const x = fz.find(v => v.id === el.dataset.id); if (x) zeigeFahrt(x.f); });
+  svg.querySelectorAll(".fzk").forEach(el => el.onclick = () => folgenSetzen(folgen === el.dataset.n ? null : el.dataset.n));
   const anz = fz.length + extraFahrzeuge().length;
   if (wpEdit) svg.insertAdjacentHTML("beforeend", wpSvg(P));
-  $("mapinfo").textContent = anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` + (folgen ? " – folgt " + (RT[folgen]?.Fahrzeug || "") : "") : "Gerade ist kein Bus im Kurs angemeldet";
+  const info = `<span>${folgen ? (folgtLive ? "Folgt " : "Gerade nicht live: ") + (/^Fahrt /.test(folgen) ? "" : "Wagen ") + esc(folgen) : anz ? `${anz} Fahrzeug${anz === 1 ? "" : "e"} live` : "Gerade ist kein Bus im Kurs angemeldet"}</span>` + (folgen ? `<button type="button">Beenden</button>` : "");
+  if ($("mapinfo").dataset.stand !== info) {
+    $("mapinfo").dataset.stand = info; $("mapinfo").innerHTML = info; $("mapinfo").classList.toggle("folgt", !!folgen);
+    if (folgen) $("mapinfo").querySelector("button").onclick = () => folgenSetzen(null);
+  }
   if (leit) leitListe(); else fahrzeugListe(fz);
 }
 // ===================== Vektorkarte (karte.json aus der N-Bus-Fahrerkarte, in Spielkoordinaten) =====================
@@ -2572,7 +2599,7 @@ function fahrzeugListe(fz) {
   $("fzliste").innerHTML = (fz.length || extra.length) ? fz.map(({ id, e, f }) => {
     const v = aktuell(f, e), naechste = sichtHalt(f, +e.Station || 0);
     const kmh = e.Geschwindigkeit != null ? Math.round(+e.Geschwindigkeit) : null, a = e.Auslastung != null ? +e.Auslastung : null;
-    return `<article class="fz${folgen === id ? " folgt" : ""}" data-id="${esc(id)}" tabindex="0">
+    return `<article class="fz${folgen === fzName(id, e) ? " folgt" : ""}" data-n="${esc(fzName(id, e))}" tabindex="0">
       <div class="k1">${linieBadge(f.L)} <span>${esc(zielVon(e.Fahrzeug) || f.ziel)}</span></div>
       <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b class="${vKl(v)}">${vZahl(v)}</b>Minuten</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
       <div class="k3">Wagen ${esc(e.Fahrzeug || "–")}${naechste ? ` – nächster Halt ${esc(ST[naechste.st]?.lang || "")}` : ""}</div>
@@ -2584,24 +2611,18 @@ function fahrzeugListe(fz) {
     const R = L && L.Routes && L.Routes[f.Route], hs = R ? (R.Stations || []).map(h => Array.isArray(h) ? h[0] : h.Id) : [];
     const naechster = hs.length && f.Station != null && (leitAnsicht() || !ohneFahrgast(R.Stations[Math.min(+f.Station, hs.length - 1)])) ? ST[hs[Math.min(+f.Station, hs.length - 1)]]?.lang : "";
     const art = f.Relativ ? "Relative Fahrt" : f.Linie ? "Ohne Fahrplan" : "Sonderziel";
-    return `<article class="fz" data-fz="${esc(n)}">
+    return `<article class="fz${folgen === n ? " folgt" : ""}" data-n="${esc(n)}" tabindex="0">
       <div class="k1">${nr ? (L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`) : ""} <span>${esc(frontText(f.Front) || "ohne Ziel")}</span></div>
       <div class="k2"><span><b>${kmh == null ? "–" : kmh}</b>km/h</span><span><b>--:--</b>${esc(art)}</span><span><b class="lastt${lastStufe(a)}">${a == null ? "–" : Math.round(a * 100) + " %"}</b>Auslastung<div class="lbar l${lastStufe(a)}"><i style="width:${a == null ? 0 : Math.round(Math.min(1, a) * 100)}%"></i></div></span></div>
       <div class="k3">Wagen ${esc(n)}${naechster ? ` – nächster Halt ${esc(naechster)}` : ""}${f.Route ? ` – Route ${esc(f.Route)}` : ""}</div>
     </article>`;
   }).join("") : `<div class="empty"><h3>Keine Busse unterwegs</h3>Sobald sich im Spiel ein Bus im Kurs anmeldet, erscheint er hier.</div>`;
-  $("fzliste").querySelectorAll(".fz[data-fz]").forEach(el => el.onclick = () => {
-    const f = FZ[el.dataset.fz]; if (!f?.Position) return;
-    folgen = null; if (!ansicht) return; ansicht.cx = f.Position.x; ansicht.cz = f.Position.z; ansicht.k = Math.max(ansicht.k, 0.35); zeigeKarte();
-  });
-  $("fzliste").querySelectorAll(".fz[data-id]").forEach(el => {
+  $("fzliste").querySelectorAll(".fz[data-n]").forEach(el => {
     el.onclick = ev => {
-      const id = el.dataset.id;
-      if (ev.target.dataset.fahrt) { zeigeFahrt(fahrt(id)); return; }
-      folgen = folgen === id ? null : id;
-      if (folgen && ansicht) ansicht.k = Math.max(ansicht.k, 0.35);
-      zeigeKarte();
+      if (ev.target.dataset.fahrt) { zeigeFahrt(fahrt(ev.target.dataset.fahrt)); return; }
+      folgenSetzen(folgen === el.dataset.n ? null : el.dataset.n);
     };
+    el.onkeydown = ev => { if (ev.target === el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); el.onclick(ev); } };
   });
 }
 // ===================== Linienverläufe auf der Karte (Auswahl oben links) =====================
@@ -2744,8 +2765,8 @@ function zeigeLeitstelle() {
   $("leitOnline").innerHTML = (LD.online || []).map(o => `<span><i></i>${esc(o.name)}${o.name === admin?.name ? " (du)" : ""}</span>`).join("") || "";
 }
 function zeigFahrzeug(name) {
-  const f = leitFz(name) || FZ[name]; if (!f?.Position || !ansicht) return;
-  folgen = null; ansicht.cx = f.Position.x; ansicht.cz = f.Position.z; ansicht.k = Math.max(ansicht.k, 0.5); zeigeKarte();
+  const f = leitFz(name) || FZ[name]; if (!f?.Position) return;
+  folgenSetzen(String(name), 0.5);
 }
 function leitListe() {
   if (!LD) return;
@@ -2754,15 +2775,16 @@ function leitListe() {
   $("leitFz").innerHTML = liste.length ? liste.map(([n, f]) => {
     const L = linieDaten(f.Linie), v = verspaetungVon(n), kmh = f.Geschwindigkeit != null ? Math.round(+f.Geschwindigkeit) : null;
     const nr = L?.LineText || f.Linie || frontText(f.ZielLinie) || "–";
-    return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}" data-zeig="${esc(n)}" tabindex="0">
+    return `<div class="lfz${mitAlarm.has(n) ? " alarm" : ""}${folgen === n ? " folgt" : ""}" data-zeig="${esc(n)}" tabindex="0">
       ${L ? linieBadge(L, nr) : `<span class="badge" style="background:#6b7280">${esc(nr)}</span>`}
       <span class="n">Wagen ${esc(n)}${f.Kurs ? ` – Kurs ${esc(f.Kurs)}` : ""}</span>
       <span class="v ${v == null ? "" : vKl(v)}">${v == null ? (f.Relativ ? "rel." : "–") : vZahl(v)}</span>
       <span class="m">${esc(f.Fahrer || "kein Fahrer")}${f.FahrerNr ? ` – Nr. ${esc(f.FahrerNr)}` : ""}${f.Dienst ? ` – Dienst ${esc(f.Dienst)}` : ""} – ${kmh == null ? "–" : kmh} km/h${f.Auslastung != null ? ` – <b class="lastt${lastStufe(+f.Auslastung)}">${Math.round(+f.Auslastung * 100)} % voll</b>` : ""}${f.stehtSek >= STILL_SEK ? ` – <b class="steht">steht seit ${dauer(f.stehtSek)}</b>` : ""}${f.alter > 45 ? ` – <b class="steht">keine Daten seit ${dauer(f.alter)}</b>` : ""}<br>${esc(frontText(f.Front) || "ohne Ziel")}</span>
-      <span class="funk">${(g => g ? `<button type="button" data-funkende="${esc(g.id)}">Gespräch beenden</button>` : `<button type="button" data-funk="${esc(n)}">${IC.laut} Anfunken</button>`)((LD.sprechwuensche || []).find(w => w.status === "angenommen" && String(w.Fahrzeug) === n))}<button type="button" data-post="${esc(n)}">Nachricht</button></span>
+      <span class="funk">${(g => g ? `<button type="button" data-funkende="${esc(g.id)}">Gespräch beenden</button>` : `<button type="button" data-funk="${esc(n)}">${IC.laut} Anfunken</button>`)((LD.sprechwuensche || []).find(w => w.status === "angenommen" && String(w.Fahrzeug) === n))}<button type="button" data-post="${esc(n)}">Nachricht</button>${f.Umlauf && fahrt(f.Umlauf) ? `<button type="button" data-lfahrt="${esc(f.Umlauf)}">Fahrtverlauf</button>` : ""}</span>
     </div>`;
   }).join("") : `<div class="empty"><h3>Keine Fahrzeuge</h3>Sobald ein IVU angemeldet ist, erscheint es hier.</div>`;
   $("leitFz").querySelectorAll("[data-zeig]").forEach(el => el.onclick = () => zeigFahrzeug(el.dataset.zeig));
+  $("leitFz").querySelectorAll("[data-lfahrt]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const f = fahrt(b.dataset.lfahrt); if (f) zeigeFahrt(f); });
   $("leitFz").querySelectorAll("[data-post]").forEach(b => b.onclick = ev => { ev.stopPropagation(); postAn(b.dataset.post); });
   $("leitFz").querySelectorAll("[data-funk],[data-funkende]").forEach(b => b.onclick = ev => { ev.stopPropagation(); b.disabled = true; b.dataset.funk != null ? sprechwunschAktion("rufen", null, b.dataset.funk) : sprechwunschAktion("beenden", b.dataset.funkende); });
 }
@@ -3714,6 +3736,7 @@ addEventListener("beforeunload", e => { if (wpEdit?.verlauf.length) e.preventDef
     if (!zeiger.has(e.pointerId) || !ansicht) return;
     zeiger.set(e.pointerId, [e.clientX, e.clientY]);
     if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (zug.d) zoom(d / zug.d); zug.d = d; return; }
+    if (folgen && Math.hypot(e.clientX - zug.x, e.clientY - zug.y) < 8) return; // Zittern beim Tippen beendet das Verfolgen nicht
     folgen = null;
     ansicht.cx -= (e.clientX - zug.x) / ansicht.k; ansicht.cz -= (e.clientY - zug.y) / ansicht.k;
     zug.x = e.clientX; zug.y = e.clientY; zeigeKarte();
