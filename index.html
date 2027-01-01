@@ -114,7 +114,7 @@ header.eng .nuranm{display:flex!important;border-top:1px solid var(--line);margi
     <a href="#" class="nuranm" id="navAnm">Anmelden</a>
   </nav>
   <button type="button" class="anm" id="anmKnopf">Anmelden</button>
-  <button type="button" id="schneeKnopf" aria-label="Schnee" aria-pressed="false" title="Schnee einschalten"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3.2 11.2l4.1-1.1-1.1-4.1M20.8 12.8l-4.1 1.1 1.1 4.1M20.8 11.2l-4.1-1.1 1.1-4.1M3.2 12.8l4.1 1.1-1.1 4.1"/></svg></button>
+  <button type="button" id="feuerKnopf" aria-label="Feuerwerk" aria-pressed="false" title="Feuerwerk einschalten"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 7.5V2.5M12 16.5v5M7.5 12h-5M16.5 12h5M8.8 8.8 5.3 5.3M15.2 8.8l3.5-3.5M8.8 15.2l-3.5 3.5M15.2 15.2l3.5 3.5M12 12h.01"/></svg></button>
   <button type="button" id="themeLocal" aria-label="Farbschema wechseln">Hell</button><div class="clock" id="uhr">--:--</div>
   <button type="button" class="menu" id="menuKnopf" aria-label="Menü" aria-expanded="false" aria-controls="nav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
 </header>
@@ -4426,10 +4426,11 @@ main{max-width:1304px;padding-top:clamp(25px,4vw,60px)}
 @media(min-width:901px){#v-suche .grid{grid-template-rows:auto 1fr}#v-suche .rechts{grid-column:2;grid-row:1/span 2}.startnews{grid-column:1;grid-row:2}}
 #vbKopf,#zurVb{scroll-margin-top:90px}#zurVb{margin-bottom:16px}#zurVb[hidden]{display:none}
 @media(max-width:860px){header nav{background:var(--kopf)}}
-#schnee{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-#schneeKnopf{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--mut);cursor:pointer}
-#schneeKnopf:hover{background:var(--panel)}#schneeKnopf[aria-pressed=true]{color:var(--ink);background:var(--panel)}
-@media print{#schnee{display:none}}
+#feuer{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#feuerEcke{position:fixed;right:0;bottom:0;z-index:-1;pointer-events:none}#feuerEcke.vorn{z-index:30}
+#feuerKnopf{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--mut);cursor:pointer}
+#feuerKnopf:hover{background:var(--panel)}#feuerKnopf[aria-pressed=true]{color:var(--ink);background:var(--panel)}
+@media print{#feuer,#feuerEcke{display:none}}
 </style>
 <script>
 (()=>{const root=document.documentElement,b=document.getElementById("themeLocal");
@@ -4438,21 +4439,54 @@ let t="dark";try{if(localStorage.getItem("nbus-theme")==="light")t="light"}catch
 theme(t);b.onclick=()=>{theme(root.dataset.theme==="light"?"dark":"light");try{localStorage.setItem("nbus-theme",root.dataset.theme)}catch{}window.dispatchEvent(new Event("resize"))}})();
 </script>
 <script>
-// Schnee hinter dem Inhalt, Knopf mit der Schneeflocke im Kopf. Pausiert im Hintergrund-Tab.
-(()=>{const b=document.getElementById("schneeKnopf"),MERK="nbus-schnee",root=document.documentElement;
-let cv=null,cx,F=[],w=0,h=0,raf=0,vor=0,an=!matchMedia("(prefers-reduced-motion: reduce)").matches;
-try{const m=localStorage.getItem(MERK);if(m)an=m==="an"}catch{}
-const neu=oben=>{const t=Math.random();return{x:Math.random()*w,y:oben?-8:Math.random()*h,r:1+t*2.4,v:18+t*38,s:6+Math.random()*16,p:Math.random()*6.3,a:.35+t*.5}};
+// Feuerwerk hinter dem Inhalt, Knopf im Kopf. Unten rechts platzt eine Rakete zur 2027, daraus wird das N-Bus-Logo.
+// Beim Öffnen läuft die Ecke einmal vor dem Inhalt, danach alle 40 Sekunden dahinter. Pausiert im Hintergrund-Tab.
+(()=>{const b=document.getElementById("feuerKnopf"),MERK="nbus-feuerwerk",root=document.documentElement;
+// Punktraster, je Zeile hexadezimal; jede zweite Zeile ist um ein halbes Feld versetzt
+const ZAHL="007e007c01f81fff 03ff03fe0ffc3ffe 07ff83ff1ffe3fff 07ff8fff3ffc7ffe 03ff8fdf0ffe7ffc 031f9fbf087c01f8 001f9f9f007c01f8 003f3f3f01f807f0 007e3f3f01f807e0 01fc7e7e07e00fc0 03f87e3e0fe01fc0 07e07c7c3f803f00 0fc07e7c7f003f00 3ffc7df9fff0fe00 7ffe7ff9fff0fe00 fffc7ff3ffe1f800 fffc3fe3ffe1f800 fff81f07ffe3f000",LOGO="01fe01fe007fff000000000 03fe03fc00ffff800000000 01ff01fc00ffffc00000000 03ff03f801ffffc00000000 03ff83f801fc1fc00000000 07ff87f001f81f9f83f03fc 07ffc7f001fc1f9fc3f0fff 0fffcfe003f87f3f87f3ffe 0fffeff7fbfffe1f87f7ffe 1fffffeff7fffc3f07efc04 0fefffeff7ffff3f07e7f00 1fcfffdfefffff7e0fcfff0 1c47ffc007e07f7e0fc7ffc 2387ff800fc07efe1f83ff8 0f83ff800fe0fefe1f801fc 7983ff001ffffcffffb01f8 6381ff801ffffcffffbfff8 1f01ff003ffff8ffff7fff0 7f00ff003fffe0ffff7ffe0 fe00fe003fff007e7e3ff00";
+const raster=(t,c)=>{const z=t.split(" "),P=[];z.forEach((r,j)=>[...r].forEach((x,i)=>{for(let k=0;k<4;k++)if(parseInt(x,16)>>3-k&1)P.push([(i*4+k+(j%2?.75:.25))/c-.5,((j+.5)/z.length-.5)*z.length/c*(c===92?1.13:1.04)])}));return P};
+const A=raster(ZAHL,64),B=raster(LOGO,92);
+let cv=null,cx,w=0,h=0,raf=0,vor=0,R=[],S=[],naechste=0,ecke=null,eckeAb=0,erste=true,an=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+try{const m=localStorage.getItem(MERK);if(m)an=m==="an";else if(localStorage.getItem("nbus-schnee")==="aus")an=false}catch{}
+const hell=()=>root.dataset.theme==="light",zf=(a,b)=>a+Math.random()*(b-a),raus=x=>1-(1-x)**3,rein=x=>x<.5?4*x**3:1-(2-2*x)**3/2,kl=x=>Math.min(1,Math.max(0,x));
+const ROT=[215,25,32],weiss=()=>hell()?[70,76,88]:[255,255,255],farbe=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 function mass(){if(!cv)return;const d=Math.min(devicePixelRatio||1,2),bw=innerWidth,bh=innerHeight;if(bw===w&&bh===h)return;
-if(w)F.forEach(f=>{f.x*=bw/w;f.y*=bh/h});w=bw;h=bh;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);
-const n=Math.round(Math.min(150,Math.max(35,w*h/11000)));while(F.length<n)F.push(neu(false));F.length=n}
-function bild(t){raf=requestAnimationFrame(bild);const dt=t-vor;if(dt<30)return;vor=t;const s=Math.min(dt,100)/1000;
-cx.clearRect(0,0,w,h);cx.fillStyle=root.dataset.theme==="light"?"#8fb0cf":"#fff";
-F.forEach((f,i)=>{f.y+=f.v*s;f.p+=s*.8;if(f.y>h+8)f=F[i]=neu(true);cx.globalAlpha=f.a;cx.beginPath();cx.arc(f.x+Math.sin(f.p)*f.s,f.y,f.r,0,6.283);cx.fill()})}
+w=bw;h=bh;cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);if(ecke)eckeWeg()}
+// Strahlenkranz wie im Icon: abwechselnd lange und kurze Strahlen
+function platzen(x,y,rot,gr){const n=w<700?24:32,d=Math.random()*6.3;
+for(let i=0;i<n;i++){const a=d+i*6.283/n,v=gr*(i%2?.62:1)*zf(.94,1.06);S.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,l:zf(1.5,2.2),rot,g:i%2?2:2.8})}}
+function rakete(){const x=zf(w*.06,w*.94),y=zf(h*.14,h*.55);R.push({x:x+zf(-40,40),y:h+10,zx:x,zy:y,vx:0,vy:0,t:0,l:zf(.9,1.3),rot:Math.random()<.5,gr:zf(w<700?120:170,w<700?190:290)})}
+function himmel(s){cx.clearRect(0,0,w,h);cx.lineCap="round";
+if((naechste-=s)<0){rakete();if(Math.random()<.25)rakete();naechste=zf(1.3,3)}
+for(const r of R){r.t+=s;const u=kl(r.t/r.l),e=1-(1-u)**2,x=r.x+(r.zx-r.x)*e,y=h+10+(r.zy-h-10)*e,e0=1-(1-kl(u-.07))**2,x0=r.x+(r.zx-r.x)*e0,y0=h+10+(r.zy-h-10)*e0;
+cx.strokeStyle=farbe(r.rot?ROT:weiss(),.75);cx.lineWidth=2;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x,y);cx.stroke();if(u>=1){platzen(r.zx,r.zy,r.rot,r.gr);r.weg=1}}
+R=R.filter(r=>!r.weg);
+for(const q of S){q.t+=s;const k=Math.exp(-1.7*s);q.vx*=k;q.vy=q.vy*k+46*s;q.x+=q.vx*s;q.y+=q.vy*s;const a=kl((q.l-q.t)/(q.l*.6))*.9;if(a<=0)continue;
+cx.strokeStyle=farbe(q.rot?ROT:weiss(),a);cx.lineWidth=q.g;cx.beginPath();const z=.07+.2*kl(q.t/.5);cx.moveTo(q.x-q.vx*z,q.y-q.vy*z);cx.lineTo(q.x,q.y);cx.stroke()}
+S=S.filter(q=>q.t<q.l)}
+function eckeWeg(){ecke?.c.remove();ecke=null;eckeAb=40}
+function eckeStart(vorn){const d=Math.min(devicePixelRatio||1,2),br=Math.min(300,Math.max(170,w*.26)),W=Math.min(w,br+150),H=br*.26+210,c=document.createElement("canvas");
+c.id="feuerEcke";c.setAttribute("aria-hidden","true");if(vorn&&location.hash!=="#leitstelle")c.className="vorn";c.width=W*d;c.height=H*d;c.style.width=W+"px";c.style.height=H+"px";document.body.append(c);
+const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);
+const mx=W-br/2-(w<700?16:34),my=H-br*.13-(w<700?24:38),n=Math.max(A.length,B.length),mische=m=>{const o=m.map((_,i)=>i);for(let i=o.length-1;i;i--){const j=Math.random()*(i+1)|0;[o[i],o[j]]=[o[j],o[i]]}return o},oa=mische(A),ob=mische(B);
+const P=Array.from({length:n},(_,i)=>{const a=A[oa[i%A.length]],z=B[ob[i%B.length]],t=Math.random()*6.283;return{ax:a[0]*br,ay:a[1]*br,bx:z[0]*br,by:z[1]*br,dx:Math.cos(t),dy:Math.sin(t),k:zf(25,70),v:zf(0,.45),f:zf(0,6.3),fx:zf(-26,26),doppelt:i>=A.length}});
+ecke={c,x,W,H,mx,my,br,P,t:0}}
+function eckeBild(s){const E=ecke,{x,W,H,mx,my,br,P}=E,t=E.t+=s;x.clearRect(0,0,W,H);
+if(t<1){const e=1-(1-t)**2,y=H+(my-H)*e,y0=H+(my-H)*(1-(1-kl(t-.12))**2);x.strokeStyle=farbe(weiss(),.9);x.lineWidth=2.5;x.lineCap="round";x.beginPath();x.moveTo(mx,y0);x.lineTo(mx,y);x.stroke();return}
+if(t>13.2){eckeWeg();return}
+const W0=weiss(),gz=br/64*.56,gl=br/92*.62;
+for(const p of P){const u=kl((t-1)/(1+p.v)),m=kl((t-5.2)/(1.25+p.v)),f=Math.max(0,t-11.2-p.v);if(p.doppelt&&!m)continue;
+const e=raus(u),q=rein(m),bo=Math.sin(Math.PI*e)*p.k*.8+Math.sin(Math.PI*m)*p.k*1.25;
+let X=mx+(p.ax*(1-q)+p.bx*q)*e+p.dx*bo,Y=my+(p.ay*(1-q)+p.by*q)*e+p.dy*bo;
+if(f){X+=p.fx*f;Y+=44*f*f}
+const c=[0,1,2].map(i=>W0[i]+(ROT[i]-W0[i])*q),g=gz+(gl-gz)*q;
+x.fillStyle=farbe(c,(.9+.1*Math.sin(t*5+p.f))*kl(1-f/1.3));x.beginPath();x.arc(X,Y,g,0,6.283);x.fill()}}
+function bild(t){raf=requestAnimationFrame(bild);const dt=t-vor;if(dt<14)return;vor=t;const s=Math.min(dt,100)/1000;himmel(s);
+if(ecke)eckeBild(s);else if((eckeAb-=s)<=0){eckeStart(erste);erste=false}}
 function lauf(){cancelAnimationFrame(raf);raf=0;if(an&&!document.hidden){vor=performance.now();raf=requestAnimationFrame(bild)}}
-function setzen(){b.setAttribute("aria-pressed",String(an));b.title=an?"Schnee ausschalten":"Schnee einschalten";
-if(an&&!cv){cv=document.createElement("canvas");cv.id="schnee";cv.setAttribute("aria-hidden","true");cx=cv.getContext("2d");document.body.prepend(cv);w=h=0;F=[];mass()}
-if(!an&&cv){cv.remove();cv=null}lauf()}
+function setzen(){b.setAttribute("aria-pressed",String(an));b.title=an?"Feuerwerk ausschalten":"Feuerwerk einschalten";
+if(an&&!cv){cv=document.createElement("canvas");cv.id="feuer";cv.setAttribute("aria-hidden","true");cx=cv.getContext("2d");document.body.prepend(cv);w=h=0;R=[];S=[];naechste=.2;eckeAb=.8;erste=true;mass()}
+if(!an&&cv){cv.remove();cv=null;if(ecke)eckeWeg()}lauf()}
 b.onclick=()=>{an=!an;try{localStorage.setItem(MERK,an?"an":"aus")}catch{}setzen()};
 addEventListener("resize",mass);document.addEventListener("visibilitychange",lauf);setzen()})();
 </script>
